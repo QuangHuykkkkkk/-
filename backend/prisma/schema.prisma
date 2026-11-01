@@ -1,0 +1,11 @@
+// Prisma schema - MySQL 8
+// Các model sẽ được thiết kế ở giai đoạn tiếp theo.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
