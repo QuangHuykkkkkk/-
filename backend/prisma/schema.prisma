@@ -1,5 +1,11 @@
-// Prisma schema - MySQL 8
-// Các model sẽ được thiết kế ở giai đoạn tiếp theo.
+// =====================================================================
+//  Student Part-time Job Platform — Prisma schema (MySQL 8)
+//  Quy ước:
+//   - Tên model PascalCase, tên bảng snake_case (@@map), tên cột snake_case (@map).
+//   - Khóa chính: INT AUTO_INCREMENT. Bảng trung gian N-N dùng khóa chính kép.
+//   - Trạng thái dùng enum (MySQL ENUM) để đảm bảo toàn vẹn dữ liệu.
+//   - Phạm vi: KHÔNG có ca làm việc, chấm công, lương, đánh giá, thanh toán, hợp đồng điện tử.
+// =====================================================================
 
 generator client {
   provider = "prisma-client-js"
@@ -8,4 +14,728 @@ generator client {
 datasource db {
   provider = "mysql"
   url      = env("DATABASE_URL")
+}
+
+// ============================== ENUMS ==============================
+
+enum RoleCode {
+  ADMIN
+  STUDENT
+  EMPLOYER
+}
+
+enum UserStatus {
+  ACTIVE
+  LOCKED
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum DayOfWeek {
+  MONDAY
+  TUESDAY
+  WEDNESDAY
+  THURSDAY
+  FRIDAY
+  SATURDAY
+  SUNDAY
+}
+
+/// Cấp đơn vị hành chính (mô hình 2 cấp: Tỉnh/Thành phố — Phường/Xã)
+enum LocationLevel {
+  PROVINCE
+  WARD
+}
+
+enum SkillLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum EmployerType {
+  COMPANY
+  STORE
+  INDIVIDUAL
+}
+
+/// Trạng thái xác minh hiện tại của nhà tuyển dụng (lưu trên hồ sơ để lọc nhanh)
+enum EmployerVerificationStatus {
+  UNVERIFIED
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum VerificationDocumentType {
+  BUSINESS_LICENSE
+  IDENTITY_CARD
+  STORE_PHOTO
+  OTHER
+}
+
+/// Trạng thái của từng lần gửi xác minh
+enum VerificationRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum JobPostStatus {
+  DRAFT
+  PENDING
+  PUBLISHED
+  REJECTED
+  HIDDEN
+  CLOSED
+}
+
+enum WorkArrangement {
+  ONSITE
+  REMOTE
+  HYBRID
+}
+
+enum SalaryType {
+  HOURLY
+  DAILY
+  MONTHLY
+  NEGOTIABLE
+}
+
+enum ApplicationStatus {
+  SUBMITTED
+  REVIEWING
+  SHORTLISTED
+  INTERVIEWING
+  OFFERED
+  HIRED
+  REJECTED
+  WITHDRAWN
+}
+
+enum InterviewMode {
+  ONLINE
+  OFFLINE
+  PHONE
+}
+
+enum InterviewStatus {
+  SCHEDULED
+  CONFIRMED
+  RESCHEDULE_REQUESTED
+  CANCELLED
+  COMPLETED
+}
+
+enum RescheduleRequestStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  CANCELLED
+}
+
+enum OfferStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  EXPIRED
+  WITHDRAWN
+}
+
+enum NotificationType {
+  NEW_APPLICATION
+  APPLICATION_STATUS_CHANGED
+  INTERVIEW_INVITATION
+  INTERVIEW_UPDATED
+  INTERVIEW_RESCHEDULE_REQUESTED
+  JOB_OFFER
+  OFFER_RESPONSE
+  JOB_POST_REVIEWED
+  EMPLOYER_VERIFICATION
+  REPORT_UPDATED
+  SYSTEM
+}
+
+enum ReportTargetType {
+  EMPLOYER
+  JOB_POST
+}
+
+enum ReportReason {
+  SCAM
+  MISLEADING_INFORMATION
+  INAPPROPRIATE_CONTENT
+  DISCRIMINATION
+  SPAM
+  OTHER
+}
+
+enum ReportStatus {
+  PENDING
+  REVIEWING
+  RESOLVED
+  REJECTED
+}
+
+// ======================= USERS & ROLES =======================
+
+model Role {
+  id          Int      @id @default(autoincrement())
+  code        RoleCode @unique
+  name        String   @db.VarChar(50)
+  description String?  @db.VarChar(255)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  users User[]
+
+  @@map("roles")
+}
+
+model User {
+  id           Int        @id @default(autoincrement())
+  email        String     @unique @db.VarChar(191)
+  passwordHash String     @map("password_hash") @db.VarChar(255)
+  fullName     String     @map("full_name") @db.VarChar(100)
+  phone        String?    @unique @db.VarChar(20)
+  avatarUrl    String?    @map("avatar_url") @db.VarChar(500)
+  roleId       Int        @map("role_id")
+  status       UserStatus @default(ACTIVE)
+  lockedReason String?    @map("locked_reason") @db.VarChar(255)
+  lastLoginAt  DateTime?  @map("last_login_at")
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+
+  role            Role             @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  studentProfile  StudentProfile?
+  employerProfile EmployerProfile?
+  notifications   Notification[]
+
+  reviewedVerificationRequests EmployerVerificationRequest[] @relation("VerificationReviewer")
+  reviewedJobPosts             JobPost[]                     @relation("JobPostReviewer")
+  applicationChanges           ApplicationHistory[]          @relation("ApplicationHistoryActor")
+  submittedReports             Report[]                      @relation("ReportReporter")
+  handledReports               Report[]                      @relation("ReportHandler")
+
+  @@index([roleId])
+  @@index([status])
+  @@index([createdAt])
+  @@map("users")
+}
+
+// ======================= MASTER DATA =======================
+
+/// Đơn vị hành chính dạng cây: Tỉnh/Thành phố (parent = null) → Phường/Xã
+model Location {
+  id        Int           @id @default(autoincrement())
+  /// Mã đơn vị hành chính
+  code      String        @unique @db.VarChar(20)
+  name      String        @db.VarChar(150)
+  level     LocationLevel
+  parentId  Int?          @map("parent_id")
+  createdAt DateTime      @default(now()) @map("created_at")
+  updatedAt DateTime      @updatedAt @map("updated_at")
+
+  parent   Location?  @relation("LocationHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
+  children Location[] @relation("LocationHierarchy")
+
+  employerProfiles      EmployerProfile[]
+  verificationRequests  EmployerVerificationRequest[]
+  jobPosts              JobPost[]
+  studentPreferredAreas StudentPreferredArea[]
+
+  @@index([parentId])
+  @@index([level, name])
+  @@map("locations")
+}
+
+/// Ngành nghề
+model Industry {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique @db.VarChar(100)
+  slug        String   @unique @db.VarChar(120)
+  description String?  @db.VarChar(500)
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  employerProfiles EmployerProfile[]
+  jobPosts         JobPost[]
+
+  @@index([isActive])
+  @@map("industries")
+}
+
+model Skill {
+  id        Int      @id @default(autoincrement())
+  name      String   @unique @db.VarChar(100)
+  slug      String   @unique @db.VarChar(120)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  students StudentSkill[]
+  jobPosts JobPostSkill[]
+
+  @@map("skills")
+}
+
+// ======================= STUDENTS =======================
+
+model StudentProfile {
+  id           Int       @id @default(autoincrement())
+  userId       Int       @unique @map("user_id")
+  dateOfBirth  DateTime? @map("date_of_birth") @db.Date
+  gender       Gender?
+  school       String?   @db.VarChar(150)
+  major        String?   @db.VarChar(150)
+  studentCode  String?   @map("student_code") @db.VarChar(30)
+  yearOfStudy  Int?      @map("year_of_study") @db.TinyInt
+  address      String?   @db.VarChar(255)
+  bio          String?   @db.Text
+  cvUrl        String?   @map("cv_url") @db.VarChar(500)
+  cvFileName   String?   @map("cv_file_name") @db.VarChar(255)
+  cvUploadedAt DateTime? @map("cv_uploaded_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  user           User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skills         StudentSkill[]
+  preferredAreas StudentPreferredArea[]
+  availabilities StudentAvailability[]
+  savedJobs      SavedJob[]
+  applications   Application[]
+  matchScores    JobMatchScore[]
+
+  @@index([school])
+  @@map("student_profiles")
+}
+
+/// Khu vực làm việc mong muốn (Tỉnh/Thành hoặc Phường/Xã)
+model StudentPreferredArea {
+  studentProfileId Int      @map("student_profile_id")
+  locationId       Int      @map("location_id")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  studentProfile StudentProfile @relation(fields: [studentProfileId], references: [id], onDelete: Cascade)
+  location       Location       @relation(fields: [locationId], references: [id], onDelete: Restrict)
+
+  @@id([studentProfileId, locationId])
+  @@index([locationId])
+  @@map("student_preferred_areas")
+}
+
+/// Khung thời gian rảnh trong tuần (chỉ để gợi ý/lọc việc, KHÔNG phải ca làm việc)
+model StudentAvailability {
+  id               Int       @id @default(autoincrement())
+  studentProfileId Int       @map("student_profile_id")
+  dayOfWeek        DayOfWeek @map("day_of_week")
+  /// Định dạng HH:mm
+  startTime        String    @map("start_time") @db.Char(5)
+  /// Định dạng HH:mm
+  endTime          String    @map("end_time") @db.Char(5)
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  studentProfile StudentProfile @relation(fields: [studentProfileId], references: [id], onDelete: Cascade)
+
+  @@unique([studentProfileId, dayOfWeek, startTime])
+  @@index([dayOfWeek])
+  @@map("student_availabilities")
+}
+
+model StudentSkill {
+  studentProfileId Int        @map("student_profile_id")
+  skillId          Int        @map("skill_id")
+  level            SkillLevel @default(BEGINNER)
+  createdAt        DateTime   @default(now()) @map("created_at")
+
+  studentProfile StudentProfile @relation(fields: [studentProfileId], references: [id], onDelete: Cascade)
+  skill          Skill          @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@id([studentProfileId, skillId])
+  @@index([skillId])
+  @@map("student_skills")
+}
+
+// ======================= EMPLOYERS =======================
+
+model EmployerProfile {
+  id                 Int                        @id @default(autoincrement())
+  userId             Int                        @unique @map("user_id")
+  companyName        String                     @map("company_name") @db.VarChar(200)
+  employerType       EmployerType               @default(COMPANY) @map("employer_type")
+  industryId         Int?                       @map("industry_id")
+  taxCode            String?                    @unique @map("tax_code") @db.VarChar(20)
+  logoUrl            String?                    @map("logo_url") @db.VarChar(500)
+  website            String?                    @db.VarChar(255)
+  description        String?                    @db.Text
+  companySize        String?                    @map("company_size") @db.VarChar(50)
+  contactName        String?                    @map("contact_name") @db.VarChar(100)
+  contactPhone       String?                    @map("contact_phone") @db.VarChar(20)
+  contactEmail       String?                    @map("contact_email") @db.VarChar(191)
+  /// Phường/Xã (hoặc Tỉnh/Thành) nơi đặt trụ sở / cửa hàng
+  locationId         Int?                       @map("location_id")
+  /// Số nhà, tên đường
+  address            String?                    @db.VarChar(255)
+  verificationStatus EmployerVerificationStatus @default(UNVERIFIED) @map("verification_status")
+  verifiedAt         DateTime?                  @map("verified_at")
+  createdAt          DateTime                   @default(now()) @map("created_at")
+  updatedAt          DateTime                   @updatedAt @map("updated_at")
+
+  user                 User                          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  industry             Industry?                     @relation(fields: [industryId], references: [id], onDelete: SetNull)
+  location             Location?                     @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  verificationRequests EmployerVerificationRequest[]
+  jobPosts             JobPost[]
+  reports              Report[]
+
+  @@index([verificationStatus])
+  @@index([industryId])
+  @@index([locationId])
+  @@index([companyName])
+  @@map("employer_profiles")
+}
+
+/// Mỗi lần nhà tuyển dụng gửi xác minh — lưu bản chụp thông tin đã khai tại thời điểm gửi
+model EmployerVerificationRequest {
+  id                Int @id @default(autoincrement())
+  employerProfileId Int @map("employer_profile_id")
+
+  // ---- Bản chụp thông tin đã khai (không thay đổi khi hồ sơ được sửa sau này) ----
+  companyName        String       @map("company_name") @db.VarChar(200)
+  employerType       EmployerType @map("employer_type")
+  taxCode            String?      @map("tax_code") @db.VarChar(20)
+  representativeName String?      @map("representative_name") @db.VarChar(100)
+  contactPhone       String?      @map("contact_phone") @db.VarChar(20)
+  contactEmail       String?      @map("contact_email") @db.VarChar(191)
+  locationId         Int?         @map("location_id")
+  address            String?      @db.VarChar(255)
+  note               String?      @db.VarChar(500)
+
+  // ---- Kết quả duyệt ----
+  status          VerificationRequestStatus @default(PENDING)
+  rejectionReason String?                   @map("rejection_reason") @db.VarChar(500)
+  reviewedById    Int?                      @map("reviewed_by_id")
+  reviewedAt      DateTime?                 @map("reviewed_at")
+  submittedAt     DateTime                  @default(now()) @map("submitted_at")
+  updatedAt       DateTime                  @updatedAt @map("updated_at")
+
+  employerProfile EmployerProfile                @relation(fields: [employerProfileId], references: [id], onDelete: Cascade)
+  location        Location?                      @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  reviewedBy      User?                          @relation("VerificationReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  documents       EmployerVerificationDocument[]
+
+  @@index([employerProfileId, submittedAt])
+  @@index([status])
+  @@index([reviewedById])
+  @@map("employer_verification_requests")
+}
+
+/// Giấy tờ đính kèm của từng lần gửi xác minh
+model EmployerVerificationDocument {
+  id           Int                      @id @default(autoincrement())
+  requestId    Int                      @map("request_id")
+  documentType VerificationDocumentType @map("document_type")
+  fileUrl      String                   @map("file_url") @db.VarChar(500)
+  fileName     String                   @map("file_name") @db.VarChar(255)
+  mimeType     String?                  @map("mime_type") @db.VarChar(100)
+  /// Dung lượng file (bytes)
+  fileSize     Int?                     @map("file_size")
+  createdAt    DateTime                 @default(now()) @map("created_at")
+
+  request EmployerVerificationRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@index([requestId])
+  @@map("employer_verification_documents")
+}
+
+// ======================= JOB POSTS =======================
+
+/// Tin tuyển dụng (bản đang công khai)
+model JobPost {
+  id                 Int             @id @default(autoincrement())
+  employerProfileId  Int             @map("employer_profile_id")
+  industryId         Int             @map("industry_id")
+  title              String          @db.VarChar(200)
+  description        String          @db.Text
+  requirements       String?         @db.Text
+  benefits           String?         @db.Text
+  workArrangement    WorkArrangement @default(ONSITE) @map("work_arrangement")
+  /// true = giờ làm linh hoạt / thỏa thuận (có thể không khai báo job_post_schedules)
+  isScheduleFlexible Boolean         @default(false) @map("is_schedule_flexible")
+  salaryType         SalaryType      @default(HOURLY) @map("salary_type")
+  salaryMin          Decimal?        @map("salary_min") @db.Decimal(12, 0)
+  salaryMax          Decimal?        @map("salary_max") @db.Decimal(12, 0)
+  vacancies          Int             @default(1) @db.SmallInt
+  /// Phường/Xã (hoặc Tỉnh/Thành) nơi làm việc
+  locationId         Int             @map("location_id")
+  /// Số nhà, tên đường
+  address            String?         @db.VarChar(255)
+  deadline           DateTime?
+  status             JobPostStatus   @default(PENDING)
+  rejectionReason    String?         @map("rejection_reason") @db.VarChar(500)
+  reviewedById       Int?            @map("reviewed_by_id")
+  reviewedAt         DateTime?       @map("reviewed_at")
+  publishedAt        DateTime?       @map("published_at")
+  closedAt           DateTime?       @map("closed_at")
+  viewCount          Int             @default(0) @map("view_count")
+  createdAt          DateTime        @default(now()) @map("created_at")
+  updatedAt          DateTime        @updatedAt @map("updated_at")
+
+  employerProfile EmployerProfile   @relation(fields: [employerProfileId], references: [id], onDelete: Cascade)
+  industry        Industry          @relation(fields: [industryId], references: [id], onDelete: Restrict)
+  location        Location          @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  reviewedBy      User?             @relation("JobPostReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  skills          JobPostSkill[]
+  schedules       JobPostSchedule[]
+  savedBy         SavedJob[]
+  applications    Application[]
+  matchScores     JobMatchScore[]
+  reports         Report[]
+
+  @@index([status, deadline])
+  @@index([status, publishedAt])
+  @@index([employerProfileId, status])
+  @@index([industryId])
+  @@index([locationId])
+  @@index([salaryType])
+  @@index([title])
+  @@index([reviewedById])
+  @@map("job_posts")
+}
+
+/// Kỹ năng yêu cầu của tin
+model JobPostSkill {
+  jobPostId  Int      @map("job_post_id")
+  skillId    Int      @map("skill_id")
+  isRequired Boolean  @default(true) @map("is_required")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  jobPost JobPost @relation(fields: [jobPostId], references: [id], onDelete: Cascade)
+  skill   Skill   @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@id([jobPostId, skillId])
+  @@index([skillId])
+  @@map("job_post_skills")
+}
+
+/// Khung giờ làm dự kiến của tin (thông tin tuyển dụng, KHÔNG phải quản lý ca)
+model JobPostSchedule {
+  id        Int       @id @default(autoincrement())
+  jobPostId Int       @map("job_post_id")
+  dayOfWeek DayOfWeek @map("day_of_week")
+  /// Định dạng HH:mm
+  startTime String    @map("start_time") @db.Char(5)
+  /// Định dạng HH:mm
+  endTime   String    @map("end_time") @db.Char(5)
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  jobPost JobPost @relation(fields: [jobPostId], references: [id], onDelete: Cascade)
+
+  @@unique([jobPostId, dayOfWeek, startTime])
+  @@index([dayOfWeek])
+  @@map("job_post_schedules")
+}
+
+model SavedJob {
+  studentProfileId Int      @map("student_profile_id")
+  jobPostId        Int      @map("job_post_id")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  studentProfile StudentProfile @relation(fields: [studentProfileId], references: [id], onDelete: Cascade)
+  jobPost        JobPost        @relation(fields: [jobPostId], references: [id], onDelete: Cascade)
+
+  @@id([studentProfileId, jobPostId])
+  @@index([jobPostId])
+  @@map("saved_jobs")
+}
+
+/// Bộ nhớ đệm điểm phù hợp sinh viên – tin (tính lại khi hồ sơ hoặc tin thay đổi)
+model JobMatchScore {
+  studentProfileId Int      @map("student_profile_id")
+  jobPostId        Int      @map("job_post_id")
+  /// Điểm tổng 0–100
+  totalScore       Decimal  @map("total_score") @db.Decimal(5, 2)
+  skillScore       Decimal  @default(0) @map("skill_score") @db.Decimal(5, 2)
+  locationScore    Decimal  @default(0) @map("location_score") @db.Decimal(5, 2)
+  scheduleScore    Decimal  @default(0) @map("schedule_score") @db.Decimal(5, 2)
+  calculatedAt     DateTime @default(now()) @map("calculated_at")
+
+  studentProfile StudentProfile @relation(fields: [studentProfileId], references: [id], onDelete: Cascade)
+  jobPost        JobPost        @relation(fields: [jobPostId], references: [id], onDelete: Cascade)
+
+  @@id([studentProfileId, jobPostId])
+  @@index([studentProfileId, totalScore])
+  @@index([jobPostId])
+  @@map("job_match_scores")
+}
+
+// ======================= APPLICATIONS =======================
+
+model Application {
+  id               Int               @id @default(autoincrement())
+  jobPostId        Int               @map("job_post_id")
+  studentProfileId Int               @map("student_profile_id")
+  coverLetter      String?           @map("cover_letter") @db.Text
+  /// Bản sao đường dẫn CV tại thời điểm ứng tuyển
+  cvUrl            String?           @map("cv_url") @db.VarChar(500)
+  status           ApplicationStatus @default(SUBMITTED)
+  appliedAt        DateTime          @default(now()) @map("applied_at")
+  updatedAt        DateTime          @updatedAt @map("updated_at")
+
+  jobPost        JobPost              @relation(fields: [jobPostId], references: [id], onDelete: Cascade)
+  studentProfile StudentProfile       @relation(fields: [studentProfileId], references: [id], onDelete: Cascade)
+  histories      ApplicationHistory[]
+  interviews     Interview[]
+  offers         JobOffer[]
+
+  /// Mỗi sinh viên chỉ ứng tuyển 1 lần cho 1 tin
+  @@unique([jobPostId, studentProfileId])
+  @@index([studentProfileId, status])
+  @@index([jobPostId, status])
+  @@index([appliedAt])
+  @@map("applications")
+}
+
+model ApplicationHistory {
+  id            Int                @id @default(autoincrement())
+  applicationId Int                @map("application_id")
+  fromStatus    ApplicationStatus? @map("from_status")
+  toStatus      ApplicationStatus  @map("to_status")
+  note          String?            @db.VarChar(500)
+  changedById   Int?               @map("changed_by_id")
+  createdAt     DateTime           @default(now()) @map("created_at")
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  changedBy   User?       @relation("ApplicationHistoryActor", fields: [changedById], references: [id], onDelete: SetNull)
+
+  @@index([applicationId, createdAt])
+  @@index([changedById])
+  @@map("application_histories")
+}
+
+// ======================= INTERVIEWS =======================
+
+model Interview {
+  id              Int             @id @default(autoincrement())
+  applicationId   Int             @map("application_id")
+  scheduledAt     DateTime        @map("scheduled_at")
+  durationMinutes Int             @default(30) @map("duration_minutes") @db.SmallInt
+  mode            InterviewMode   @default(OFFLINE)
+  location        String?         @db.VarChar(255)
+  meetingUrl      String?         @map("meeting_url") @db.VarChar(500)
+  note            String?         @db.VarChar(1000)
+  status          InterviewStatus @default(SCHEDULED)
+  confirmedAt     DateTime?       @map("confirmed_at")
+  createdAt       DateTime        @default(now()) @map("created_at")
+  updatedAt       DateTime        @updatedAt @map("updated_at")
+
+  application        Application                  @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  rescheduleRequests InterviewRescheduleRequest[]
+
+  @@index([applicationId])
+  @@index([status, scheduledAt])
+  @@map("interviews")
+}
+
+/// Sinh viên đề xuất giờ phỏng vấn khác
+model InterviewRescheduleRequest {
+  id           Int                     @id @default(autoincrement())
+  interviewId  Int                     @map("interview_id")
+  /// Thời gian sinh viên đề xuất
+  proposedAt   DateTime                @map("proposed_at")
+  reason       String?                 @db.VarChar(1000)
+  status       RescheduleRequestStatus @default(PENDING)
+  /// Phản hồi của nhà tuyển dụng
+  responseNote String?                 @map("response_note") @db.VarChar(1000)
+  respondedAt  DateTime?               @map("responded_at")
+  createdAt    DateTime                @default(now()) @map("created_at")
+  updatedAt    DateTime                @updatedAt @map("updated_at")
+
+  interview Interview @relation(fields: [interviewId], references: [id], onDelete: Cascade)
+
+  @@index([interviewId, status])
+  @@map("interview_reschedule_requests")
+}
+
+// ======================= OFFERS =======================
+
+model JobOffer {
+  id            Int         @id @default(autoincrement())
+  applicationId Int         @map("application_id")
+  startDate     DateTime?   @map("start_date") @db.Date
+  salaryType    SalaryType? @map("salary_type")
+  /// Mức thu nhập đề xuất — chỉ mang tính thông tin, hệ thống KHÔNG tính lương
+  offeredSalary Decimal?    @map("offered_salary") @db.Decimal(12, 0)
+  workSchedule  String?     @map("work_schedule") @db.VarChar(500)
+  message       String?     @db.Text
+  expiresAt     DateTime?   @map("expires_at")
+  status        OfferStatus @default(PENDING)
+  responseNote  String?     @map("response_note") @db.VarChar(1000)
+  respondedAt   DateTime?   @map("responded_at")
+  createdAt     DateTime    @default(now()) @map("created_at")
+  updatedAt     DateTime    @updatedAt @map("updated_at")
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId])
+  @@index([status, expiresAt])
+  @@map("job_offers")
+}
+
+// ======================= NOTIFICATIONS =======================
+
+model Notification {
+  id        Int              @id @default(autoincrement())
+  userId    Int              @map("user_id")
+  type      NotificationType
+  title     String           @db.VarChar(200)
+  content   String?          @db.VarChar(1000)
+  /// Đường dẫn phía frontend để mở khi bấm vào thông báo
+  link      String?          @db.VarChar(500)
+  isRead    Boolean          @default(false) @map("is_read")
+  readAt    DateTime?        @map("read_at")
+  createdAt DateTime         @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead, createdAt])
+  @@map("notifications")
+}
+
+// ======================= REPORTS =======================
+
+model Report {
+  id                Int              @id @default(autoincrement())
+  reporterId        Int              @map("reporter_id")
+  targetType        ReportTargetType @map("target_type")
+  jobPostId         Int?             @map("job_post_id")
+  employerProfileId Int?             @map("employer_profile_id")
+  reason            ReportReason
+  description       String?          @db.Text
+  evidenceUrl       String?          @map("evidence_url") @db.VarChar(500)
+  status            ReportStatus     @default(PENDING)
+  handledById       Int?             @map("handled_by_id")
+  handledAt         DateTime?        @map("handled_at")
+  resolutionNote    String?          @map("resolution_note") @db.VarChar(1000)
+  createdAt         DateTime         @default(now()) @map("created_at")
+  updatedAt         DateTime         @updatedAt @map("updated_at")
+
+  reporter        User             @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  handledBy       User?            @relation("ReportHandler", fields: [handledById], references: [id], onDelete: SetNull)
+  jobPost         JobPost?         @relation(fields: [jobPostId], references: [id], onDelete: SetNull)
+  employerProfile EmployerProfile? @relation(fields: [employerProfileId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([targetType])
+  @@index([jobPostId])
+  @@index([employerProfileId])
+  @@index([reporterId])
+  @@index([handledById])
+  @@map("reports")
 }

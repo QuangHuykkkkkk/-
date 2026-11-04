@@ -81,12 +81,60 @@ npm run dev
 
 Kiểm tra backend: mở http://localhost:5000/api/v1/health
 
-## Prisma
+## Database & Prisma
+
+Schema nằm tại `backend/prisma/schema.prisma`, gồm 24 bảng:
+
+| Nhóm | Bảng |
+| --- | --- |
+| Tài khoản | `roles`, `users` |
+| Danh mục | `locations` (Tỉnh/Thành → Phường/Xã), `industries` (ngành nghề), `skills` |
+| Sinh viên | `student_profiles`, `student_skills`, `student_preferred_areas`, `student_availabilities` |
+| Nhà tuyển dụng | `employer_profiles`, `employer_verification_requests`, `employer_verification_documents` |
+| Tin tuyển dụng | `job_posts`, `job_post_skills`, `job_post_schedules`, `saved_jobs`, `job_match_scores` |
+| Tuyển dụng | `applications`, `application_histories`, `interviews`, `interview_reschedule_requests`, `job_offers` |
+| Khác | `notifications`, `reports` |
+
+### 1. Tạo database MySQL
+
+Mở MySQL Workbench hoặc MySQL Command Line Client và chạy:
+
+```sql
+CREATE DATABASE IF NOT EXISTS student_part_time_platform
+  CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+```
+
+### 2. Cấu hình kết nối
+
+Sửa `DATABASE_URL` trong `backend\.env` (thay `USER`, `PASSWORD` bằng tài khoản MySQL của bạn):
+
+```
+DATABASE_URL="mysql://USER:PASSWORD@localhost:3306/student_part_time_platform"
+```
+
+> Tài khoản MySQL cần quyền `CREATE DATABASE` vì `prisma migrate dev` tạo một shadow database tạm thời. Dùng tài khoản `root` khi phát triển là đơn giản nhất.
+
+### 3. Tạo bảng (migration)
 
 ```powershell
 cd backend
-npx prisma generate      # sinh Prisma Client
-npx prisma migrate dev   # tạo migration khi đã có model (giai đoạn sau)
+npx prisma migrate dev --name init
 ```
 
-`backend/prisma/schema.prisma` hiện chỉ có cấu hình kết nối MySQL, chưa có model.
+Lệnh này sẽ tạo file migration trong `backend/prisma/migrations/`, tạo các bảng trong MySQL và sinh Prisma Client.
+
+### Các lệnh thường dùng
+
+Chạy trong thư mục `backend`:
+
+| Lệnh | Mô tả |
+| --- | --- |
+| `npx prisma format` | Định dạng lại `schema.prisma` |
+| `npx prisma validate` | Kiểm tra schema hợp lệ |
+| `npx prisma generate` | Sinh lại Prisma Client (sau khi sửa schema) |
+| `npx prisma migrate dev --name <ten_thay_doi>` | Tạo migration mới sau khi sửa model |
+| `npx prisma migrate deploy` | Áp dụng các migration có sẵn (khi clone dự án về máy khác) |
+| `npx prisma migrate reset` | Xóa toàn bộ dữ liệu và chạy lại tất cả migration |
+| `npx prisma studio` | Xem và sửa dữ liệu trên trình duyệt |
+
+> Thư mục `prisma/migrations/` phải được commit lên Git để các thành viên khác có cùng cấu trúc database.
