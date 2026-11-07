@@ -1,5 +1,4 @@
 // Prisma schema - MySQL 8
-// Các model sẽ được thiết kế ở giai đoạn tiếp theo.
 
 generator client {
   provider = "prisma-client-js"
@@ -8,4 +7,24 @@ generator client {
 datasource db {
   provider = "mysql"
   url      = env("DATABASE_URL")
+}
+
+enum Role {
+  CANDIDATE // Ứng viên (sinh viên tìm việc)
+  RECRUITER // Nhà tuyển dụng
+  ADMIN     // Quản trị viên
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  email     String   @unique
+  password  String
+  fullName  String   @map("full_name")
+  phone     String?  @unique
+  role      Role     @default(CANDIDATE)
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("users")
 }
