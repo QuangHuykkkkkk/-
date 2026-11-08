@@ -5,12 +5,13 @@ import * as authRepository from './auth.repository.js';
 
 const SALT_ROUNDS = 10;
 
-// Bỏ mật khẩu trước khi trả về client
-const toPublicUser = ({ password, ...user }) => user;
+// Bỏ mật khẩu, trả role dạng code (ADMIN / STUDENT / EMPLOYER) cho client
+// eslint-disable-next-line no-unused-vars
+const toPublicUser = ({ passwordHash, roleId, role, ...user }) => ({ ...user, role: role.code });
 
 const buildAuthResult = (user) => ({
   user: toPublicUser(user),
-  accessToken: signToken({ sub: user.id, role: user.role }),
+  accessToken: signToken({ sub: user.id, role: user.role.code }),
 });
 
 // Đưa +84 về 0 để 0912345678 và +84912345678 được coi là cùng một số
@@ -42,10 +43,10 @@ export const register = async ({ email, password, fullName, phone, role }) => {
   try {
     const user = await authRepository.createUser({
       email: normalizedEmail,
-      password: passwordHash,
+      passwordHash,
       fullName: fullName.trim(),
       phone: normalizedPhone,
-      role: role || 'CANDIDATE',
+      roleCode: role || 'STUDENT',
     });
     return buildAuthResult(user);
   } catch (err) {
@@ -63,16 +64,18 @@ export const login = async ({ email, password }) => {
   const user = await authRepository.findUserByEmail(email.trim().toLowerCase());
 
   // Dùng chung một thông báo để không lộ email nào đã tồn tại
-  const isMatch = user && (await bcrypt.compare(password, user.password));
+  const isMatch = user && (await bcrypt.compare(password, user.passwordHash));
   if (!isMatch) {
     throw new ApiError(401, 'Email hoặc mật khẩu không đúng');
   }
 
-  if (!user.isActive) {
-    throw new ApiError(403, 'Tài khoản đã bị khóa');
+  if (user.status === 'LOCKED') {
+    const reason = user.lockedReason ? ': ' + user.lockedReason : '';
+    throw new ApiError(403, 'Tài khoản đã bị khóa' + reason);
   }
 
-  return buildAuthResult(user);
+  const updatedUser = await authRepository.updateLastLogin(user.id);
+  return buildAuthResult(updatedUser);
 };
 
 export const getMe = async (userId) => {
