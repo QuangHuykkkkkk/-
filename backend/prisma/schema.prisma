@@ -6,7 +6,6 @@
 //   - Trạng thái dùng enum (MySQL ENUM) để đảm bảo toàn vẹn dữ liệu.
 //   - Phạm vi: KHÔNG có ca làm việc, chấm công, lương, đánh giá, thanh toán, hợp đồng điện tử.
 // =====================================================================
-
 generator client {
   provider = "prisma-client-js"
 }
