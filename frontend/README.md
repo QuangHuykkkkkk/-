@@ -21,6 +21,19 @@ npm run build        # build production vào dist/
 | `VITE_API_URL` | Địa chỉ REST API, ví dụ `http://localhost:5000/api/v1` |
 | `VITE_USE_MOCK` | `false` (mặc định) = gọi backend thật; `true` = dùng API giả lập trong `src/mocks/mockAdapter.js` (chỉ để làm giao diện khi chưa có backend) |
 
+| `VITE_MOCK_PATHS` | Khi `VITE_USE_MOCK=false`: các API có đường dẫn bắt đầu bằng các tiền tố này vẫn dùng giả lập (backend chưa làm). Mặc định `/admin/catalog,/catalog,/files`. Xoá tiền tố khi backend đã có API tương ứng. |
+
+### Đợt 1 — Bước 1: Danh mục
+
+- **`/admin/danh-muc`** (Admin): tab Ngành nghề · Kỹ năng · Khu vực · Loại hình công việc · Loại giấy tờ xác minh · Lý do báo cáo. Tab, ô tìm kiếm, bộ lọc, số trang và tỉnh/quận đang chọn đều nằm trên URL.
+- **Thành phần chọn danh mục** (`src/components/catalog/`): `LocationPicker`, `IndustrySelect`, `SkillPicker`, `JobTypeSelect`, `DocumentTypeSelect` — tự gọi `/catalog/:type` và cache trong bộ nhớ (`catalogCache.js`). Xem thử ở `/kitchen-sink`.
+- Dữ liệu giả lập: `src/mocks/catalogData.js`, API giả lập: `src/mocks/catalogMock.js`. Tình huống thử:
+  - Tìm kiếm `loi` ở trang quản trị → lỗi máy chủ (alert + "Thử lại").
+  - Sửa ngành **Bán hàng** → lần lưu đầu luôn gặp `409 VERSION_CONFLICT` ("Dữ liệu đã được người khác cập nhật" + "Tải lại").
+  - Thêm tên trùng khác dấu/hoa thường (ví dụ `phuc vu`) → cảnh báo ngay khi gõ, server từ chối khi lưu.
+  - Nhập CSV khu vực: tiêu đề `code,name,parent_code,level`, ví dụ dòng `26743,Phường Tân Định,760,ward`.
+- Dữ liệu giả lập nằm trong bộ nhớ: tải lại trang (F5) sẽ về dữ liệu ban đầu.
+
 ### Đăng ký và đăng nhập
 
 Mặc định giao diện gọi trực tiếp backend (`backend/`). Cần chạy backend trước (`npm run dev` trong `backend`, đã chạy `npm run prisma:seed`), sau đó:

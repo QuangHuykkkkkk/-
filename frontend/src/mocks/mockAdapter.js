@@ -1,5 +1,6 @@
 import { AxiosError } from 'axios';
 import { OTP_CONFIG } from '../config';
+import { catalogRoutes } from './catalogMock';
 
 /**
  * Giả lập API xác thực khi VITE_USE_MOCK=true (gán vào client.defaults.adapter).
@@ -308,6 +309,37 @@ export const mockAdapter = async (config) => {
   if (String(body.email ?? '').includes('loi-mang')) return networkError(config);
 
   const handler = handlers[key];
-  if (!handler) return error(config, 404, 'NOT_FOUND', `Mock chưa hỗ trợ ${key}`);
-  return handler(config, body);
+  if (handler) return handler(config, body);
+
+  // Các API Đợt 1 (danh mục…): khớp mẫu đường dẫn có tham số
+  const route = matchRoute(config.method, path);
+  if (route) {
+    const query = { ...Object.fromEntries(new URLSearchParams((config.url ?? '').split('?')[1] ?? '')), ...config.params };
+    const result = await route.handler({ params: route.params, query, body, config });
+    return respond(config, result.status, result.data);
+  }
+
+  return error(config, 404, 'NOT_FOUND', `Mock chưa hỗ trợ ${key}`);
+};
+
+/** Tìm route trong catalogRoutes khớp method + path, trả { handler, params } */
+const matchRoute = (method = 'get', path) => {
+  for (const route of catalogRoutes) {
+    if (route.method !== method.toUpperCase()) continue;
+    const names = [];
+    const pattern = new RegExp(
+      `^${route.path.replace(/:([a-zA-Z]+)/g, (_, name) => {
+        names.push(name);
+        return '([^/]+)';
+      })}$`,
+    );
+    const match = path.match(pattern);
+    if (match) {
+      return {
+        handler: route.handler,
+        params: Object.fromEntries(names.map((name, i) => [name, decodeURIComponent(match[i + 1])])),
+      };
+    }
+  }
+  return null;
 };

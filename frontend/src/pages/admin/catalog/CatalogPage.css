@@ -1,0 +1,72 @@
+/* Tab danh mục: cuộn ngang trên màn hình hẹp thay vì xuống dòng */
+.catalog-tabs {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
+
+.catalog-tabs .nav-link {
+  white-space: nowrap;
+}
+
+.catalog-table th {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--bs-secondary-color);
+}
+
+.catalog-table.is-refreshing tbody {
+  opacity: 0.6;
+  transition: opacity 0.15s;
+}
+
+/* Ngành con thụt lề so với ngành cha */
+.catalog-child {
+  display: inline-block;
+  padding-left: 1.5rem;
+}
+
+.catalog-row-inactive td {
+  color: var(--bs-secondary-color);
+}
+
+/* ---------- Cây khu vực ---------- */
+.location-column-body {
+  max-height: 62vh;
+  overflow-y: auto;
+}
+
+.location-row {
+  padding-top: 0.4rem;
+  padding-bottom: 0.4rem;
+}
+
+.location-row.is-selected {
+  background: var(--bs-primary-bg-subtle);
+  box-shadow: inset 3px 0 0 var(--bs-primary);
+}
+
+.location-row-main {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  padding: 0.25rem 0;
+  color: inherit;
+  min-height: 44px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+button.location-row-main:hover .fw-medium {
+  color: var(--bs-link-color);
+}
+
+@media (max-width: 991.98px) {
+  .location-column-body {
+    max-height: none;
+  }
+}

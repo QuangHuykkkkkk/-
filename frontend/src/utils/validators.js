@@ -57,5 +57,68 @@ export const validateConfirmPassword = (password, confirm) => {
  * Chống open redirect: chỉ chấp nhận đường dẫn nội bộ
  * (bắt đầu bằng "/" và không bắt đầu bằng "//" hoặc "/\").
  */
+// ---------------- Danh mục (Đợt 1) ----------------
+
+const CATALOG_CODE_REGEX = /^[a-z0-9_]+$/;
+const LOCATION_CODE_REGEX = /^\d{1,10}$/;
+
+/** Tên mục danh mục: bắt buộc, tối đa 100 ký tự */
+export const validateCatalogName = (name) => {
+  const value = String(name ?? '').trim();
+  if (!value) return vi.validation.catalogNameRequired;
+  if (value.length > 100) return vi.validation.catalogNameMax;
+  return '';
+};
+
+/** Mã: chữ thường không dấu, số và dấu gạch dưới */
+export const validateCatalogCode = (code) => {
+  const value = String(code ?? '').trim();
+  if (!value) return vi.validation.codeRequired;
+  if (!CATALOG_CODE_REGEX.test(value)) return vi.validation.codeFormat;
+  if (value.length > 50) return vi.validation.codeMax;
+  return '';
+};
+
+/** Mã đơn vị hành chính: chỉ chữ số */
+export const validateLocationCode = (code) => {
+  const value = String(code ?? '').trim();
+  if (!value) return vi.validation.locationCodeRequired;
+  if (!LOCATION_CODE_REGEX.test(value)) return vi.validation.locationCodeFormat;
+  return '';
+};
+
+export const validateSortOrder = (value) => {
+  if (value === '' || value === null || value === undefined) return '';
+  const n = Number(value);
+  return Number.isInteger(n) && n >= 0 && n <= 9999 ? '' : vi.validation.sortOrder;
+};
+
+/** Vĩ độ / kinh độ: tuỳ chọn, trong khoảng hợp lệ */
+export const validateCoordinate = (value, kind) => {
+  if (value === '' || value === null || value === undefined) return '';
+  const n = Number(value);
+  const max = kind === 'lat' ? 90 : 180;
+  if (!Number.isFinite(n) || n < -max || n > max) {
+    return kind === 'lat' ? vi.validation.latitude : vi.validation.longitude;
+  }
+  return '';
+};
+
+/** Chặn ký tự không hợp lệ khi gõ mã: đổi sang chữ thường, bỏ ký tự ngoài [a-z0-9_] */
+export const sanitizeCatalogCode = (value) => String(value).toLowerCase().replace(/[^a-z0-9_]/g, '');
+
+/**
+ * Kiểm tra tệp trước khi tải lên.
+ * @param {File} file
+ * @param {{ maxBytes: number, accept: string[] }} rule  accept: phần mở rộng, ví dụ ['.csv']
+ */
+export const validateFile = (file, { maxBytes, accept }) => {
+  if (!file) return vi.validation.fileRequired;
+  const name = file.name.toLowerCase();
+  if (!accept.some((ext) => name.endsWith(ext))) return vi.validation.fileType(accept.join(', '));
+  if (file.size > maxBytes) return vi.validation.fileTooLarge(Math.round(maxBytes / 1024 / 1024));
+  return '';
+};
+
 export const isSafeNext = (next) =>
   typeof next === 'string' && next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/\\');
