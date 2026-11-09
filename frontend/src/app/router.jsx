@@ -14,6 +14,7 @@ import LoginPage from '../pages/auth/LoginPage';
 import RegisterPage from '../pages/auth/RegisterPage';
 import ResetPasswordPage from '../pages/auth/ResetPasswordPage';
 import VerifyEmailPage from '../pages/auth/VerifyEmailPage';
+import CatalogPage from '../pages/admin/catalog/CatalogPage';
 import ComingSoonPage from '../pages/ComingSoonPage';
 import ForbiddenPage from '../pages/errors/ForbiddenPage';
 import JobGonePage from '../pages/errors/JobGonePage';
@@ -42,6 +43,13 @@ const PUBLIC_COMING_SOON = [
 /** Khu vực theo vai trò: trang chào ở index, mọi đường dẫn con khác → ComingSoonPage */
 const areaChildren = [
   { index: true, element: <WelcomePage /> },
+  { path: '*', element: <ComingSoonPage /> },
+];
+
+/** Khu Admin: các màn hình đã xây dựng + phần còn lại → ComingSoonPage */
+const adminChildren = [
+  { index: true, element: <WelcomePage /> },
+  { path: 'danh-muc', element: <CatalogPage /> },
   { path: '*', element: <ComingSoonPage /> },
 ];
 
@@ -118,7 +126,7 @@ export const routes = [
         children: [
           {
             element: <DashboardLayout menu={ADMIN_MENU} areaTitle={vi.dashboard.adminArea} homePath="/admin" />,
-            children: areaChildren,
+            children: adminChildren,
           },
         ],
       },

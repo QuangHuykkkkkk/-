@@ -2,6 +2,11 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import * as authApi from '../api/authApi';
 import { setAccessToken } from '../api/client';
+import DocumentTypeSelect from '../components/catalog/DocumentTypeSelect';
+import IndustrySelect from '../components/catalog/IndustrySelect';
+import JobTypeSelect from '../components/catalog/JobTypeSelect';
+import LocationPicker from '../components/catalog/LocationPicker';
+import SkillPicker from '../components/catalog/SkillPicker';
 import ConfirmDialog from '../components/common/ConfirmDialog';
 import EmptyState from '../components/common/EmptyState';
 import FilterChips from '../components/common/FilterChips';
@@ -45,6 +50,12 @@ export default function KitchenSinkPage() {
   const [savedIds, setSavedIds] = useState([102]);
   const [dialog, setDialog] = useState(null); // 'default' | 'danger' | null
   const [filters, setFilters] = useState(k.filters);
+  const [location, setLocation] = useState({ provinceId: null, districtId: null, wardId: null });
+  const [industryId, setIndustryId] = useState(null);
+  const [skills, setSkills] = useState([]);
+  const [skillsSimple, setSkillsSimple] = useState([]);
+  const [jobTypeId, setJobTypeId] = useState(null);
+  const [documentTypeId, setDocumentTypeId] = useState(null);
   const [sessionResult, setSessionResult] = useState('');
   const [sessionRunning, setSessionRunning] = useState(false);
 
@@ -179,6 +190,42 @@ export default function KitchenSinkPage() {
           <div className="col-12 col-md-6 col-xl-4">
             <WeekGrid mode="compare" value={schedule} compareWith={DEMO_JOB_SCHEDULE} layout="list" />
           </div>
+        </div>
+      </Section>
+
+      <Section title={k.catalogPickers}>
+        <div className="d-grid gap-4">
+          <div>
+            <h3 className="h6 text-body-secondary">LocationPicker (requiredLevel="ward")</h3>
+            <LocationPicker value={location} onChange={setLocation} requiredLevel="ward" />
+          </div>
+          <div className="row g-3">
+            <div className="col-12 col-md-4">
+              <IndustrySelect value={industryId} onChange={setIndustryId} required />
+            </div>
+            <div className="col-12 col-md-4">
+              <JobTypeSelect value={jobTypeId} onChange={setJobTypeId} />
+            </div>
+            <div className="col-12 col-md-4">
+              <DocumentTypeSelect value={documentTypeId} onChange={setDocumentTypeId} />
+            </div>
+          </div>
+          <div className="row g-4">
+            <div className="col-12 col-lg-6">
+              <h3 className="h6 text-body-secondary">SkillPicker (withRequiredToggle)</h3>
+              <SkillPicker value={skills} onChange={setSkills} withRequiredToggle />
+            </div>
+            <div className="col-12 col-lg-6">
+              <h3 className="h6 text-body-secondary">SkillPicker (max=3)</h3>
+              <SkillPicker value={skillsSimple} onChange={setSkillsSimple} max={3} label={k.skillsMax3} />
+            </div>
+          </div>
+          <details className="small">
+            <summary>{k.selectedSlots}</summary>
+            <pre className="bg-body-tertiary p-2 rounded mt-2 mb-0">
+              {JSON.stringify({ location, industryId, jobTypeId, documentTypeId, skills, skillsSimple }, null, 2)}
+            </pre>
+          </details>
         </div>
       </Section>
 
