@@ -1,0 +1,350 @@
+/* =====================================================================
+   Design tokens — ghi đè biến CSS của Bootstrap 5.3
+   Chế độ tối: thuộc tính data-bs-theme="dark" trên <html>
+   ===================================================================== */
+
+:root,
+[data-bs-theme='light'] {
+  /* Thương hiệu */
+  --bs-primary: #1d4ed8; /* xanh tin cậy */
+  --bs-primary-rgb: 29, 78, 216;
+  --bs-primary-text-emphasis: #1e3a8a;
+  --bs-primary-bg-subtle: #dde6fb;
+  --bs-primary-border-subtle: #b3c6f4;
+
+  --bs-warning: #ea7a12; /* cam: cần hành động */
+  --bs-warning-rgb: 234, 122, 18;
+  --bs-warning-text-emphasis: #7a3906;
+  --bs-warning-bg-subtle: #fdeddc;
+  --bs-warning-border-subtle: #f6c897;
+
+  --bs-link-color: #1d4ed8;
+  --bs-link-color-rgb: 29, 78, 216;
+  --bs-link-hover-color: #1e3a8a;
+  --bs-link-hover-color-rgb: 30, 58, 138;
+  --bs-focus-ring-color: rgba(29, 78, 216, 0.35);
+
+  /* Chữ */
+  --bs-font-sans-serif: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --bs-body-font-size: 1rem;
+
+  /* Bo góc */
+  --bs-border-radius: 0.375rem;
+  --bs-border-radius-lg: 0.5rem;
+
+  /* Kích thước bố cục */
+  --app-content-max: 1200px;
+  --app-sidebar-w: 240px;
+  --app-sidebar-w-collapsed: 64px;
+  --app-topbar-h: 60px;
+
+  /* Trạng thái "progress" (mời phỏng vấn) — Bootstrap không có sẵn */
+  --status-progress: #7c3aed;
+  --status-progress-text: #5b21b6;
+  --status-progress-bg: #ede9fe;
+  --status-progress-border: #d4c6fb;
+
+  /* Lưới tuần */
+  --week-cell-h: 22px;
+  --week-selected: #1d4ed8;
+  --week-mine: #bfd0f7;
+  --week-other: #e3e5e8;
+  --week-both: #198754;
+}
+
+[data-bs-theme='dark'] {
+  --bs-primary: #1d4ed8;
+  --bs-primary-rgb: 29, 78, 216;
+  --bs-primary-text-emphasis: #a9c1f7;
+  --bs-primary-bg-subtle: #0c1d4f;
+  --bs-primary-border-subtle: #1e3a8a;
+
+  --bs-warning: #ea7a12;
+  --bs-warning-rgb: 234, 122, 18;
+  --bs-warning-text-emphasis: #f8c08a;
+  --bs-warning-bg-subtle: #3d2006;
+  --bs-warning-border-subtle: #7a3906;
+
+  --bs-link-color: #93b4f6;
+  --bs-link-color-rgb: 147, 180, 246;
+  --bs-link-hover-color: #bcd0fa;
+  --bs-link-hover-color-rgb: 188, 208, 250;
+  --bs-focus-ring-color: rgba(147, 180, 246, 0.45);
+
+  --status-progress-text: #d5c8fd;
+  --status-progress-bg: #2e1065;
+  --status-progress-border: #5b21b6;
+
+  --week-selected: #4f7ff0;
+  --week-mine: #24418f;
+  --week-other: #3a3f45;
+  --week-both: #2fa36b;
+}
+
+/* ---------- Component Bootstrap dùng màu biên dịch sẵn: ghi đè lại ---------- */
+
+.btn-primary {
+  --bs-btn-bg: #1d4ed8;
+  --bs-btn-border-color: #1d4ed8;
+  --bs-btn-hover-bg: #1a43b8;
+  --bs-btn-hover-border-color: #183fae;
+  --bs-btn-active-bg: #173ca5;
+  --bs-btn-active-border-color: #16389b;
+  --bs-btn-disabled-bg: #1d4ed8;
+  --bs-btn-disabled-border-color: #1d4ed8;
+  --bs-btn-focus-shadow-rgb: 63, 105, 222;
+}
+
+.btn-outline-primary {
+  --bs-btn-color: #1d4ed8;
+  --bs-btn-border-color: #1d4ed8;
+  --bs-btn-hover-bg: #1d4ed8;
+  --bs-btn-hover-border-color: #1d4ed8;
+  --bs-btn-active-bg: #1d4ed8;
+  --bs-btn-active-border-color: #1d4ed8;
+  --bs-btn-disabled-color: #1d4ed8;
+  --bs-btn-disabled-border-color: #1d4ed8;
+  --bs-btn-focus-shadow-rgb: 29, 78, 216;
+}
+
+[data-bs-theme='dark'] .btn-outline-primary {
+  --bs-btn-color: #93b4f6;
+  --bs-btn-border-color: #93b4f6;
+  --bs-btn-disabled-color: #93b4f6;
+}
+
+/* Xám mặc định #6c757d chỉ đạt 4.4:1 trên nền nhạt → dùng xám đậm hơn (≥ 5.9:1) */
+.btn-outline-secondary {
+  --bs-btn-color: #545b62;
+  --bs-btn-border-color: #6c757d;
+  --bs-btn-disabled-color: #545b62;
+}
+
+[data-bs-theme='dark'] .btn-outline-secondary {
+  --bs-btn-color: #c1c7cd;
+  --bs-btn-border-color: #8c959d;
+  --bs-btn-hover-color: #fff;
+  --bs-btn-disabled-color: #c1c7cd;
+}
+
+/* Cam #EA7A12: chữ đen đạt tương phản ≈ 6.8:1 (chữ trắng không đạt) */
+.btn-warning {
+  --bs-btn-color: #000;
+  --bs-btn-bg: #ea7a12;
+  --bs-btn-border-color: #ea7a12;
+  --bs-btn-hover-color: #000;
+  --bs-btn-hover-bg: #ee8e36;
+  --bs-btn-hover-border-color: #ec872a;
+  --bs-btn-active-color: #000;
+  --bs-btn-active-bg: #ef9541;
+  --bs-btn-active-border-color: #ec872a;
+  --bs-btn-disabled-color: #000;
+  --bs-btn-disabled-bg: #ea7a12;
+  --bs-btn-disabled-border-color: #ea7a12;
+}
+
+.form-control:focus,
+.form-select:focus,
+.form-check-input:focus {
+  border-color: #7d9ae9;
+  box-shadow: 0 0 0 0.25rem rgba(29, 78, 216, 0.25);
+}
+
+.form-check-input:checked {
+  background-color: #1d4ed8;
+  border-color: #1d4ed8;
+}
+
+.pagination {
+  --bs-pagination-active-bg: #1d4ed8;
+  --bs-pagination-active-border-color: #1d4ed8;
+  --bs-pagination-focus-box-shadow: 0 0 0 0.25rem rgba(29, 78, 216, 0.25);
+}
+
+.progress,
+.progress-stacked {
+  --bs-progress-bar-bg: #1d4ed8;
+}
+
+.list-group {
+  --bs-list-group-active-bg: #1d4ed8;
+  --bs-list-group-active-border-color: #1d4ed8;
+}
+
+.dropdown-menu {
+  --bs-dropdown-link-active-bg: #1d4ed8;
+}
+
+.nav-pills {
+  --bs-nav-pills-link-active-bg: #1d4ed8;
+}
+
+/* Focus ring rõ ràng cho mọi phần tử tương tác */
+:focus-visible {
+  outline: 3px solid var(--bs-focus-ring-color);
+  outline-offset: 2px;
+}
+
+.btn:focus-visible,
+.form-control:focus-visible,
+.form-select:focus-visible {
+  outline: none; /* Bootstrap đã có box-shadow focus */
+}
+
+/* ---------- Badge mềm theo màu ngữ nghĩa trạng thái ---------- */
+
+.badge-soft {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  font-weight: 600;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.badge-soft-neutral {
+  color: var(--bs-secondary-text-emphasis);
+  background-color: var(--bs-secondary-bg-subtle);
+  border-color: var(--bs-secondary-border-subtle);
+}
+
+.badge-soft-info {
+  color: var(--bs-primary-text-emphasis);
+  background-color: var(--bs-primary-bg-subtle);
+  border-color: var(--bs-primary-border-subtle);
+}
+
+.badge-soft-progress {
+  color: var(--status-progress-text);
+  background-color: var(--status-progress-bg);
+  border-color: var(--status-progress-border);
+}
+
+.badge-soft-warning {
+  color: var(--bs-warning-text-emphasis);
+  background-color: var(--bs-warning-bg-subtle);
+  border-color: var(--bs-warning-border-subtle);
+}
+
+.badge-soft-success {
+  color: var(--bs-success-text-emphasis);
+  background-color: var(--bs-success-bg-subtle);
+  border-color: var(--bs-success-border-subtle);
+}
+
+.badge-soft-danger {
+  color: var(--bs-danger-text-emphasis);
+  background-color: var(--bs-danger-bg-subtle);
+  border-color: var(--bs-danger-border-subtle);
+}
+
+.badge-md {
+  font-size: 0.875rem;
+  padding: 0.4em 0.7em;
+}
+
+/* ---------- Bố cục chung ---------- */
+
+body {
+  -webkit-font-smoothing: antialiased;
+}
+
+#root {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.app-container {
+  width: 100%;
+  max-width: var(--app-content-max);
+  margin-inline: auto;
+  padding-inline: 1rem;
+}
+
+.app-brand {
+  font-weight: 700;
+  color: var(--bs-link-color);
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.app-brand:hover {
+  color: var(--bs-link-hover-color);
+}
+
+.app-brand-mark {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: #1d4ed8;
+  color: #fff;
+  display: inline-grid;
+  place-items: center;
+  font-size: 1rem;
+}
+
+.avatar-initials {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--bs-primary-bg-subtle);
+  color: var(--bs-primary-text-emphasis);
+  display: inline-grid;
+  place-items: center;
+  font-weight: 600;
+  font-size: 0.875rem;
+  flex-shrink: 0;
+}
+
+.icon-btn {
+  position: relative;
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.icon-btn .badge {
+  position: absolute;
+  top: 4px;
+  right: 2px;
+  font-size: 0.65rem;
+}
+
+/* Vùng chạm ≥ 44×44px trên thiết bị cảm ứng */
+@media (pointer: coarse) {
+  .btn,
+  .nav-link,
+  .dropdown-item,
+  .page-link,
+  .list-group-item-action {
+    min-height: 44px;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .form-check-input {
+    width: 1.35em;
+    height: 1.35em;
+  }
+}
+
+/* Tôn trọng thiết lập giảm chuyển động */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

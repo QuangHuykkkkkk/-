@@ -1,0 +1,97 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import swaggerJsdoc from 'swagger-jsdoc';
+
+/**
+ * Tài liệu API (OpenAPI 3) sinh từ các comment @openapi trong src/modules/** /*.routes.js.
+ * Xem tại: http://localhost:<PORT>/api-docs  —  JSON: /api-docs.json
+ *
+ * Thêm tài liệu cho module mới: viết block @openapi ngay trên các route trong file *.routes.js.
+ */
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const toPosix = (p) => p.replace(/\\/g, '/');
+
+const errorBody = (code, message, extra = {}) => ({
+  type: 'object',
+  properties: {
+    success: { type: 'boolean', example: false },
+    code: { type: 'string', example: code },
+    message: { type: 'string', example: message },
+    ...extra,
+  },
+});
+
+export const swaggerSpec = swaggerJsdoc({
+    definition: {
+      openapi: '3.0.3',
+      info: {
+        title: 'Student Part-time Job Platform API',
+        version: '1.0.0',
+        description: [
+          'REST API của nền tảng kết nối việc làm bán thời gian dành cho sinh viên.',
+          '',
+          '**Định dạng response**',
+          '- Thành công: `{ success: true, message, data }` — các API trả `204` không có body.',
+          '- Lỗi: `{ success: false, code, message, ...chi tiết }`; lỗi dữ liệu đầu vào có thêm `errors: { field: message }`.',
+          '',
+          '**Xác thực**',
+          '- Bấm **Authorize** và dán `accessToken` (lấy từ `/auth/login` hoặc `/auth/verify-email`).',
+          '- Refresh token nằm trong cookie httpOnly `refreshToken` (Path `/api/v1/auth`); khi thử `/auth/refresh`, `/auth/logout` ngay trên trang này, trình duyệt tự gửi cookie.',
+        ].join('\n'),
+      },
+      // Đường dẫn tương đối: dùng được với mọi host/cổng đang chạy server
+      servers: [{ url: '/api/v1', description: 'Server hiện tại' }],
+      tags: [{ name: 'Auth', description: 'Đăng ký, xác thực email, đăng nhập, phiên, quên mật khẩu' }],
+      components: {
+        securitySchemes: {
+          bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
+          refreshCookie: { type: 'apiKey', in: 'cookie', name: 'refreshToken' },
+        },
+        schemas: {
+          User: {
+            type: 'object',
+            properties: {
+              id: { type: 'integer', example: 1 },
+              email: { type: 'string', example: 'ban@gmail.com' },
+              role: { type: 'string', enum: ['student', 'employer', 'admin'] },
+              status: { type: 'string', enum: ['unverified', 'active', 'locked'] },
+              emailVerifiedAt: { type: 'string', format: 'date-time', nullable: true },
+              lockReason: { type: 'string', nullable: true },
+              displayName: { type: 'string', example: 'ban' },
+              unreadNotifications: { type: 'integer', example: 0 },
+            },
+          },
+          AuthResult: {
+            type: 'object',
+            properties: {
+              success: { type: 'boolean', example: true },
+              message: { type: 'string', example: 'Đăng nhập thành công' },
+              data: {
+                type: 'object',
+                properties: {
+                  accessToken: { type: 'string', example: 'eyJhbGciOiJIUzI1NiIs…' },
+                  user: { $ref: '#/components/schemas/User' },
+                },
+              },
+            },
+          },
+          Error: errorBody('ERROR_CODE', 'Thông báo lỗi'),
+          ValidationError: errorBody('VALIDATION_ERROR', 'Vui lòng nhập email', {
+            errors: {
+              type: 'object',
+              additionalProperties: { type: 'string' },
+              example: { email: 'Vui lòng nhập email', password: 'Mật khẩu cần ít nhất 8 ký tự' },
+            },
+          }),
+        },
+        responses: {
+          ValidationError: {
+            description: 'Dữ liệu không hợp lệ',
+            content: { 'application/json': { schema: { $ref: '#/components/schemas/ValidationError' } } },
+          },
+          NoContent: { description: 'Thành công, không có nội dung' },
+        },
+      },
+    },
+    apis: [toPosix(path.join(__dirname, '../modules/**/*.routes.js'))],
+  });
