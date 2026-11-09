@@ -1,0 +1,168 @@
+/* ===================== WeekGrid ===================== */
+
+.week-grid-table {
+  display: grid;
+  grid-template-columns: 52px repeat(7, minmax(0, 1fr));
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--bs-border-radius-lg);
+  overflow: hidden;
+  user-select: none;
+  background: var(--bs-body-bg);
+}
+
+.week-grid-table.is-editable {
+  touch-action: none;
+}
+
+.wg-row {
+  display: contents;
+}
+
+.wg-corner,
+.wg-dayhead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bs-tertiary-bg);
+  border-bottom: 1px solid var(--bs-border-color);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-align: center;
+  padding: 0.5rem 0;
+}
+
+.wg-time {
+  font-size: 0.75rem;
+  color: var(--bs-secondary-color);
+  text-align: right;
+  padding-right: 0.4rem;
+  line-height: 1;
+  transform: translateY(-0.4em);
+  height: var(--week-cell-h);
+  background: var(--bs-body-bg);
+}
+
+.wg-cell {
+  height: var(--week-cell-h);
+  border-left: 1px solid var(--bs-border-color-translucent);
+  background: var(--bs-body-bg);
+}
+
+.wg-cell.is-hour-start {
+  border-top: 1px solid var(--bs-border-color);
+}
+
+.wg-cell.is-half {
+  border-top: 1px dashed var(--bs-border-color-translucent);
+}
+
+.is-editable .wg-cell {
+  cursor: pointer;
+}
+
+.wg-cell:focus-visible {
+  outline: 3px solid var(--bs-focus-ring-color);
+  outline-offset: -3px;
+  position: relative;
+  z-index: 2;
+}
+
+.wg-cell.is-selected {
+  background: var(--week-selected);
+}
+
+.wg-cell.is-mine {
+  background: var(--week-mine);
+}
+
+.wg-cell.is-other {
+  background: var(--week-other);
+  background-image: repeating-linear-gradient(
+    45deg,
+    transparent 0 4px,
+    rgba(0, 0, 0, 0.06) 4px 8px
+  );
+}
+
+.wg-cell.is-both {
+  background: var(--week-both);
+}
+
+.wg-cell.is-preview-add {
+  background: rgba(var(--bs-primary-rgb), 0.45);
+}
+
+.wg-cell.is-preview-remove {
+  background: rgba(var(--bs-danger-rgb), 0.3);
+}
+
+/* Chú thích */
+.wg-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  font-size: 0.8125rem;
+  color: var(--bs-secondary-color);
+}
+
+.wg-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  margin-right: 0.35rem;
+  vertical-align: -2px;
+  border: 1px solid var(--bs-border-color-translucent);
+}
+
+.wg-swatch.is-selected {
+  background: var(--week-selected);
+}
+
+.wg-swatch.is-mine {
+  background: var(--week-mine);
+}
+
+.wg-swatch.is-other {
+  background: var(--week-other);
+}
+
+.wg-swatch.is-both {
+  background: var(--week-both);
+}
+
+/* Dạng danh sách (điện thoại) */
+.wg-slot-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem 0.35rem 0.25rem 0.75rem;
+  border-radius: 999px;
+  background: var(--bs-primary-bg-subtle);
+  color: var(--bs-primary-text-emphasis);
+  border: 1px solid var(--bs-primary-border-subtle);
+  font-weight: 500;
+  font-size: 0.9375rem;
+}
+
+.wg-slot-chip.is-readonly {
+  padding-right: 0.75rem;
+}
+
+.wg-slot-chip .btn {
+  color: inherit;
+  padding: 0 0.35rem;
+  line-height: 1;
+}
+
+.wg-slot-chip.is-both {
+  background: var(--bs-success-bg-subtle);
+  color: var(--bs-success-text-emphasis);
+  border-color: var(--bs-success-border-subtle);
+}
+
+.wg-slot-chip.is-other {
+  background: var(--bs-secondary-bg-subtle);
+  color: var(--bs-secondary-text-emphasis);
+  border-color: var(--bs-secondary-border-subtle);
+}

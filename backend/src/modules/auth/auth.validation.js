@@ -1,52 +1,66 @@
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const PHONE_REGEX = /^(0|\+84)\d{9,10}$/;
-// Chỉ cho phép tự đăng ký với vai trò sinh viên hoặc nhà tuyển dụng
-const REGISTER_ROLES = ['STUDENT', 'EMPLOYER'];
+import { OTP_CONFIG, SELF_REGISTER_ROLES } from '../../config/auth.js';
+
+/**
+ * Mỗi validator nhận req.body và trả về { field: message } (rỗng = hợp lệ).
+ * Thông báo nói rõ cách sửa, khớp với kiểm tra phía frontend.
+ */
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const OTP_REGEX = new RegExp(`^\\d{${OTP_CONFIG.length}}$`);
 
 const isBlank = (value) => typeof value !== 'string' || value.trim() === '';
 
-export const registerValidation = (body) => {
-  const errors = {};
-  const { email, password, confirmPassword, fullName, phone, role } = body;
-
-  if (isBlank(fullName)) errors.fullName = 'Vui lòng nhập họ tên';
-  else if (fullName.trim().length > 100) errors.fullName = 'Họ tên tối đa 100 ký tự';
-
+const checkEmail = (email, errors) => {
   if (isBlank(email)) errors.email = 'Vui lòng nhập email';
-  else if (email.trim().length > 191) errors.email = 'Email tối đa 191 ký tự';
-  else if (!EMAIL_REGEX.test(email.trim())) errors.email = 'Email không hợp lệ';
-
-  if (typeof password !== 'string' || password.length < 6) {
-    errors.password = 'Mật khẩu phải có ít nhất 6 ký tự';
-  } else if (password.length > 72) {
-    errors.password = 'Mật khẩu tối đa 72 ký tự';
+  else if (!EMAIL_REGEX.test(email.trim()) || email.trim().length > 191) {
+    errors.email = 'Email chưa đúng định dạng, ví dụ: ten@gmail.com';
   }
+};
 
-  if (confirmPassword !== undefined && confirmPassword !== password) {
-    errors.confirmPassword = 'Mật khẩu xác nhận không khớp';
+/** Quy tắc mật khẩu: ≥ 8 ký tự, có cả chữ và số (tối đa 72 ký tự — giới hạn của bcrypt) */
+const checkNewPassword = (password, errors, field = 'password') => {
+  if (typeof password !== 'string' || password === '') errors[field] = 'Vui lòng nhập mật khẩu';
+  else if (password.length < 8) errors[field] = 'Mật khẩu cần ít nhất 8 ký tự';
+  else if (password.length > 72) errors[field] = 'Mật khẩu tối đa 72 ký tự';
+  else if (!/[A-Za-zÀ-ỹ]/.test(password) || !/\d/.test(password)) {
+    errors[field] = 'Mật khẩu cần có cả chữ và số';
   }
+};
 
-  if (phone !== undefined && phone !== null && phone !== '') {
-    if (typeof phone !== 'string' || !/^\+?\d+$/.test(phone.trim())) {
-      errors.phone = 'Số điện thoại chỉ được chứa chữ số';
-    } else if (!PHONE_REGEX.test(phone.trim())) {
-      errors.phone = 'Số điện thoại phải bắt đầu bằng 0 hoặc +84 và có 10-11 số';
-    }
-  }
-
-  if (role !== undefined && !REGISTER_ROLES.includes(role)) {
-    errors.role = 'Vai trò chỉ được là STUDENT hoặc EMPLOYER';
-  }
-
+export const registerValidation = ({ email, password, role }) => {
+  const errors = {};
+  checkEmail(email, errors);
+  checkNewPassword(password, errors);
+  if (!SELF_REGISTER_ROLES.includes(role)) errors.role = 'Vai trò chỉ được là student hoặc employer';
   return errors;
 };
 
-export const loginValidation = (body) => {
+export const verifyEmailValidation = ({ email, otp }) => {
   const errors = {};
-  const { email, password } = body;
+  checkEmail(email, errors);
+  if (typeof otp !== 'string' || !OTP_REGEX.test(otp)) {
+    errors.otp = `Mã xác thực gồm ${OTP_CONFIG.length} chữ số`;
+  }
+  return errors;
+};
 
-  if (isBlank(email)) errors.email = 'Vui lòng nhập email';
+export const emailOnlyValidation = ({ email }) => {
+  const errors = {};
+  checkEmail(email, errors);
+  return errors;
+};
+
+export const loginValidation = ({ email, password, remember }) => {
+  const errors = {};
+  checkEmail(email, errors);
   if (typeof password !== 'string' || password === '') errors.password = 'Vui lòng nhập mật khẩu';
+  if (remember !== undefined && typeof remember !== 'boolean') errors.remember = 'remember phải là true/false';
+  return errors;
+};
 
+export const resetPasswordValidation = ({ token, password }) => {
+  const errors = {};
+  if (isBlank(token)) errors.token = 'Thiếu token đặt lại mật khẩu';
+  checkNewPassword(password, errors);
   return errors;
 };

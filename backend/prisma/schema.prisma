@@ -24,6 +24,7 @@ enum RoleCode {
 }
 
 enum UserStatus {
+  UNVERIFIED
   ACTIVE
   LOCKED
 }
@@ -197,23 +198,28 @@ model Role {
 }
 
 model User {
-  id           Int        @id @default(autoincrement())
-  email        String     @unique @db.VarChar(191)
-  passwordHash String     @map("password_hash") @db.VarChar(255)
-  fullName     String     @map("full_name") @db.VarChar(100)
-  phone        String?    @unique @db.VarChar(20)
-  avatarUrl    String?    @map("avatar_url") @db.VarChar(500)
-  roleId       Int        @map("role_id")
-  status       UserStatus @default(ACTIVE)
-  lockedReason String?    @map("locked_reason") @db.VarChar(255)
-  lastLoginAt  DateTime?  @map("last_login_at")
-  createdAt    DateTime   @default(now()) @map("created_at")
-  updatedAt    DateTime   @updatedAt @map("updated_at")
+  id              Int        @id @default(autoincrement())
+  email           String     @unique @db.VarChar(191)
+  passwordHash    String     @map("password_hash") @db.VarChar(255)
+  /// Có thể trống ngay sau đăng ký (đăng ký chỉ cần email + mật khẩu), bổ sung ở bước hoàn thiện hồ sơ
+  fullName        String?    @map("full_name") @db.VarChar(100)
+  phone           String?    @unique @db.VarChar(20)
+  avatarUrl       String?    @map("avatar_url") @db.VarChar(500)
+  roleId          Int        @map("role_id")
+  status          UserStatus @default(UNVERIFIED)
+  emailVerifiedAt DateTime?  @map("email_verified_at")
+  lockedReason    String?    @map("locked_reason") @db.VarChar(255)
+  lastLoginAt     DateTime?  @map("last_login_at")
+  createdAt       DateTime   @default(now()) @map("created_at")
+  updatedAt       DateTime   @updatedAt @map("updated_at")
 
-  role            Role             @relation(fields: [roleId], references: [id], onDelete: Restrict)
-  studentProfile  StudentProfile?
-  employerProfile EmployerProfile?
-  notifications   Notification[]
+  role                Role                  @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  studentProfile      StudentProfile?
+  employerProfile     EmployerProfile?
+  notifications       Notification[]
+  emailOtp            EmailVerificationOtp?
+  refreshTokens       RefreshToken[]
+  passwordResetTokens PasswordResetToken[]
 
   reviewedVerificationRequests EmployerVerificationRequest[] @relation("VerificationReviewer")
   reviewedJobPosts             JobPost[]                     @relation("JobPostReviewer")
@@ -225,6 +231,61 @@ model User {
   @@index([status])
   @@index([createdAt])
   @@map("users")
+}
+
+// ======================= AUTH TOKENS =======================
+
+/// Mã OTP xác thực email đang hiệu lực (mỗi người dùng tối đa 1 mã; gửi lại sẽ thay mã cũ)
+model EmailVerificationOtp {
+  id          Int       @id @default(autoincrement())
+  userId      Int       @unique @map("user_id")
+  /// HMAC-SHA256 của mã — không lưu mã gốc
+  codeHash    String    @map("code_hash") @db.Char(64)
+  expiresAt   DateTime  @map("expires_at")
+  /// Số lần nhập sai
+  attempts    Int       @default(0) @db.TinyInt
+  /// Bị khoá nhập sau khi sai quá số lần cho phép
+  lockedUntil DateTime? @map("locked_until")
+  lastSentAt  DateTime  @default(now()) @map("last_sent_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("email_verification_otps")
+}
+
+/// Refresh token (lưu dạng băm) — đặt trong cookie httpOnly, xoay vòng mỗi lần làm mới
+model RefreshToken {
+  id        Int       @id @default(autoincrement())
+  userId    Int       @map("user_id")
+  tokenHash String    @unique @map("token_hash") @db.Char(64)
+  /// true = "Ghi nhớ đăng nhập" (cookie lưu lâu dài)
+  remember  Boolean   @default(false)
+  expiresAt DateTime  @map("expires_at")
+  revokedAt DateTime? @map("revoked_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
+}
+
+/// Token đặt lại mật khẩu (lưu dạng băm, dùng một lần)
+model PasswordResetToken {
+  id        Int       @id @default(autoincrement())
+  userId    Int       @map("user_id")
+  tokenHash String    @unique @map("token_hash") @db.Char(64)
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_reset_tokens")
 }
 
 // ======================= MASTER DATA =======================

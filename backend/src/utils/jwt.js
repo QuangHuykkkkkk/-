@@ -1,8 +1,11 @@
 import jwt from 'jsonwebtoken';
+import { TOKEN_CONFIG } from '../config/auth.js';
 
-export const signToken = (payload) =>
-  jwt.sign(payload, process.env.JWT_SECRET, {
-    expiresIn: process.env.JWT_EXPIRES_IN || '1d',
-  });
+/**
+ * Access token (JWT, ngắn hạn) — gửi qua header Authorization: Bearer <token>.
+ * Payload: { sub: userId, role: 'student'|'employer'|'admin' }
+ */
+export const signAccessToken = (payload) =>
+  jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: TOKEN_CONFIG.accessTokenExpiresIn });
 
-export const verifyToken = (token) => jwt.verify(token, process.env.JWT_SECRET);
+export const verifyAccessToken = (token) => jwt.verify(token, process.env.JWT_SECRET);

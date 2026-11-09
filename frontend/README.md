@@ -1,0 +1,147 @@
+# Frontend — Đợt 0: Nền tảng giao diện
+
+ReactJS 18 + Vite + JavaScript (ES6+) + React Router DOM v6 + Axios + Bootstrap 5.3 + Bootstrap Icons + CSS thuần.
+Không dùng TypeScript, Tailwind, Sass hay thư viện state/form/data-fetching bên ngoài.
+
+## Chạy dự án
+
+```powershell
+cd frontend
+npm install
+copy .env.example .env
+npm run dev          # http://localhost:5173
+npm run lint         # ESLint (không được có cảnh báo)
+npm run build        # build production vào dist/
+```
+
+### Biến môi trường (`.env`)
+
+| Biến | Ý nghĩa |
+| --- | --- |
+| `VITE_API_URL` | Địa chỉ REST API, ví dụ `http://localhost:5000/api/v1` |
+| `VITE_USE_MOCK` | `false` (mặc định) = gọi backend thật; `true` = dùng API giả lập trong `src/mocks/mockAdapter.js` (chỉ để làm giao diện khi chưa có backend) |
+
+### Đăng ký và đăng nhập
+
+Mặc định giao diện gọi trực tiếp backend (`backend/`). Cần chạy backend trước (`npm run dev` trong `backend`, đã chạy `npm run prisma:seed`), sau đó:
+
+1. Vào `/dang-ky`, chọn vai trò, nhập email và mật khẩu.
+2. Nhập mã OTP 6 số gửi tới email (khi backend chưa cấu hình SMTP, mã được in ra console của backend).
+3. Đăng nhập tại `/dang-nhap`.
+
+Trang **`/kitchen-sink`** (chỉ có khi chạy `npm run dev`) hiển thị mọi thành phần dùng chung ở mọi trạng thái, có công tắc chế độ tối và nút thử "nhiều request cùng gặp 401 chỉ refresh một lần".
+
+## Cấu trúc thư mục
+
+```
+src/
+  main.jsx               nạp Bootstrap CSS/JS, Bootstrap Icons, theme.css, ToastProvider, AuthProvider, RouterProvider
+  config.js              tên nền tảng, thông số OTP, trang chủ theo vai trò, khoá localStorage
+  app/router.jsx         khai báo routes
+  api/
+    client.js            Axios instance + interceptor (gắn token, refresh khi 401, chuẩn hoá lỗi)
+    authApi.js           các hàm gọi API xác thực
+  mocks/
+    mockAdapter.js       giả lập API khi VITE_USE_MOCK=true
+    demoData.js          dữ liệu giả cho JobCard/WeekGrid
+  context/
+    AuthContext.jsx      <AuthProvider> — phiên đăng nhập
+    auth-context.js, toast-context.js   đối tượng createContext
+  hooks/                 useAuth, useToast, useDocumentTitle, useLogout, useTooltip, useMediaQuery, useCountdown
+  layouts/               PublicLayout, StudentLayout, DashboardLayout, AuthLayout, ErrorLayout,
+                         AppNavbar, UserMenu, SiteFooter, Brand, menus.js
+  components/common/     StatusBadge, VerifiedBadge, JobCard, WeekGrid, ConfirmDialog, EmptyState,
+                         PageHeader, Pagination, FilterChips, ToastHost, RequireAuth, GuestOnly, SplashScreen
+  pages/
+    auth/                RegisterPage, VerifyEmailPage, LoginPage, ForgotPasswordPage, ResetPasswordPage (+ ô nhập dùng chung)
+    errors/              ForbiddenPage, NotFoundPage, ServerErrorPage, LockedPage, JobGonePage
+    HomePage.jsx, WelcomePage.jsx, ComingSoonPage.jsx, KitchenSinkPage.jsx
+  utils/                 format.js, status.js, validators.js, slug.js, bootstrap.js
+  i18n/vi.js             toàn bộ chuỗi tiếng Việt
+  styles/theme.css       design tokens
+```
+
+## Design tokens (`src/styles/theme.css`)
+
+Ghi đè biến CSS của Bootstrap trong `:root` và `[data-bs-theme="dark"]` (chế độ tối dùng thuộc tính `data-bs-theme` có sẵn của Bootstrap 5.3).
+
+| Token | Giá trị | Dùng cho |
+| --- | --- | --- |
+| `--bs-primary` | `#1D4ED8` | Màu thương hiệu (xanh tin cậy) |
+| `--bs-warning` | `#EA7A12` | Cần hành động (nút cam dùng chữ đen để đạt tương phản) |
+| `--status-progress` | `#7C3AED` | Trạng thái "Mời phỏng vấn" |
+| `--bs-font-sans-serif` | `Be Vietnam Pro` | Font chữ (nạp trong `index.html`) |
+| `--app-content-max` | `1200px` | Chiều rộng tối đa trang công khai (`.app-container`) |
+| `--app-sidebar-w` / `--app-sidebar-w-collapsed` | `240px` / `64px` | Sidebar NTD/Admin |
+
+Màu ngữ nghĩa trạng thái — lớp `.badge-soft-<tone>` (nền nhạt + chữ đậm, tự đổi theo chế độ tối):
+
+| tone | Ý nghĩa |
+| --- | --- |
+| `neutral` | Nháp, chưa bắt đầu, đã rút |
+| `info` | Đang chờ, đang xem xét |
+| `progress` | Mời phỏng vấn |
+| `warning` | Cần hành động |
+| `success` | Đạt (đã tuyển, đã xác minh, đang tuyển) |
+| `danger` | Từ chối, bị ẩn, bị khoá |
+
+Bảng trạng thái của từng domain (nhãn + tone + icon) nằm trong `src/utils/status.js`; nhãn tiếng Việt nằm trong `src/i18n/vi.js` (`vi.status`).
+
+Vì Bootstrap biên dịch sẵn một số màu (nút, focus, pagination, progress…), `theme.css` ghi đè lại các biến component tương ứng để toàn bộ giao diện dùng đúng màu thương hiệu.
+
+## Thêm trang vào layout
+
+Mỗi layout là một route cha dùng `<Outlet />`. Mở `src/app/router.jsx` và thêm route con:
+
+```jsx
+// Trang công khai
+{ element: <PublicLayout />, children: [
+  { path: 'viec-lam', element: <JobListPage /> },
+]}
+
+// Trang trong khu NTD — thêm vào children của DashboardLayout
+{ path: 'tin-tuyen-dung', element: <EmployerJobsPage /> },
+```
+
+Nếu trang có trong menu, khai báo mục trong `src/layouts/menus.js` (`{ to, label, icon, end?, badge? }`). Mỗi trang gọi `useDocumentTitle('Tên trang')` để đặt tiêu đề tab theo mẫu `"<Tên trang> | Việc Làm SV"`, và đặt chuỗi hiển thị trong `src/i18n/vi.js`.
+
+Các mục menu chưa có trang sẽ rơi vào route `*` của khu vực và hiển thị `ComingSoonPage`.
+
+## Bảo vệ route: `RequireAuth` và `GuestOnly`
+
+```jsx
+// Chỉ vai trò student
+{ path: 'sinh-vien', element: <RequireAuth roles={['student']} />, children: [...] }
+
+// Bọc một trang lẻ, mọi vai trò đã đăng nhập
+{ path: 'thong-bao', element: <RequireAuth><NotificationsPage /></RequireAuth> }
+
+// Chỉ khách
+{ element: <GuestOnly />, children: [{ path: 'dang-nhap', element: <LoginPage /> }] }
+```
+
+`RequireAuth` xử lý theo thứ tự:
+
+1. Chưa đăng nhập → `/dang-nhap?next=<url hiện tại>`
+2. `status === 'unverified'` → `/xac-thuc-email`
+3. `status === 'locked'` → `/tai-khoan-bi-khoa` (kèm lý do khoá)
+4. Sai vai trò → `/403`
+
+`GuestOnly`: đã đăng nhập → về `?next=` (chỉ nhận đường dẫn nội bộ bắt đầu bằng `/`, không phải `//`) hoặc trang chủ của vai trò (`/sinh-vien`, `/ntd`, `/admin`).
+
+> Ẩn nút/route theo quyền ở giao diện chỉ là lớp phụ — backend vẫn phải kiểm tra quyền ở mọi API.
+
+## Phiên đăng nhập
+
+- Access token chỉ giữ trong bộ nhớ (biến module `api/client.js` + AuthContext), không lưu `localStorage`.
+- Refresh token do backend đặt trong cookie httpOnly (`withCredentials: true`).
+- Gặp 401 → interceptor gọi `/auth/refresh` **một lần** (các request đồng thời chờ chung một Promise) rồi gửi lại request; refresh thất bại → xoá phiên, trang cần quyền tự chuyển về `/dang-nhap`.
+- Khi tải ứng dụng, `AuthProvider` gọi `/auth/me` để khôi phục phiên và hiện màn hình chờ trong lúc đó.
+- Lỗi API được chuẩn hoá thành `{ status, code, message, data }` (`status = 0` là lỗi mạng).
+
+## Tắt mock khi đã có backend
+
+1. Đặt `VITE_USE_MOCK=false` và `VITE_API_URL` trỏ tới backend **trong file `.env`** (Vite ưu tiên file `.env` hơn biến đặt trên dòng lệnh), rồi chạy lại `npm run dev`.
+2. Backend trong `backend/` đã cài đặt đủ các endpoint ở mục B3 — xem [backend/README.md](../backend/README.md). Nhớ chạy `npm run prisma:seed` ở backend (tạo vai trò; thêm tài khoản demo nếu cần). Khi chưa cấu hình SMTP, mã OTP và liên kết đặt lại mật khẩu được in ra console của backend.
+3. `authApi.js` chấp nhận cả response thô (`{ accessToken, user }`) lẫn dạng bọc `{ success, message, data }`.
+4. Backend phải bật CORS cho `http://localhost:5173` với `credentials: true` để cookie refresh token hoạt động.
