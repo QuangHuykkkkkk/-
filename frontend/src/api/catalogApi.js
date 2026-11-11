@@ -1,10 +1,10 @@
 import client from './client';
+import unwrap from './unwrap';
 
 /**
  * API danh mục.
  * type: 'industries' | 'skills' | 'job-types' | 'verification-document-types' | 'report-reasons' | 'locations'
  */
-const unwrap = (response) => response.data?.data ?? response.data;
 
 // ----- Quản trị (/admin/catalog) -----
 

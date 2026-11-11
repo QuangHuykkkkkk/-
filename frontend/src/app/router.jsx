@@ -15,6 +15,10 @@ import RegisterPage from '../pages/auth/RegisterPage';
 import ResetPasswordPage from '../pages/auth/ResetPasswordPage';
 import VerifyEmailPage from '../pages/auth/VerifyEmailPage';
 import CatalogPage from '../pages/admin/catalog/CatalogPage';
+import VerificationQueuePage from '../pages/admin/verifications/VerificationQueuePage';
+import EmployerOverviewPage from '../pages/employer/EmployerOverviewPage';
+import EmployerProfilePage from '../pages/employer/EmployerProfilePage';
+import VerificationPage from '../pages/employer/verification/VerificationPage';
 import ComingSoonPage from '../pages/ComingSoonPage';
 import ForbiddenPage from '../pages/errors/ForbiddenPage';
 import JobGonePage from '../pages/errors/JobGonePage';
@@ -50,6 +54,15 @@ const areaChildren = [
 const adminChildren = [
   { index: true, element: <WelcomePage /> },
   { path: 'danh-muc', element: <CatalogPage /> },
+  { path: 'xac-minh/:id?', element: <VerificationQueuePage /> },
+  { path: '*', element: <ComingSoonPage /> },
+];
+
+/** Khu NTD */
+const employerChildren = [
+  { index: true, element: <EmployerOverviewPage /> },
+  { path: 'ho-so', element: <EmployerProfilePage /> },
+  { path: 'xac-minh', element: <VerificationPage /> },
   { path: '*', element: <ComingSoonPage /> },
 ];
 
@@ -116,7 +129,7 @@ export const routes = [
         children: [
           {
             element: <DashboardLayout menu={EMPLOYER_MENU} areaTitle={vi.dashboard.employerArea} homePath="/ntd" />,
-            children: areaChildren,
+            children: employerChildren,
           },
         ],
       },

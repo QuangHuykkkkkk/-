@@ -2,6 +2,7 @@ import axios from 'axios';
 import { API_URL, MOCK_PATHS, USE_MOCK } from '../config';
 import vi from '../i18n/vi';
 import { mockAdapter } from '../mocks/mockAdapter';
+import unwrap from './unwrap';
 
 /**
  * Axios instance dùng chung.
@@ -72,7 +73,7 @@ export const normalizeError = (error) => {
 
 const refreshAccessToken = async () => {
   const response = await client.post('/auth/refresh');
-  const body = response.data?.data ?? response.data;
+  const body = unwrap(response);
   setAccessToken(body.accessToken);
   return body.accessToken;
 };

@@ -17,7 +17,7 @@ export const STUDENT_ACCOUNT_MENU = [
 
 export const EMPLOYER_MENU = [
   { to: '/ntd', label: vi.employerMenu.overview, icon: 'bi-speedometer2', end: true },
-  { to: '/ntd/ho-so-don-vi', label: vi.employerMenu.organization, icon: 'bi-building' },
+  { to: '/ntd/ho-so', label: vi.employerMenu.organization, icon: 'bi-building' },
   { to: '/ntd/xac-minh', label: vi.employerMenu.verification, icon: 'bi-patch-check' },
   { to: '/ntd/tin-tuyen-dung', label: vi.employerMenu.jobPosts, icon: 'bi-megaphone' },
   { to: '/ntd/ung-vien', label: vi.employerMenu.candidates, icon: 'bi-people', badge: 5 },
@@ -29,7 +29,7 @@ export const EMPLOYER_MENU = [
 export const ADMIN_MENU = [
   { to: '/admin', label: vi.adminMenu.dashboard, icon: 'bi-speedometer2', end: true },
   { to: '/admin/nguoi-dung', label: vi.adminMenu.users, icon: 'bi-people' },
-  { to: '/admin/duyet-xac-minh', label: vi.adminMenu.verifications, icon: 'bi-patch-check', badge: 4 },
+  { to: '/admin/xac-minh', label: vi.adminMenu.verifications, icon: 'bi-patch-check', badge: 4 },
   { to: '/admin/kiem-duyet-tin', label: vi.adminMenu.jobModeration, icon: 'bi-shield-check', badge: 12 },
   { to: '/admin/bao-cao-vi-pham', label: vi.adminMenu.reports, icon: 'bi-flag', badge: 2 },
   { to: '/admin/danh-muc', label: vi.adminMenu.categories, icon: 'bi-tags' },

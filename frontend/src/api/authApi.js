@@ -1,10 +1,10 @@
 import client from './client';
+import unwrap from './unwrap';
 
 /**
  * Các hàm gọi API xác thực.
  * Hỗ trợ cả response dạng thô ({ accessToken, user }) và dạng bọc ({ success, data: {...} }).
  */
-const unwrap = (response) => response.data?.data ?? response.data;
 
 /** @param {{ email: string, password: string, role: 'student'|'employer' }} payload */
 export const register = (payload) => client.post('/auth/register', payload).then(unwrap);

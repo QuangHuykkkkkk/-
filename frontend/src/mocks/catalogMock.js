@@ -50,6 +50,19 @@ const listOf = (type) => db[type];
 const findById = (type, id) => db[type]?.find((x) => x.id === Number(id));
 const childrenOf = (type, parentId) => db[type].filter((x) => x.parentId === parentId);
 
+/** "Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh" từ { provinceId, districtId, wardId } — dùng bởi mock khác */
+export const describeLocation = (location = {}) =>
+  [location.wardId, location.districtId, location.provinceId]
+    .map((id) => (id ? findById('locations', id)?.name : null))
+    .filter(Boolean)
+    .join(', ');
+
+/** Tìm id khu vực theo mã đơn vị hành chính (dùng cho dữ liệu seed) */
+export const locationIdByCode = (code) => db.locations.find((x) => x.code === code)?.id ?? null;
+
+/** Tên ngành theo id */
+export const industryName = (id) => (id ? findById('industries', id)?.name ?? null : null);
+
 /** Bổ sung trường dẫn xuất để hiển thị */
 const present = (type, entry) => {
   const result = { ...entry };
