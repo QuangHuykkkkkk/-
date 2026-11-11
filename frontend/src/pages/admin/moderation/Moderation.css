@@ -1,0 +1,50 @@
+/* Kiểm duyệt tin: khối so sánh bản cũ / bản mới */
+
+.diff-block {
+  position: relative;
+  padding: 0.5rem 0.75rem 0.5rem 4.75rem;
+  border-radius: var(--bs-border-radius);
+  margin-bottom: 0.25rem;
+  overflow-wrap: anywhere;
+}
+
+.diff-block del,
+.diff-block ins {
+  text-decoration: none;
+  display: block;
+}
+
+.diff-block p:last-child,
+.diff-block ul:last-child {
+  margin-bottom: 0;
+}
+
+.diff-old {
+  background: var(--bs-danger-bg-subtle);
+  color: var(--bs-danger-text-emphasis);
+}
+
+.diff-old del,
+.diff-old del * {
+  text-decoration: line-through;
+}
+
+.diff-new {
+  background: var(--bs-success-bg-subtle);
+  color: var(--bs-success-text-emphasis);
+}
+
+.diff-tag {
+  position: absolute;
+  left: 0.75rem;
+  top: 0.55rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+
+.moderation-timeline li + li {
+  border-top: 1px dashed var(--bs-border-color);
+  padding-top: 0.5rem;
+}

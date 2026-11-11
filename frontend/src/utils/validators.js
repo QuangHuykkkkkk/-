@@ -163,3 +163,64 @@ export const validateFile = (file, { maxBytes, accept }) => {
 
 export const isSafeNext = (next) =>
   typeof next === 'string' && next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/\\');
+
+// ---------------- Tin tuyển dụng (Đợt 1 — Bước 3) ----------------
+
+/** "YYYY-MM-DD" của ngày hôm nay + n ngày (theo giờ máy) */
+export const isoDatePlus = (days, from = new Date()) => {
+  const d = new Date(from.getFullYear(), from.getMonth(), from.getDate() + days);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
+
+/** Hạn nộp: bắt buộc, sau hôm nay, không quá maxDays ngày */
+export const validateDeadline = (value, maxDays) => {
+  if (!value) return vi.validation.deadlineRequired;
+  if (value <= isoDatePlus(0)) return vi.validation.deadlineFuture;
+  if (value > isoDatePlus(maxDays)) return vi.validation.deadlineMax(maxDays);
+  return '';
+};
+
+/**
+ * Kiểm tra toàn bộ form tin tuyển dụng.
+ * @param {object} v  Giá trị form
+ * @param {{ employerHasAddress: boolean, maxSkills: number, headcountMax: number, deadlineMaxDays: number }} ctx
+ * @returns {Record<string, string>} lỗi theo tên trường (chỉ chứa trường có lỗi)
+ */
+export const validateJob = (v, ctx) => {
+  const e = {};
+  e.title = validateText(v.title, { required: true, max: 200, requiredMessage: vi.validation.jobTitleRequired });
+  if (!v.industryId) e.industryId = vi.validation.industryRequired;
+  const headcount = Number(v.headcount);
+  if (!Number.isInteger(headcount) || headcount < 1 || headcount > ctx.headcountMax) {
+    e.headcount = vi.validation.headcountRange(ctx.headcountMax);
+  }
+  e.description = validateText(v.description, { required: true, max: 5000, requiredMessage: vi.validation.descriptionRequired });
+  e.requirements = validateText(v.requirements, { max: 3000 });
+  e.benefits = validateText(v.benefits, { max: 3000 });
+  if ((v.skills ?? []).length > ctx.maxSkills) e.skills = vi.validation.skillsMax(ctx.maxSkills);
+
+  if (!v.salaryNegotiable) {
+    if (!v.salaryMin) e.salaryMin = vi.validation.salaryMinRequired;
+    if (v.salaryMax && v.salaryMin && Number(v.salaryMax) < Number(v.salaryMin)) e.salaryMax = vi.validation.salaryMaxGteMin;
+    if (!v.salaryUnit) e.salaryUnit = vi.validation.salaryUnitRequired;
+  }
+  e.salaryNote = validateText(v.salaryNote, { max: 200 });
+
+  if (v.useEmployerAddress) {
+    if (!ctx.employerHasAddress) e.location = vi.validation.employerAddressMissing;
+  } else {
+    if (!v.location?.wardId) e.location = vi.validation.locationWardRequired;
+    e.workAddress = validateText(v.workAddress, { required: true, max: 255, requiredMessage: vi.validation.workAddressRequired });
+  }
+
+  if (!(v.schedules ?? []).length) e.schedules = vi.validation.schedulesRequired;
+  e.scheduleNote = validateText(v.scheduleNote, { max: 300 });
+
+  e.applicationDeadline = validateDeadline(v.applicationDeadline, ctx.deadlineMaxDays);
+  e.contactName = validateText(v.contactName, { required: true, max: 100, requiredMessage: vi.validation.contactNameRequired });
+  e.contactPhone = validateVnPhone(v.contactPhone, true);
+  e.contactEmail = validateOptionalEmail(v.contactEmail);
+
+  return Object.fromEntries(Object.entries(e).filter(([, message]) => message));
+};

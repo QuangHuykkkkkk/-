@@ -1,0 +1,67 @@
+/* Trang tạo / sửa tin */
+
+.job-editor-aside {
+  position: sticky;
+  top: calc(var(--app-topbar-h, 56px) + 1rem);
+}
+
+.job-toc .nav-link {
+  padding: 0.4rem 0.75rem;
+  border-left: 3px solid transparent;
+  border-radius: 0;
+  color: var(--bs-body-color);
+}
+
+.job-toc .nav-link:hover {
+  background: var(--bs-tertiary-bg);
+}
+
+.job-toc .nav-link.active {
+  border-left-color: var(--bs-primary);
+  color: var(--bs-primary);
+  font-weight: 600;
+  background: var(--bs-primary-bg-subtle);
+}
+
+.job-section {
+  scroll-margin-top: calc(var(--app-topbar-h, 56px) + 1rem);
+}
+
+.job-editor-fieldset {
+  min-width: 0;
+}
+
+.job-save-status {
+  min-height: 1.25rem;
+}
+
+/* Thanh thao tác dính đáy màn hình (< 992px) */
+.job-editor-mobilebar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1030;
+  padding: 0.5rem 1rem calc(0.5rem + env(safe-area-inset-bottom));
+  background: var(--bs-body-bg);
+  border-top: 1px solid var(--bs-border-color);
+  box-shadow: 0 -0.25rem 0.75rem rgba(0, 0, 0, 0.06);
+}
+
+.job-editor-mobilebar .btn {
+  white-space: nowrap;
+}
+
+@media (max-width: 991.98px) {
+  .job-editor.has-mobile-bar {
+    padding-bottom: 7rem;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .job-editor-mobilebar .btn {
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
+    font-size: 0.875rem;
+  }
+}

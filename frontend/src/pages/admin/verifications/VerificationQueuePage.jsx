@@ -43,7 +43,10 @@ export default function VerificationQueuePage() {
   const linkTo = (itemId) => `/admin/xac-minh/${itemId}${query ? `?${query}` : ''}`;
   const listPath = `/admin/xac-minh${query ? `?${query}` : ''}`;
 
-  const list = useFetch(() => listVerifications({ status: tab.status, page, pageSize: PAGE_SIZE }), [tab.status, page]);
+  const list = useFetch(
+    () => listVerifications({ status: tab.status, page, pageSize: PAGE_SIZE }).then((data) => ({ ...data, forTab: tab.status })),
+    [tab.status, page],
+  );
   const detail = useFetch(() => (selectedId ? getVerificationDetail(selectedId) : Promise.resolve(null)), [selectedId]);
 
   const deferred = useDeferredActions(UNDO_MS);
@@ -55,9 +58,10 @@ export default function VerificationQueuePage() {
 
   // Màn hình rộng: tự mở mục đầu tiên của hàng đợi
   useEffect(() => {
-    if (isXl && !selectedId && items.length) navigate(linkTo(items[0].id), { replace: true });
+    // Chờ danh sách của tab hiện tại tải xong (tránh mở nhầm mục của tab trước)
+    if (isXl && !selectedId && list.data?.forTab === tab.status && items.length) navigate(linkTo(items[0].id), { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isXl, selectedId, items.length]);
+  }, [isXl, selectedId, items.length, list.data]);
 
   const move = (delta) => {
     const index = items.findIndex((item) => item.id === selectedId);

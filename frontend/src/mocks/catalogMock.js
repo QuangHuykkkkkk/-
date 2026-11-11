@@ -63,6 +63,17 @@ export const locationIdByCode = (code) => db.locations.find((x) => x.code === co
 /** Tên ngành theo id */
 export const industryName = (id) => (id ? findById('industries', id)?.name ?? null : null);
 
+/** Tra id theo tên / mã (dùng cho dữ liệu seed của mock khác) */
+export const industryIdByName = (name) => db.industries.find((x) => x.name === name)?.id ?? null;
+export const jobTypeIdByCode = (code) => db['job-types'].find((x) => x.code === code)?.id ?? null;
+export const skillsByNames = (entries) =>
+  entries
+    .map(([name, isRequired = true]) => {
+      const skill = db.skills.find((x) => x.name === name);
+      return skill ? { id: skill.id, name: skill.name, isRequired } : null;
+    })
+    .filter(Boolean);
+
 /** Bổ sung trường dẫn xuất để hiển thị */
 const present = (type, entry) => {
   const result = { ...entry };

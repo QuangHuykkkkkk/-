@@ -6,7 +6,7 @@ import { getFileMeta, seedDocument } from './filesMock';
  *
  *   GET  /employer/profile                        → profile (kèm verifiedInfo nếu đã xác minh)
  *   PUT  /employer/profile {..., version}         → profile | 409 VERSION_CONFLICT | 422 {fields}
- *   GET  /employer/overview                       → { verificationStatus, profileComplete, firstJobPosted, jobCounts }
+ *   (GET /employer/overview nằm trong jobsMock.js vì cần số liệu tin tuyển dụng)
  *   GET  /employer/verification                   → { status, current, history, draft, requirements, config }
  *   PUT  /employer/verification/draft {step,data} → draft
  *   POST /employer/verification/submit            → 200 | 422 {fields, missingDocuments}
@@ -116,13 +116,29 @@ const putProfile = ({ body }) => {
   return ok(profileResponse());
 };
 
-const getOverview = () =>
-  ok({
-    verificationStatus: employer.status,
-    profileComplete: isProfileComplete(employer.profile),
-    firstJobPosted: false,
-    jobCounts: { open: 0, pending_review: 0, changes_requested: 0 },
-  });
+/**
+ * Ảnh chụp NTD đang đăng nhập — dùng bởi jobsMock (tổng quan, gửi duyệt tin, thông tin NTD cho Admin).
+ * @returns {{ id: number, status: string, verifiedAt: string|null, profile: object, profileComplete: boolean }}
+ */
+export const getCurrentEmployer = () => ({
+  id: CURRENT_EMPLOYER_ID,
+  status: employer.status,
+  verifiedAt: employer.verifiedAt,
+  profile: { ...employer.profile },
+  profileComplete: isProfileComplete(employer.profile),
+});
+
+/** Công cụ thử (chỉ chế độ mock, môi trường dev): đánh dấu NTD đang đăng nhập đã xác minh */
+export const markCurrentEmployerVerified = () => {
+  employer.status = 'verified';
+  employer.verifiedAt = new Date().toISOString();
+  employer.verifiedInfo = {
+    legalName: employer.profile.displayName,
+    taxCode: '0312345678',
+    registeredAddress: [employer.profile.addressLine, describeLocation(employer.profile.location)].filter(Boolean).join(', '),
+  };
+  return getCurrentEmployer();
+};
 
 // ---------------- Yêu cầu xác minh (của mọi NTD) ----------------
 
@@ -475,7 +491,6 @@ const decide = ({ params, body }) => {
 export const verificationRoutes = [
   { method: 'GET', path: '/employer/profile', handler: getProfile },
   { method: 'PUT', path: '/employer/profile', handler: putProfile },
-  { method: 'GET', path: '/employer/overview', handler: getOverview },
   { method: 'GET', path: '/employer/verification', handler: getVerification },
   { method: 'PUT', path: '/employer/verification/draft', handler: putDraft },
   { method: 'POST', path: '/employer/verification/submit', handler: submit },

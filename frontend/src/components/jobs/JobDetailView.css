@@ -1,0 +1,56 @@
+.job-detail {
+  max-width: 880px;
+  margin-inline: auto;
+}
+
+.job-detail-logo {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid var(--bs-border-color);
+  background: var(--bs-tertiary-bg);
+  display: grid;
+  place-items: center;
+  font-size: 1.4rem;
+  color: var(--bs-secondary-color);
+  flex-shrink: 0;
+}
+
+.job-detail-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 0.75rem;
+}
+
+.job-detail-fact {
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--bs-border-radius-lg);
+  padding: 0.75rem;
+  background: var(--bs-body-bg);
+}
+
+.job-detail-fact dt {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--bs-secondary-color);
+  margin-bottom: 0.25rem;
+}
+
+.job-detail-fact dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.job-detail-section + .job-detail-section {
+  border-top: 1px solid var(--bs-border-color);
+  padding-top: 1.25rem;
+  margin-top: 1.25rem;
+}
+
+.job-detail mark {
+  background: #fde68a;
+  color: #1f2937;
+  border-radius: 2px;
+}

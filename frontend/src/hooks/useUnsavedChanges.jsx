@@ -12,7 +12,11 @@ import vi from '../i18n/vi';
  * @returns {JSX.Element} hộp thoại — render ở bất kỳ đâu trong trang
  */
 export default function useUnsavedChanges(when) {
-  const blocker = useBlocker(({ currentLocation, nextLocation }) => when && currentLocation.pathname !== nextLocation.pathname);
+  // Bỏ qua điều hướng có state.skipUnsavedCheck (ví dụ chuyển trang ngay sau khi đã lưu)
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      when && currentLocation.pathname !== nextLocation.pathname && !nextLocation.state?.skipUnsavedCheck,
+  );
 
   useEffect(() => {
     if (!when) return undefined;

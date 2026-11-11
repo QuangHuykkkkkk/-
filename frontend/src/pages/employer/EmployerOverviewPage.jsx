@@ -66,7 +66,7 @@ export default function EmployerOverviewPage() {
   const steps = [
     { label: t.checklist[0], done: data.profileComplete, to: '/ntd/ho-so' },
     { label: t.checklist[1], done: ['pending', 'verified'].includes(data.verificationStatus), to: '/ntd/xac-minh' },
-    { label: t.checklist[2], done: data.firstJobPosted, to: '/ntd/tin-tuyen-dung' },
+    { label: t.checklist[2], done: data.firstJobPosted, to: '/ntd/tin' },
   ];
 
   return (
@@ -114,7 +114,7 @@ export default function EmployerOverviewPage() {
             {STATS.map((stat) => (
               <div className="col" key={stat.key}>
                 <Link
-                  to={`/ntd/tin-tuyen-dung?trang_thai=${stat.key}`}
+                  to={`/ntd/tin?trang_thai=${stat.key}`}
                   className="card h-100 text-decoration-none text-body stat-card"
                   aria-label={`${t.viewList(t.stats[stat.key])}: ${data.jobCounts[stat.key]}`}
                 >
