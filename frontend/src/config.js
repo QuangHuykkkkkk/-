@@ -47,3 +47,31 @@ export const STORAGE_KEYS = Object.freeze({
   sidebarCollapsed: 'app.sidebarCollapsed',
   theme: 'app.theme',
 });
+
+/** Tin tuyển dụng (Đợt 1 — Bước 3) */
+export const JOB_CONFIG = Object.freeze({
+  /** Tự lưu nháp mỗi N mili giây khi có thay đổi */
+  autosaveMs: 30_000,
+  /** Hạn nộp tối đa tính từ hôm nay (ngày) */
+  deadlineMaxDays: 90,
+  /** Lương theo giờ thấp hơn mức này → cảnh báo mềm */
+  lowHourlyWage: 20_000,
+  maxSkills: 15,
+  headcountMax: 1000,
+});
+
+/**
+ * Từ khoá nhạy cảm — kiểm tra phía giao diện trước khi gửi duyệt (không chặn gửi).
+ * So khớp không phân biệt hoa thường.
+ */
+export const SENSITIVE_KEYWORDS = Object.freeze([
+  'đặt cọc',
+  'phí hồ sơ',
+  'phí đào tạo',
+  'giữ cccd',
+  'giữ căn cước',
+  'giữ bằng',
+  'chuyển khoản trước',
+  'nộp tiền',
+  'mua hàng trước',
+]);

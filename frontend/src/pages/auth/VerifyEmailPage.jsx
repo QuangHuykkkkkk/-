@@ -20,7 +20,7 @@ function EmployerWelcome() {
   const steps = [
     { label: t.employerSteps[0], to: '/ntd/ho-so', icon: 'bi-building' },
     { label: t.employerSteps[1], to: '/ntd/xac-minh', icon: 'bi-patch-check' },
-    { label: t.employerSteps[2], to: '/ntd/tin-tuyen-dung', icon: 'bi-megaphone' },
+    { label: t.employerSteps[2], to: '/ntd/tin', icon: 'bi-megaphone' },
   ];
   return (
     <div className="text-center">

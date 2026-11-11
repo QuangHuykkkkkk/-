@@ -5,7 +5,7 @@
  */
 import bootstrapBundle from 'bootstrap/dist/js/bootstrap.bundle.min.js';
 
-export const { Modal, Offcanvas, Toast, Tooltip } = bootstrapBundle;
+export const { Modal, Offcanvas, ScrollSpy, Toast, Tooltip } = bootstrapBundle;
 
 /** Thời gian chuyển cảnh dài nhất của Modal/Offcanvas (ms) + dự phòng */
 const TRANSITION_MS = 500;

@@ -19,7 +19,7 @@ export const EMPLOYER_MENU = [
   { to: '/ntd', label: vi.employerMenu.overview, icon: 'bi-speedometer2', end: true },
   { to: '/ntd/ho-so', label: vi.employerMenu.organization, icon: 'bi-building' },
   { to: '/ntd/xac-minh', label: vi.employerMenu.verification, icon: 'bi-patch-check' },
-  { to: '/ntd/tin-tuyen-dung', label: vi.employerMenu.jobPosts, icon: 'bi-megaphone' },
+  { to: '/ntd/tin', label: vi.employerMenu.jobPosts, icon: 'bi-megaphone' },
   { to: '/ntd/ung-vien', label: vi.employerMenu.candidates, icon: 'bi-people', badge: 5 },
   { to: '/ntd/lich-phong-van', label: vi.employerMenu.interviews, icon: 'bi-calendar-event' },
   { to: '/ntd/de-nghi', label: vi.employerMenu.offers, icon: 'bi-envelope-paper' },

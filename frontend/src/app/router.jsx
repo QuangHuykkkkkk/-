@@ -15,9 +15,12 @@ import RegisterPage from '../pages/auth/RegisterPage';
 import ResetPasswordPage from '../pages/auth/ResetPasswordPage';
 import VerifyEmailPage from '../pages/auth/VerifyEmailPage';
 import CatalogPage from '../pages/admin/catalog/CatalogPage';
+import ModerationQueuePage from '../pages/admin/moderation/ModerationQueuePage';
 import VerificationQueuePage from '../pages/admin/verifications/VerificationQueuePage';
 import EmployerOverviewPage from '../pages/employer/EmployerOverviewPage';
 import EmployerProfilePage from '../pages/employer/EmployerProfilePage';
+import JobEditorPage from '../pages/employer/jobs/JobEditorPage';
+import JobListPage from '../pages/employer/jobs/JobListPage';
 import VerificationPage from '../pages/employer/verification/VerificationPage';
 import ComingSoonPage from '../pages/ComingSoonPage';
 import ForbiddenPage from '../pages/errors/ForbiddenPage';
@@ -55,6 +58,7 @@ const adminChildren = [
   { index: true, element: <WelcomePage /> },
   { path: 'danh-muc', element: <CatalogPage /> },
   { path: 'xac-minh/:id?', element: <VerificationQueuePage /> },
+  { path: 'kiem-duyet-tin/:id?', element: <ModerationQueuePage /> },
   { path: '*', element: <ComingSoonPage /> },
 ];
 
@@ -63,6 +67,9 @@ const employerChildren = [
   { index: true, element: <EmployerOverviewPage /> },
   { path: 'ho-so', element: <EmployerProfilePage /> },
   { path: 'xac-minh', element: <VerificationPage /> },
+  { path: 'tin', element: <JobListPage /> },
+  { path: 'tin/moi', element: <JobEditorPage /> },
+  { path: 'tin/:id/sua', element: <JobEditorPage /> },
   { path: '*', element: <ComingSoonPage /> },
 ];
 
