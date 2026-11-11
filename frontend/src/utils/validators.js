@@ -104,6 +104,47 @@ export const validateCoordinate = (value, kind) => {
   return '';
 };
 
+// ---------------- Hồ sơ đơn vị & xác minh (Đợt 1 — Bước 2) ----------------
+
+/** Bắt buộc + giới hạn độ dài */
+export const validateText = (value, { required: isRequired = false, max = 255, requiredMessage } = {}) => {
+  const text = String(value ?? '').trim();
+  if (!text) return isRequired ? (requiredMessage ?? vi.validation.fieldRequired) : '';
+  if (text.length > max) return vi.validation.maxLength(max);
+  return '';
+};
+
+/** Số điện thoại Việt Nam: 10 chữ số, bắt đầu bằng 0 (bỏ trống được nếu không bắt buộc) */
+export const validateVnPhone = (value, isRequired = false) => {
+  const text = String(value ?? '').replace(/\s/g, '');
+  if (!text) return isRequired ? vi.validation.phoneRequired : '';
+  return /^0\d{9}$/.test(text) ? '' : vi.validation.phoneFormat;
+};
+
+/** Email tuỳ chọn */
+export const validateOptionalEmail = (value) => (String(value ?? '').trim() && !isEmail(value) ? vi.validation.emailInvalid : '');
+
+/** Website tuỳ chọn, phải có http:// hoặc https:// */
+export const validateWebsite = (value) => {
+  const text = String(value ?? '').trim();
+  if (!text) return '';
+  return /^https?:\/\/[^\s.]+\.[^\s]{2,}$/i.test(text) ? '' : vi.validation.website;
+};
+
+/** Mã số thuế: 10 hoặc 13 chữ số; không bắt buộc với cá nhân */
+export const validateTaxCode = (value, employerType) => {
+  const text = String(value ?? '').trim();
+  if (!text) return employerType === 'individual' ? '' : vi.validation.taxCodeRequired;
+  return /^(\d{10}|\d{13})$/.test(text) ? '' : vi.validation.taxCodeFormat;
+};
+
+/** Số CCCD: 12 chữ số */
+export const validateIdNumber = (value) => {
+  const text = String(value ?? '').trim();
+  if (!text) return vi.validation.idNumberRequired;
+  return /^\d{12}$/.test(text) ? '' : vi.validation.idNumberFormat;
+};
+
 /** Chặn ký tự không hợp lệ khi gõ mã: đổi sang chữ thường, bỏ ký tự ngoài [a-z0-9_] */
 export const sanitizeCatalogCode = (value) => String(value).toLowerCase().replace(/[^a-z0-9_]/g, '');
 

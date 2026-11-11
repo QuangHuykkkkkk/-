@@ -37,11 +37,17 @@ export default function AppModal({ show, title, onHide, children, footer, size, 
     const handleHidden = () => {
       if (showRef.current) onHideRef.current?.();
     };
+    // Yêu cầu đóng đến khi modal còn đang mở dần (Bootstrap bỏ qua) → đóng ngay khi mở xong
+    const handleShown = () => {
+      if (!showRef.current) instance.hide();
+    };
     element.addEventListener('hide.bs.modal', handleHide);
     element.addEventListener('hidden.bs.modal', handleHidden);
+    element.addEventListener('shown.bs.modal', handleShown);
     return () => {
       element.removeEventListener('hide.bs.modal', handleHide);
       element.removeEventListener('hidden.bs.modal', handleHidden);
+      element.removeEventListener('shown.bs.modal', handleShown);
       disposeOverlay(instance, element);
     };
   }, []);
@@ -59,7 +65,7 @@ export default function AppModal({ show, title, onHide, children, footer, size, 
             <h2 className="modal-title fs-5" id={titleId}>
               {title}
             </h2>
-            <button type="button" className="btn-close" data-bs-dismiss="modal" aria-label={vi.common.close} disabled={busy} />
+            <button type="button" className="btn-close" onClick={() => onHide?.()} aria-label={vi.common.close} disabled={busy} />
           </div>
           <div className="modal-body">{show ? children : null}</div>
           {footer && <div className="modal-footer">{footer}</div>}

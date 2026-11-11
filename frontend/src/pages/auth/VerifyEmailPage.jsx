@@ -18,7 +18,7 @@ const EMPTY = Array(LENGTH).fill('');
 /** Màn hình chào NTD sau khi xác thực: checklist 3 bước. */
 function EmployerWelcome() {
   const steps = [
-    { label: t.employerSteps[0], to: '/ntd/ho-so-don-vi', icon: 'bi-building' },
+    { label: t.employerSteps[0], to: '/ntd/ho-so', icon: 'bi-building' },
     { label: t.employerSteps[1], to: '/ntd/xac-minh', icon: 'bi-patch-check' },
     { label: t.employerSteps[2], to: '/ntd/tin-tuyen-dung', icon: 'bi-megaphone' },
   ];

@@ -34,6 +34,20 @@ npm run build        # build production vào dist/
   - Nhập CSV khu vực: tiêu đề `code,name,parent_code,level`, ví dụ dòng `26743,Phường Tân Định,760,ward`.
 - Dữ liệu giả lập nằm trong bộ nhớ: tải lại trang (F5) sẽ về dữ liệu ban đầu.
 
+### Đợt 1 — Bước 2: Hồ sơ đơn vị, xác minh NTD, duyệt xác minh
+
+| Đường dẫn | Vai trò | Nội dung |
+| --- | --- | --- |
+| `/ntd` | NTD | Tổng quan: banner theo trạng thái xác minh, checklist 3 bước, 3 thẻ số liệu tin |
+| `/ntd/ho-so` | NTD | Hồ sơ đơn vị + khung xem trước trang công khai; hỏi lại khi rời trang còn thay đổi chưa lưu |
+| `/ntd/xac-minh` | NTD | Wizard 4 bước (tự lưu nháp mỗi khi chuyển bước) hoặc trang trạng thái + lịch sử các lần gửi |
+| `/admin/xac-minh`, `/admin/xac-minh/:id` | Admin | Hàng đợi duyệt xác minh: danh sách · nội dung · thanh quyết định; phím tắt J/K/A; Hoàn tác trong 5 giây |
+
+- API giả lập: `src/mocks/verificationMock.js` (hồ sơ, xác minh, hàng đợi Admin), `src/mocks/filesMock.js` (`POST /files`, `GET /files/:id/view-url`). Giấy tờ mẫu trong hàng đợi là ảnh SVG / PDF sinh tự động.
+- Thử trọn luồng trong **một phiên** (không F5): NTD gửi xác minh → đăng xuất, đăng nhập Admin → quyết định → đăng xuất, đăng nhập NTD → thấy kết quả.
+- Lưu hồ sơ với tên đơn vị `Thử xung đột` → `409 VERSION_CONFLICT` ("Dữ liệu đã được người khác cập nhật" + "Tải lại").
+- Thành phần mới dùng lại được: `FileDropzone`, `RadioCardGroup`, `AppModal`, `ReviewQueueLayout`, `DocumentViewer`; hook `useUnsavedChanges`, `useDeferredActions`.
+
 ### Đăng ký và đăng nhập
 
 Mặc định giao diện gọi trực tiếp backend (`backend/`). Cần chạy backend trước (`npm run dev` trong `backend`, đã chạy `npm run prisma:seed`), sau đó:

@@ -52,14 +52,20 @@ export default function ConfirmDialog({
       if (busyRef.current && showRef.current) event.preventDefault();
     };
     const handleHidden = () => {
-      if (showRef.current) onCancelRef.current?.(); // Người dùng tự đóng (Esc, nền, nút Huỷ)
+      if (showRef.current) onCancelRef.current?.(); // Người dùng tự đóng (Esc, bấm nền)
+    };
+    // Yêu cầu đóng đến khi modal còn đang mở dần (Bootstrap bỏ qua) → đóng ngay khi mở xong
+    const handleShown = () => {
+      if (!showRef.current) instance.hide();
     };
     element.addEventListener('hide.bs.modal', handleHide);
     element.addEventListener('hidden.bs.modal', handleHidden);
+    element.addEventListener('shown.bs.modal', handleShown);
 
     return () => {
       element.removeEventListener('hide.bs.modal', handleHide);
       element.removeEventListener('hidden.bs.modal', handleHidden);
+      element.removeEventListener('shown.bs.modal', handleShown);
       disposeOverlay(instance, element);
     };
   }, []);
@@ -97,7 +103,7 @@ export default function ConfirmDialog({
               {tone === 'danger' && <i className="bi bi-exclamation-triangle-fill text-danger me-2" aria-hidden="true" />}
               {title}
             </h2>
-            <button type="button" className="btn-close" data-bs-dismiss="modal" aria-label={vi.common.close} disabled={busy} />
+            <button type="button" className="btn-close" onClick={() => onCancel?.()} aria-label={vi.common.close} disabled={busy} />
           </div>
           <div className="modal-body">
             <div className="text-body-secondary">{description}</div>
@@ -140,7 +146,7 @@ export default function ConfirmDialog({
             )}
           </div>
           <div className="modal-footer">
-            <button type="button" className="btn btn-outline-secondary" data-bs-dismiss="modal" disabled={busy}>
+            <button type="button" className="btn btn-outline-secondary" onClick={() => onCancel?.()} disabled={busy}>
               {vi.common.cancel}
             </button>
             <button
