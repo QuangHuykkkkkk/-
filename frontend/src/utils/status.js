@@ -9,6 +9,7 @@ export const STATUS_TABLE = {
   application: {
     applied: { tone: 'info', icon: 'bi-send' },
     reviewing: { tone: 'info', icon: 'bi-hourglass-split' },
+    shortlisted: { tone: 'progress', icon: 'bi-star' },
     interviewing: { tone: 'progress', icon: 'bi-calendar-event' },
     offered: { tone: 'warning', icon: 'bi-envelope-paper' },
     hired: { tone: 'success', icon: 'bi-check-circle-fill' },
