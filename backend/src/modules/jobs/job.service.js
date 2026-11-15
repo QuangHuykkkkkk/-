@@ -541,7 +541,7 @@ const adminTransition = async (adminId, id, { from, data, error, notice }) => {
   const job = await loadForAdmin(id);
   const ok = await jobRepository.transition(job.id, from, { ...data, reviewedById: adminId, reviewedAt: new Date() });
   if (!ok) throw new ApiError(409, 'INVALID_STATUS', error);
-  await jobRepository.notifyUser(job.employerProfile.userId, { ...notice(job), link: `/ntd/tin-tuyen-dung/${job.id}` });
+  await jobRepository.notifyUser(job.employerProfile.userId, { ...notice(job), link: `/ntd/tin/${job.id}/sua` });
   return toDetail(await jobRepository.findById(job.id), { forAdmin: true });
 };
 

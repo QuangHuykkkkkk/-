@@ -93,7 +93,7 @@ export default function CompanyListPage() {
           </div>
           <div className="col-6 col-lg-3">
             <label htmlFor={ids.province} className="form-label small fw-medium mb-1">
-              {vi.jobs.search.province}
+              {vi.jobBoard.search.province}
             </label>
             <select id={ids.province} className="form-select" value={get('tinh')} onChange={(e) => setParam('tinh', e.target.value)}>
               <option value="">{t.allProvinces}</option>
@@ -106,7 +106,7 @@ export default function CompanyListPage() {
           </div>
           <div className="col-6 col-lg-3">
             <label htmlFor={ids.industry} className="form-label small fw-medium mb-1">
-              {vi.jobs.search.industry}
+              {vi.jobBoard.search.industry}
             </label>
             <select id={ids.industry} className="form-select" value={get('nganh')} onChange={(e) => setParam('nganh', e.target.value)}>
               <option value="">{t.allIndustries}</option>

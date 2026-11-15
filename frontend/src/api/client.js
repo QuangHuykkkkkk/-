@@ -1,7 +1,8 @@
 import axios from 'axios';
-import { API_URL, USE_MOCK } from '../config';
+import { API_URL, MOCK_PATHS, USE_MOCK } from '../config';
 import vi from '../i18n/vi';
 import { mockAdapter } from '../mocks/mockAdapter';
+import unwrap from './unwrap';
 
 /**
  * Axios instance dùng chung.
@@ -16,6 +17,11 @@ const client = axios.create({
 
 if (USE_MOCK) {
   client.defaults.adapter = mockAdapter;
+} else if (MOCK_PATHS.length) {
+  // Chế độ lai: API chưa có ở backend (theo VITE_MOCK_PATHS) dùng mock, còn lại gọi backend thật
+  const realAdapter = axios.getAdapter(axios.defaults.adapter);
+  client.defaults.adapter = (config) =>
+    MOCK_PATHS.some((prefix) => (config.url ?? '').startsWith(prefix)) ? mockAdapter(config) : realAdapter(config);
 }
 
 let accessToken = null;
@@ -67,7 +73,7 @@ export const normalizeError = (error) => {
 
 const refreshAccessToken = async () => {
   const response = await client.post('/auth/refresh');
-  const body = response.data?.data ?? response.data;
+  const body = unwrap(response);
   setAccessToken(body.accessToken);
   return body.accessToken;
 };

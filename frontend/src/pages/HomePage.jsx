@@ -74,7 +74,7 @@ export default function HomePage() {
     navigate(`/viec-lam${params.size ? `?${params}` : ''}`);
   };
 
-  const employerCtaTo = user?.role === 'employer' ? '/ntd/tin-tuyen-dung/tao-moi' : user ? null : '/dang-ky?vai-tro=ntd';
+  const employerCtaTo = user?.role === 'employer' ? '/ntd/tin/moi' : user ? null : '/dang-ky?vai-tro=ntd';
 
   return (
     <>

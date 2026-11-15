@@ -1,5 +1,17 @@
 import { AxiosError } from 'axios';
 import { OTP_CONFIG } from '../config';
+import { catalogRoutes } from './catalogMock';
+import { filesRoutes } from './filesMock';
+import { jobsRoutes } from './jobsMock';
+import { markCurrentEmployerVerified, verificationRoutes } from './verificationMock';
+
+/** Các API giả lập dạng mẫu đường dẫn (Đợt 1) — thứ tự quan trọng */
+const PATTERN_ROUTES = [...catalogRoutes, ...filesRoutes, ...verificationRoutes, ...jobsRoutes];
+
+// Công cụ thử trong console (chỉ môi trường dev): window.__mock.verifyEmployer()
+if (import.meta.env.DEV && typeof window !== 'undefined') {
+  window.__mock = { verifyEmployer: markCurrentEmployerVerified };
+}
 
 /**
  * Giả lập API xác thực khi VITE_USE_MOCK=true (gán vào client.defaults.adapter).
@@ -308,6 +320,37 @@ export const mockAdapter = async (config) => {
   if (String(body.email ?? '').includes('loi-mang')) return networkError(config);
 
   const handler = handlers[key];
-  if (!handler) return error(config, 404, 'NOT_FOUND', `Mock chưa hỗ trợ ${key}`);
-  return handler(config, body);
+  if (handler) return handler(config, body);
+
+  // Các API Đợt 1 (danh mục…): khớp mẫu đường dẫn có tham số
+  const route = matchRoute(config.method, path);
+  if (route) {
+    const query = { ...Object.fromEntries(new URLSearchParams((config.url ?? '').split('?')[1] ?? '')), ...config.params };
+    const result = await route.handler({ params: route.params, query, body, config });
+    return respond(config, result.status, result.data);
+  }
+
+  return error(config, 404, 'NOT_FOUND', `Mock chưa hỗ trợ ${key}`);
+};
+
+/** Tìm route trong PATTERN_ROUTES khớp method + path, trả { handler, params } */
+const matchRoute = (method = 'get', path) => {
+  for (const route of PATTERN_ROUTES) {
+    if (route.method !== method.toUpperCase()) continue;
+    const names = [];
+    const pattern = new RegExp(
+      `^${route.path.replace(/:([a-zA-Z]+)/g, (_, name) => {
+        names.push(name);
+        return '([^/]+)';
+      })}$`,
+    );
+    const match = path.match(pattern);
+    if (match) {
+      return {
+        handler: route.handler,
+        params: Object.fromEntries(names.map((name, i) => [name, decodeURIComponent(match[i + 1])])),
+      };
+    }
+  }
+  return null;
 };

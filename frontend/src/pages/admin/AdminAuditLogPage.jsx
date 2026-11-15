@@ -16,7 +16,7 @@ const GROUPS = Object.keys(t.groups);
 const TARGET_LINK = {
   user: (id) => `/admin/nguoi-dung/${id}`,
   job: (id) => `/admin/kiem-duyet-tin/${id}`,
-  verification: (id) => `/admin/duyet-xac-minh/${id}`,
+  verification: (id) => `/admin/xac-minh/${id}`,
   report: (id) => `/admin/bao-cao-vi-pham/${id}`,
 };
 const PARAMS = { nhom: 'action', 'nguoi-thuc-hien': 'actorId', q: 'q', 'tu-ngay': 'from', 'den-ngay': 'to', trang: 'page' };

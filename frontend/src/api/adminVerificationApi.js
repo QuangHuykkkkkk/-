@@ -1,20 +1,18 @@
 import client from './client';
+import unwrap from './unwrap';
 
 /**
- * API admin duyệt xác minh nhà tuyển dụng (/admin/verifications).
+ * @param {{ status: 'pending'|'needs_more_info'|'verified'|'rejected', page?: number, pageSize?: number }} params
+ * @returns {Promise<{ items: object[], total: number }>}
  */
-const unwrap = (response) => response.data?.data ?? response.data;
-
-/** @param {{ status?: string, page?: number, pageSize?: number }} params */
 export const listVerifications = (params) => client.get('/admin/verifications', { params }).then(unwrap);
 
-export const getVerification = (id) => client.get(`/admin/verifications/${id}`).then(unwrap);
+/** @returns {Promise<object>} request + documents + previous */
+export const getVerificationDetail = (id) => client.get(`/admin/verifications/${id}`).then(unwrap);
 
-/** Ảnh giấy tờ (đã giải mã) dạng Blob — cần gửi kèm access token nên không dùng thẳng <img src> */
-export const getDocumentBlob = (id, documentId) =>
-  client.get(`/admin/verifications/${id}/documents/${documentId}/file`, { responseType: 'blob' }).then((r) => r.data);
-
-export const approveVerification = (id) => client.post(`/admin/verifications/${id}/approve`).then(unwrap);
-
-export const rejectVerification = (id, reason) =>
-  client.post(`/admin/verifications/${id}/reject`, { reason }).then(unwrap);
+/**
+ * @param {number} id
+ * @param {{ action: 'approve'|'needs_more_info'|'reject', reason?: string, fixGuidance?: string, flaggedFields?: string[] }} decision
+ */
+export const decideVerification = (id, decision) =>
+  client.post(`/admin/verifications/${id}/decision`, decision).then(unwrap);

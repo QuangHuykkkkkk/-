@@ -1,0 +1,94 @@
+.wizard-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.5rem;
+  list-style: none;
+  padding: 0;
+  margin: 0.75rem 0 0;
+}
+
+.wizard-step {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  color: var(--bs-secondary-color);
+}
+
+.wizard-step-num {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-weight: 600;
+  font-size: 0.8125rem;
+  flex-shrink: 0;
+  border: 2px solid var(--bs-border-color);
+  background: var(--bs-body-bg);
+}
+
+.wizard-step.is-current {
+  color: var(--bs-emphasis-color);
+  font-weight: 600;
+}
+
+.wizard-step.is-current .wizard-step-num {
+  border-color: var(--bs-primary);
+  color: var(--bs-primary-text-emphasis);
+}
+
+.wizard-step.is-done .wizard-step-num {
+  background: var(--bs-primary);
+  border-color: var(--bs-primary);
+  color: #fff;
+}
+
+@media (max-width: 575.98px) {
+  .wizard-step-label {
+    display: none;
+  }
+
+  .wizard-step.is-current .wizard-step-label {
+    display: inline;
+  }
+}
+
+/* Lịch sử các lần gửi */
+.verification-timeline {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  position: relative;
+}
+
+.verification-timeline::before {
+  content: '';
+  position: absolute;
+  left: 11px;
+  top: 6px;
+  bottom: 6px;
+  width: 2px;
+  background: var(--bs-border-color);
+}
+
+.verification-timeline li {
+  position: relative;
+  padding-left: 2.25rem;
+  padding-bottom: 1.25rem;
+}
+
+.verification-timeline li:last-child {
+  padding-bottom: 0;
+}
+
+.verification-timeline-dot {
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--bs-body-bg);
+  border: 3px solid var(--bs-primary);
+}

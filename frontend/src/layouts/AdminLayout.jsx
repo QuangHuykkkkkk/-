@@ -7,8 +7,9 @@ import { ADMIN_MENU } from './menus';
 
 /** Mục menu ↔ số việc cần xử lý */
 const BADGE_OF = {
-  '/admin/duyet-xac-minh': 'verifications',
-  '/admin/kiem-duyet-tin': 'jobs',
+  // Duyệt xác minh và Kiểm duyệt tin đang dùng trang của nhóm chạy dữ liệu giả lập (VITE_MOCK_PATHS)
+  // → chưa hiện số thật từ backend để không lệch với danh sách trên trang; nối backend xong thì thêm lại:
+  // '/admin/xac-minh': 'verifications', '/admin/kiem-duyet-tin': 'jobs',
   '/admin/bao-cao-vi-pham': 'reports',
 };
 const REFRESH_MS = 60 * 1000;

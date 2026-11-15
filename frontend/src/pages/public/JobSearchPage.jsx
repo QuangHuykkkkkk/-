@@ -10,7 +10,7 @@ import vi from '../../i18n/vi';
 import { toJobCard } from '../../utils/jobFormat';
 import ApiErrorAlert from '../auth/ApiErrorAlert';
 
-const t = vi.jobs.search;
+const t = vi.jobBoard.search;
 const PAGE_SIZE = 12;
 
 /** Tham số URL (tiếng Việt, dễ chia sẻ) ↔ tham số API */
@@ -76,8 +76,8 @@ export default function JobSearchPage() {
     get('q') && { key: 'q', label: `"${get('q')}"` },
     get('tinh') && { key: 'tinh', label: nameOf(meta?.provinces, get('tinh')) ?? get('tinh') },
     get('nganh') && { key: 'nganh', label: nameOf(meta?.industries, get('nganh')) ?? get('nganh') },
-    get('luong') && { key: 'luong', label: vi.jobs.salaryTypes[get('luong')] },
-    get('hinh-thuc') && { key: 'hinh-thuc', label: vi.jobs.workArrangements[get('hinh-thuc')] },
+    get('luong') && { key: 'luong', label: vi.jobBoard.salaryTypes[get('luong')] },
+    get('hinh-thuc') && { key: 'hinh-thuc', label: vi.jobBoard.workArrangements[get('hinh-thuc')] },
     days.length > 0 && { key: 'ngay', label: `${t.days}: ${days.map((d) => vi.weekGrid.daysShort[d - 1]).join(', ')}` },
   ].filter(Boolean);
 
@@ -143,8 +143,8 @@ export default function JobSearchPage() {
             <div className="row g-2">
               {select(ids.province, t.province, 'tinh', (meta?.provinces ?? []).map((p) => [p.id, p.name]))}
               {select(ids.industry, t.industry, 'nganh', (meta?.industries ?? []).map((i) => [i.id, i.name]))}
-              {select(ids.salary, t.salaryType, 'luong', Object.entries(vi.jobs.salaryTypes))}
-              {select(ids.work, t.workArrangement, 'hinh-thuc', Object.entries(vi.jobs.workArrangements))}
+              {select(ids.salary, t.salaryType, 'luong', Object.entries(vi.jobBoard.salaryTypes))}
+              {select(ids.work, t.workArrangement, 'hinh-thuc', Object.entries(vi.jobBoard.workArrangements))}
             </div>
             <div className="d-flex flex-wrap align-items-center gap-2 mt-3">
               <span className="small fw-medium me-1">{t.days}</span>

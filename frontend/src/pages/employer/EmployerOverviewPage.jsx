@@ -1,209 +1,134 @@
-import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import * as recruitmentApi from '../../api/recruitmentApi';
-import StatTile from '../../components/admin/StatTile';
-import EmptyState from '../../components/common/EmptyState';
+import { getEmployerOverview } from '../../api/employerApi';
 import PageHeader from '../../components/common/PageHeader';
-import StatusBadge from '../../components/common/StatusBadge';
 import useAuth from '../../hooks/useAuth';
 import useDocumentTitle from '../../hooks/useDocumentTitle';
+import useFetch from '../../hooks/useFetch';
 import vi from '../../i18n/vi';
-import { formatDateTime, timeAgo } from '../../utils/format';
-import ApiErrorAlert from '../auth/ApiErrorAlert';
 
-const t = vi.recruit.overview;
+const t = vi.employerOverview;
 
-/** Nhà tuyển dụng: trang tổng quan. */
+const BANNER = {
+  not_submitted: { className: 'alert-primary', icon: 'bi-shield-exclamation', action: t.startVerification },
+  pending: { className: 'alert-info', icon: 'bi-hourglass-split' },
+  needs_more_info: { className: 'alert-warning', icon: 'bi-exclamation-triangle-fill', action: t.reviewAndFix },
+  rejected: { className: 'alert-danger', icon: 'bi-x-octagon-fill', action: t.reviewAndFix },
+};
+
+const STATS = [
+  { key: 'open', icon: 'bi-broadcast', tone: 'success' },
+  { key: 'pending_review', icon: 'bi-hourglass-split', tone: 'info' },
+  { key: 'changes_requested', icon: 'bi-exclamation-triangle', tone: 'warning' },
+];
+
+/** /ntd — Tổng quan (bản đầu) */
 export default function EmployerOverviewPage() {
   const { user } = useAuth();
+  const name = user?.displayName || user?.email;
   useDocumentTitle(t.title);
-  const [state, setState] = useState({ loading: true, error: null, data: null });
+  const { data, loading, error, reload } = useFetch(getEmployerOverview, []);
 
-  const load = useCallback(async () => {
-    setState((prev) => ({ ...prev, loading: true, error: null }));
-    try {
-      setState({ loading: false, error: null, data: await recruitmentApi.employerOverview() });
-    } catch (error) {
-      setState({ loading: false, error, data: null });
-    }
-  }, []);
+  const header = <PageHeader title={t.hello(name)} />;
 
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  const header = (
-    <PageHeader
-      title={vi.welcome.hello(user.displayName || user.email)}
-      subtitle={vi.welcome.employer}
-      actions={
-        <Link to="/ntd/tin-tuyen-dung/tao-moi" className="btn btn-primary">
-          <i className="bi bi-plus-lg me-1" aria-hidden="true" />
-          {t.postJob}
-        </Link>
-      }
-    />
-  );
-
-  if (state.loading && !state.data) {
+  if (error && !data) {
     return (
       <>
         {header}
-        <div className="d-flex align-items-center gap-2 text-body-secondary py-5">
-          <span className="spinner-border spinner-border-sm" aria-hidden="true" />
-          {vi.common.loading}
+        <div className="alert alert-danger d-flex align-items-center gap-2" role="alert">
+          <span className="flex-grow-1">{t.loadError}</span>
+          <button type="button" className="btn btn-sm btn-outline-danger" onClick={reload}>
+            {vi.common.retry}
+          </button>
         </div>
       </>
     );
   }
-  if (state.error) {
+
+  if (loading && !data) {
     return (
       <>
         {header}
-        <ApiErrorAlert error={state.error} onRetry={load} />
+        <div className="placeholder-glow" aria-busy="true">
+          <span className="placeholder col-12 placeholder-lg mb-4 d-block" style={{ height: 56 }} />
+          <div className="row g-3">
+            {[1, 2, 3].map((n) => (
+              <div className="col-md-4" key={n}>
+                <span className="placeholder col-12 d-block" style={{ height: 96 }} />
+              </div>
+            ))}
+          </div>
+        </div>
       </>
     );
   }
 
-  const d = state.data;
-  if (!d.profileComplete) {
-    return (
-      <>
-        {header}
-        <EmptyState
-          icon="bi-building-add"
-          title={t.needProfile}
-          action={
-            <Link to="/ntd/ho-so-don-vi" className="btn btn-primary">
-              {vi.verification.goToProfile}
-            </Link>
-          }
-        />
-      </>
-    );
-  }
-
-  const todo = [
-    { key: 'newApplications', value: d.applications.applied, to: '/ntd/ung-vien?trang-thai=applied', icon: 'bi-person-plus' },
-    { key: 'rescheduleRequests', value: d.rescheduleRequests, to: '/ntd/lich-phong-van?tab=requests', icon: 'bi-calendar2-week' },
-    { key: 'pendingOffers', value: d.pendingOffers, to: '/ntd/de-nghi?trang-thai=pending', icon: 'bi-envelope-paper' },
-    { key: 'pendingJobs', value: d.jobs.pending, to: '/ntd/tin-tuyen-dung?trang-thai=pending_review', icon: 'bi-hourglass-split' },
-  ].filter((item) => item.value > 0);
+  const banner = BANNER[data.verificationStatus];
+  const steps = [
+    { label: t.checklist[0], done: data.profileComplete, to: '/ntd/ho-so' },
+    { label: t.checklist[1], done: ['pending', 'verified'].includes(data.verificationStatus), to: '/ntd/xac-minh' },
+    { label: t.checklist[2], done: data.firstJobPosted, to: '/ntd/tin' },
+  ];
 
   return (
     <>
       {header}
 
-      {d.verificationStatus !== 'verified' && (
-        <div className="alert alert-warning d-flex flex-wrap align-items-center gap-2">
-          <i className="bi bi-shield-exclamation" aria-hidden="true" />
-          <span className="flex-grow-1">{t.needVerify}</span>
-          <StatusBadge domain="verification" status={d.verificationStatus} audience="employer" />
-          <Link to="/ntd/xac-minh" className="btn btn-sm btn-warning">
-            {vi.jobs.form.goVerify}
-          </Link>
+      {banner && (
+        <div className={`alert ${banner.className} d-flex flex-wrap align-items-center gap-3`} role="status">
+          <i className={`bi ${banner.icon} fs-4`} aria-hidden="true" />
+          <span className="flex-grow-1">{t.banner[data.verificationStatus]}</span>
+          {banner.action && (
+            <Link to="/ntd/xac-minh" className="btn btn-sm btn-light border">
+              {banner.action}
+            </Link>
+          )}
         </div>
       )}
 
-      <section className="card mb-4">
-        <div className="card-body">
-          <h2 className="h6 fw-semibold mb-3">{t.todo}</h2>
-          {todo.length === 0 ? (
-            <p className="text-success mb-0">
-              <i className="bi bi-check-circle-fill me-2" aria-hidden="true" />
-              {t.todoEmpty}
-            </p>
-          ) : (
-            <div className="d-flex flex-wrap gap-2">
-              {todo.map((item) => (
-                <Link key={item.key} to={item.to} className="btn btn-outline-primary">
-                  <i className={`bi ${item.icon} me-2`} aria-hidden="true" />
-                  {t.todoItems[item.key](item.value)}
-                </Link>
-              ))}
-            </div>
-          )}
-        </div>
-      </section>
-
-      <div className="row row-cols-1 row-cols-sm-2 row-cols-xl-4 g-3 mb-4">
-        <div className="col">
-          <StatTile label={t.tiles.openJobs} value={d.jobs.open} icon="bi-megaphone" to="/ntd/tin-tuyen-dung?trang-thai=open" />
-        </div>
-        <div className="col">
-          <StatTile label={t.tiles.applications} value={d.applications.total} icon="bi-people" to="/ntd/ung-vien" />
-        </div>
-        <div className="col">
-          <StatTile label={t.tiles.interviewing} value={d.applications.interviewing} icon="bi-calendar-event" to="/ntd/lich-phong-van" />
-        </div>
-        <div className="col">
-          <StatTile label={t.tiles.hired} value={d.applications.hired} icon="bi-person-check" to="/ntd/ung-vien?trang-thai=hired" />
-        </div>
-      </div>
-
       <div className="row g-4">
-        <div className="col-lg-6">
+        <div className="col-lg-5">
           <section className="card h-100">
-            <div className="card-body">
-              <div className="d-flex justify-content-between align-items-baseline mb-2">
-                <h2 className="h6 fw-semibold mb-0">{t.upcoming}</h2>
-                <Link to="/ntd/lich-phong-van" className="small">
-                  {t.viewAll}
-                </Link>
-              </div>
-              {d.upcomingInterviews.length === 0 ? (
-                <p className="small text-body-secondary mb-0">{t.upcomingEmpty}</p>
-              ) : (
-                <ul className="list-unstyled mb-0 d-flex flex-column gap-2">
-                  {d.upcomingInterviews.map((i) => (
-                    <li key={i.id} className="border-bottom pb-2 small">
-                      <div className="d-flex justify-content-between gap-2">
-                        <Link to={`/ntd/ung-vien/${i.applicationId}`} className="fw-semibold text-decoration-none">
-                          {i.candidate}
-                        </Link>
-                        <StatusBadge domain="interview" status={i.status} audience="employer" />
-                      </div>
-                      <div className="text-body-secondary">
-                        {formatDateTime(i.scheduledAt)} · {vi.recruit.modes[i.mode]} · {i.job}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
+            <div className="card-header bg-body">
+              <h2 className="h6 fw-bold mb-0">{t.checklistTitle}</h2>
             </div>
+            <ol className="list-group list-group-flush list-group-numbered">
+              {steps.map((step) => (
+                <li key={step.to} className="list-group-item list-group-item-action d-flex align-items-center gap-2 position-relative">
+                  <Link to={step.to} className={`stretched-link text-decoration-none flex-grow-1 ${step.done ? 'text-body-secondary' : 'text-body fw-medium'}`}>
+                    {step.label}
+                  </Link>
+                  {step.done ? (
+                    <i className="bi bi-check-circle-fill text-success fs-5" role="img" aria-label={t.done} />
+                  ) : (
+                    <i className="bi bi-circle text-body-tertiary fs-5" role="img" aria-label={t.notDone} />
+                  )}
+                </li>
+              ))}
+            </ol>
           </section>
         </div>
-        <div className="col-lg-6">
-          <section className="card h-100">
-            <div className="card-body">
-              <div className="d-flex justify-content-between align-items-baseline mb-2">
-                <h2 className="h6 fw-semibold mb-0">{t.recent}</h2>
-                <Link to="/ntd/ung-vien" className="small">
-                  {t.viewAll}
+
+        <div className="col-lg-7">
+          <h2 className="h6 fw-bold mb-3">{t.statsTitle}</h2>
+          <div className="row row-cols-1 row-cols-sm-3 g-3">
+            {STATS.map((stat) => (
+              <div className="col" key={stat.key}>
+                <Link
+                  to={`/ntd/tin?trang_thai=${stat.key}`}
+                  className="card h-100 text-decoration-none text-body stat-card"
+                  aria-label={`${t.viewList(t.stats[stat.key])}: ${data.jobCounts[stat.key]}`}
+                >
+                  <div className="card-body">
+                    <span className={`badge rounded-pill badge-soft badge-soft-${stat.tone} mb-2`}>
+                      <i className={`bi ${stat.icon}`} aria-hidden="true" />
+                    </span>
+                    <div className="display-6 fw-bold">{data.jobCounts[stat.key]}</div>
+                    <div className="small text-body-secondary">{t.stats[stat.key]}</div>
+                  </div>
                 </Link>
               </div>
-              {d.recentApplications.length === 0 ? (
-                <p className="small text-body-secondary mb-0">{t.recentEmpty}</p>
-              ) : (
-                <ul className="list-unstyled mb-0 d-flex flex-column gap-2">
-                  {d.recentApplications.map((a) => (
-                    <li key={a.id} className="border-bottom pb-2 small">
-                      <div className="d-flex justify-content-between gap-2">
-                        <Link to={`/ntd/ung-vien/${a.id}`} className="fw-semibold text-decoration-none">
-                          {a.candidate}
-                        </Link>
-                        <StatusBadge domain="application" status={a.status} audience="employer" />
-                      </div>
-                      <div className="text-body-secondary">
-                        {a.job}
-                        {a.school && ` · ${a.school}`} · {timeAgo(a.appliedAt)}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </section>
+            ))}
+          </div>
         </div>
       </div>
     </>

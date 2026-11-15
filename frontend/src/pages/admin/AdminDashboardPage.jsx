@@ -12,7 +12,7 @@ import ApiErrorAlert from '../auth/ApiErrorAlert';
 
 const t = vi.admin.dashboard;
 const TODO = [
-  { key: 'verifications', to: '/admin/duyet-xac-minh', icon: 'bi-patch-check' },
+  { key: 'verifications', to: '/admin/xac-minh', icon: 'bi-patch-check' },
   { key: 'jobs', to: '/admin/kiem-duyet-tin', icon: 'bi-shield-check' },
   { key: 'reports', to: '/admin/bao-cao-vi-pham', icon: 'bi-flag' },
 ];

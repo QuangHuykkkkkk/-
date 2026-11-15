@@ -142,7 +142,7 @@ export default function EmployerStatsPage() {
                       {d.jobs.map((job) => (
                         <tr key={job.id}>
                           <td>
-                            <Link to={`/ntd/tin-tuyen-dung/${job.id}`} className="text-decoration-none">
+                            <Link to={`/ntd/tin/${job.id}/sua`} className="text-decoration-none">
                               {job.title}
                             </Link>{' '}
                             <StatusBadge domain="job" status={job.status} audience="employer" />

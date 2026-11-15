@@ -1,201 +1,186 @@
 import vi from '../../i18n/vi';
-import { formatDate } from '../../utils/format';
-import { Link } from 'react-router-dom';
-import { companyPath, jobSalaryText, weeklyHours } from '../../utils/jobFormat';
+import { daysUntil, formatDate, formatSalary } from '../../utils/format';
+import { useCatalog } from '../catalog/catalogCache';
+import useLocationLabel from '../catalog/useLocationLabel';
 import VerifiedBadge from '../common/VerifiedBadge';
 import WeekGrid from '../common/WeekGrid';
+import RichText, { Highlighted } from './RichText';
+import './JobDetailView.css';
 
-const t = vi.jobs;
-
-/** Đoạn văn nhiều dòng — mỗi dòng bắt đầu bằng "-", "•", "+" thành gạch đầu dòng */
-function RichText({ text }) {
-  if (!text) return null;
-  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-  const bullet = /^[-•+*]\s*/;
-  if (lines.every((l) => bullet.test(l))) {
-    return (
-      <ul className="mb-0">
-        {lines.map((line, i) => (
-          <li key={i}>{line.replace(bullet, '')}</li>
-        ))}
-      </ul>
-    );
-  }
-  return (
-    <div className="mb-0" style={{ whiteSpace: 'pre-line' }}>
-      {text}
-    </div>
-  );
-}
-
-function Fact({ icon, label, children }) {
-  return (
-    <div className="d-flex gap-2">
-      <i className={`bi ${icon} text-primary fs-5`} aria-hidden="true" />
-      <div>
-        <div className="small text-body-secondary">{label}</div>
-        <div className="fw-semibold">{children}</div>
-      </div>
-    </div>
-  );
-}
+const t = vi.jobs.detail;
+const f = vi.jobs.fields;
 
 /**
- * Nội dung chi tiết một tin tuyển dụng (dùng chung: trang công khai, xem trước của NTD, admin).
+ * Nội dung chi tiết một tin tuyển dụng — đúng như trang công khai (Bước 4).
+ * Dùng chung cho: xem trước khi soạn tin, Admin kiểm duyệt, trang công khai.
+ *
  * @param {object} props
- * @param {object} props.job        Dữ liệu chi tiết từ API (hoặc dữ liệu form khi xem trước)
- * @param {React.ReactNode} [props.aside]  Nội dung cột phải phía trên thông tin NTD (nút ứng tuyển, thao tác…)
+ * @param {object} props.job  Nội dung tin (title, salary*, location {provinceId, districtId, wardId}, workAddress,
+ *                            schedules, skills, description, requirements, benefits, applicationDeadline, contact*…)
+ * @param {{ name: string, verifiedAt?: string|null, logoUrl?: string|null }} props.employer
+ * @param {string[]} [props.highlight]   Từ khoá cần tô vàng (Admin)
+ * @param {'h1'|'h2'} [props.titleAs='h1']
  */
-export default function JobDetailView({ job, aside }) {
-  const hours = weeklyHours(job.schedules);
-  const location = [job.address, job.province].filter(Boolean).join(', ');
+export default function JobDetailView({ job, employer, highlight = [], titleAs = 'h1' }) {
+  const Title = titleAs;
+  const industries = useCatalog('industries');
+  const jobTypes = useCatalog('job-types');
+  const areaLabel = useLocationLabel(job.location ?? {});
+
+  const industry = industries.items.find((x) => x.id === Number(job.industryId))?.name;
+  const jobType = jobTypes.items.find((x) => x.id === Number(job.jobTypeId))?.name;
+  const address = [job.workAddress, areaLabel].filter(Boolean).join(', ');
+  const salary = job.salaryNegotiable ? vi.job.negotiable : formatSalary(job.salaryMin, job.salaryMax, job.salaryUnit);
+  const days = daysUntil(job.applicationDeadline);
+  const deadline = job.applicationDeadline
+    ? `${formatDate(job.applicationDeadline)}${days !== null && days >= 0 ? ` · ${days === 0 ? vi.job.lastDay : vi.job.daysLeft(days)}` : ''}`
+    : '—';
+  const required = (job.skills ?? []).filter((s) => s.isRequired);
+  const preferred = (job.skills ?? []).filter((s) => !s.isRequired);
 
   return (
-    <div className="row g-4">
-      <div className="col-lg-8">
-        <section className="card mb-4">
-          <div className="card-body">
-            <div className="row row-cols-1 row-cols-sm-2 g-3">
-              <div className="col">
-                <Fact icon="bi-cash-coin" label={t.detail.salary}>
-                  {jobSalaryText(job)}
-                  {job.salaryType && job.salaryType !== 'negotiable' && (
-                    <span className="fw-normal text-body-secondary small"> · {t.salaryTypes[job.salaryType]}</span>
-                  )}
-                </Fact>
-              </div>
-              <div className="col">
-                <Fact icon="bi-geo-alt" label={t.detail.location}>
-                  {location || '—'}
-                  <div className="fw-normal small text-body-secondary">{t.workArrangements[job.workArrangement]}</div>
-                </Fact>
-              </div>
-              <div className="col">
-                <Fact icon="bi-people" label={t.fields.vacancies}>
-                  {t.detail.vacancies(job.vacancies ?? 1)}
-                </Fact>
-              </div>
-              <div className="col">
-                <Fact icon="bi-calendar-x" label={t.detail.deadline}>
-                  {job.deadline || job.deadlineDate ? formatDate(job.deadline ?? job.deadlineDate) : '—'}
-                </Fact>
-              </div>
-              {job.industry?.name && (
-                <div className="col">
-                  <Fact icon="bi-briefcase" label={t.detail.industry}>
-                    {job.industry.name}
-                  </Fact>
-                </div>
-              )}
+    <article className="job-detail">
+      <header className="mb-4">
+        <Title className="h3 fw-bold mb-3">
+          {job.title ? <Highlighted text={job.title} keywords={highlight} /> : <span className="text-body-secondary">{t.untitled}</span>}
+        </Title>
+        <div className="d-flex align-items-center gap-3">
+          {employer?.logoUrl ? (
+            <img src={employer.logoUrl} alt="" className="job-detail-logo" />
+          ) : (
+            <span className="job-detail-logo" aria-hidden="true">
+              <i className="bi bi-shop" />
+            </span>
+          )}
+          <div>
+            <div className="small text-body-secondary">{t.postedBy}</div>
+            <div className="fw-semibold d-flex flex-wrap align-items-center gap-2">
+              {employer?.name}
+              <VerifiedBadge verifiedAt={employer?.verifiedAt ?? null} />
             </div>
           </div>
-        </section>
+        </div>
+      </header>
 
-        <section className="card mb-4">
-          <div className="card-body">
-            <h2 className="h5 fw-semibold mb-3">{t.detail.schedule}</h2>
-            {job.isScheduleFlexible ? (
-              <p className="mb-0">
-                <i className="bi bi-clock me-2" aria-hidden="true" />
-                {t.fields.flexible}
-              </p>
-            ) : (
-              <>
-                <p className="small text-body-secondary">
-                  {job.scheduleSummary} {hours > 0 && `· ${t.hints.weeklyHours(Math.round(hours * 10) / 10)}`}
-                </p>
-                <WeekGrid mode="view" value={job.schedules ?? []} />
-              </>
-            )}
+      <dl className="job-detail-facts mb-4">
+        <div className="job-detail-fact">
+          <dt>
+            <i className="bi bi-cash-coin me-1" aria-hidden="true" />
+            {t.salary}
+          </dt>
+          <dd className="text-success-emphasis">{salary}</dd>
+          {job.salaryNote && (
+            <dd className="small fw-normal text-body-secondary mt-1">
+              <Highlighted text={job.salaryNote} keywords={highlight} />
+            </dd>
+          )}
+        </div>
+        <div className="job-detail-fact">
+          <dt>
+            <i className="bi bi-geo-alt me-1" aria-hidden="true" />
+            {t.location}
+          </dt>
+          <dd>{address || '—'}</dd>
+        </div>
+        <div className="job-detail-fact">
+          <dt>
+            <i className="bi bi-hourglass-split me-1" aria-hidden="true" />
+            {t.deadline}
+          </dt>
+          <dd>{deadline}</dd>
+        </div>
+        <div className="job-detail-fact">
+          <dt>
+            <i className="bi bi-people me-1" aria-hidden="true" />
+            {t.headcount}
+          </dt>
+          <dd>{t.headcountValue(job.headcount ?? 1)}</dd>
+        </div>
+        {(industry || jobType) && (
+          <div className="job-detail-fact">
+            <dt>
+              <i className="bi bi-briefcase me-1" aria-hidden="true" />
+              {t.industry}
+              {jobType && ` · ${t.jobType}`}
+            </dt>
+            <dd>{[industry, jobType].filter(Boolean).join(' · ')}</dd>
           </div>
-        </section>
-
-        <section className="card mb-4">
-          <div className="card-body">
-            <h2 className="h5 fw-semibold mb-2">{t.detail.description}</h2>
-            <RichText text={job.description} />
-            {job.requirements && (
-              <>
-                <h2 className="h5 fw-semibold mt-4 mb-2">{t.detail.requirements}</h2>
-                <RichText text={job.requirements} />
-              </>
-            )}
-            {job.benefits && (
-              <>
-                <h2 className="h5 fw-semibold mt-4 mb-2">{t.detail.benefits}</h2>
-                <RichText text={job.benefits} />
-              </>
-            )}
-            {job.skills?.length > 0 && (
-              <>
-                <h2 className="h5 fw-semibold mt-4 mb-2">{t.detail.skills}</h2>
-                <div className="d-flex flex-wrap gap-2">
-                  {job.skills.map((skill) => (
-                    <span
-                      key={skill.skillId}
-                      className={`badge rounded-pill badge-soft ${skill.isRequired ? 'badge-soft-info' : 'badge-soft-neutral'}`}
-                    >
-                      {skill.name}
-                      <span className="fw-normal ms-1">· {skill.isRequired ? t.skillRequired : t.skillPreferred}</span>
-                    </span>
-                  ))}
-                </div>
-              </>
-            )}
-          </div>
-        </section>
-      </div>
-
-      <div className="col-lg-4">
-        {aside}
-        {job.employer && (
-          <section className="card mb-4">
-            <div className="card-body">
-              <h2 className="h6 fw-semibold text-body-secondary text-uppercase small mb-2">{t.detail.employer}</h2>
-              <div className="d-flex flex-wrap align-items-center gap-2 mb-2">
-                <span className="fw-semibold fs-5">{job.employer.name}</span>
-                <VerifiedBadge verifiedAt={job.employer.verifiedAt} />
-              </div>
-              {job.employer.address && (
-                <div className="small mb-1">
-                  <i className="bi bi-geo-alt me-1" aria-hidden="true" />
-                  {job.employer.address}
-                </div>
-              )}
-              {job.employer.size && (
-                <div className="small mb-1">
-                  <i className="bi bi-people me-1" aria-hidden="true" />
-                  {t.detail.size}: {job.employer.size}
-                </div>
-              )}
-              {job.employer.website && (
-                <div className="small mb-1">
-                  <i className="bi bi-globe me-1" aria-hidden="true" />
-                  <a href={job.employer.website} target="_blank" rel="noreferrer nofollow">
-                    {job.employer.website}
-                  </a>
-                </div>
-              )}
-              {job.employer.description && <p className="small text-body-secondary mt-2 mb-0">{job.employer.description}</p>}
-              {job.employer.verifiedAt && (
-                <Link to={companyPath(job.employer)} className="btn btn-sm btn-outline-primary mt-3">
-                  <i className="bi bi-building me-1" aria-hidden="true" />
-                  {vi.companies.viewCompany}
-                </Link>
-              )}
-            </div>
-          </section>
         )}
-        <section className="card border-warning-subtle bg-warning-subtle mb-4">
-          <div className="card-body small">
-            <div className="fw-semibold mb-1">
-              <i className="bi bi-shield-exclamation me-1" aria-hidden="true" />
-              {t.detail.safetyTitle}
-            </div>
-            {t.detail.safety}
-          </div>
+      </dl>
+
+      <section className="job-detail-section">
+        <h2 className="h5 fw-bold">{f.description}</h2>
+        <RichText text={job.description} highlight={highlight} emptyText={t.empty} />
+      </section>
+
+      {job.requirements && (
+        <section className="job-detail-section">
+          <h2 className="h5 fw-bold">{f.requirements}</h2>
+          <RichText text={job.requirements} highlight={highlight} />
         </section>
-      </div>
-    </div>
+      )}
+
+      {job.benefits && (
+        <section className="job-detail-section">
+          <h2 className="h5 fw-bold">{f.benefits}</h2>
+          <RichText text={job.benefits} highlight={highlight} />
+        </section>
+      )}
+
+      {(job.skills ?? []).length > 0 && (
+        <section className="job-detail-section">
+          <h2 className="h5 fw-bold">{t.skills}</h2>
+          {[
+            [t.required, required, 'info'],
+            [t.preferred, preferred, 'neutral'],
+          ].map(([label, list, tone]) =>
+            list.length ? (
+              <div key={label} className="mb-2">
+                <span className="small text-body-secondary me-2">{label}:</span>
+                {list.map((skill) => (
+                  <span key={skill.id} className={`badge rounded-pill badge-soft badge-soft-${tone} badge-md me-1 mb-1`}>
+                    {skill.name}
+                  </span>
+                ))}
+              </div>
+            ) : null,
+          )}
+        </section>
+      )}
+
+      <section className="job-detail-section">
+        <h2 className="h5 fw-bold">{t.schedule}</h2>
+        {job.scheduleNote && (
+          <p>
+            <Highlighted text={job.scheduleNote} keywords={highlight} />
+          </p>
+        )}
+        <WeekGrid mode="view" value={job.schedules ?? []} label={t.schedule} />
+      </section>
+
+      <section className="job-detail-section">
+        <h2 className="h5 fw-bold">{t.contact}</h2>
+        <ul className="list-unstyled mb-0 d-grid gap-1">
+          {job.contactName && (
+            <li>
+              <i className="bi bi-person me-2 text-body-secondary" aria-hidden="true" />
+              {job.contactName}
+            </li>
+          )}
+          {job.contactPhone && (
+            <li>
+              <i className="bi bi-telephone me-2 text-body-secondary" aria-hidden="true" />
+              <a href={`tel:${job.contactPhone}`}>{job.contactPhone}</a>
+            </li>
+          )}
+          {job.contactEmail && (
+            <li>
+              <i className="bi bi-envelope me-2 text-body-secondary" aria-hidden="true" />
+              <a href={`mailto:${job.contactEmail}`}>{job.contactEmail}</a>
+            </li>
+          )}
+        </ul>
+      </section>
+    </article>
   );
 }

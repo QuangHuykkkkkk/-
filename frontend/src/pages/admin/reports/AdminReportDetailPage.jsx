@@ -245,7 +245,7 @@ export default function AdminReportDetailPage() {
               <h2 className="h6 fw-semibold mb-2">{t.target}</h2>
               {r.job && (
                 <>
-                  <Row label={vi.jobs.fields.title}>{r.job.title}</Row>
+                  <Row label={vi.jobBoard.fields.title}>{r.job.title}</Row>
                   <Row label={t.jobStatus}>
                     <StatusBadge
                       domain="job"

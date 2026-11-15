@@ -1,514 +1,451 @@
-import { useEffect, useId, useRef, useState } from 'react';
-import * as employerApi from '../../../api/employerApi';
+import { useId, useMemo, useRef, useState } from 'react';
+import { saveVerificationDraft, submitVerification } from '../../../api/employerApi';
+import LocationPicker from '../../../components/catalog/LocationPicker';
+import useLocationLabel from '../../../components/catalog/useLocationLabel';
+import ConfirmDialog from '../../../components/common/ConfirmDialog';
+import FileDropzone from '../../../components/common/FileDropzone';
+import RadioCardGroup from '../../../components/common/RadioCardGroup';
+import { EMPLOYER_TYPE_OPTIONS } from '../../../constants/employer';
 import useToast from '../../../hooks/useToast';
 import vi from '../../../i18n/vi';
-import { formatDate } from '../../../utils/format';
-import { computeIdExpiry, validateIdNumber } from '../../../utils/taxCode';
-import ApiErrorAlert from '../../auth/ApiErrorAlert';
-import FaceScan from './FaceScan';
-import ImageUploadField from './ImageUploadField';
-import { FaceResultPanel, IdentityResultPanels, LicenseResultPanel, ReadRow } from './ResultPanels';
+import { getFieldErrors } from '../../../utils/apiErrors';
+import { formatTime } from '../../../utils/format';
+import { validateIdNumber, validateTaxCode, validateText } from '../../../utils/validators';
 
 const t = vi.verification;
-const v8n = t.validation;
-const STEPS = ['license', 'identity', 'review'];
+const REVIEW_STEP = 4;
+const STEP_OF_FIELD = {
+  employerType: 0,
+  legalName: 1,
+  taxCode: 1,
+  registeredLocation: 1,
+  addressLine: 1,
+  representativeName: 2,
+  representativeTitle: 2,
+  idNumber: 2,
+};
 
-const EMPTY_ID = {
-  idNumber: '',
+const emptyData = {
+  employerType: '',
+  legalName: '',
+  taxCode: '',
+  registeredLocation: { provinceId: null, districtId: null, wardId: null },
+  addressLine: '',
   representativeName: '',
-  dob: '',
-  gender: '',
-  residence: '',
-  hometown: '',
-  expiresAt: '',
-  issuedBy: '',
-  issuedAt: '',
+  representativeTitle: '',
+  idNumber: '',
+  idNumberLast4: '',
+  documents: {},
 };
 
-/** Trường nào lấy từ kết quả đọc ảnh nào (chỉ điền vào ô còn trống) */
-const FILL_FROM = {
-  idFront: {
-    idNumber: 'idNumber',
-    representativeName: 'fullName',
-    dob: 'dob',
-    gender: 'gender',
-    residence: 'residence',
-    hometown: 'hometown',
-    expiresAt: 'expiresAt',
-    issuedAt: 'issuedAt',
-  },
-  idBack: { issuedAt: 'issuedAt', issuedBy: 'issuedBy', expiresAt: 'expiresAt', residence: 'residence', hometown: 'hometown' },
-};
-
-const todayIso = () => new Date().toISOString().slice(0, 10);
-
-/** So khớp họ tên không phân biệt dấu / hoa thường (giống backend personNameSimilarity) */
-const fold = (text) =>
-  String(text ?? '')
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/đ/gi, 'd')
-    .toLowerCase()
-    .replace(/[^a-z\s]/g, ' ')
-    .split(/\s+/)
-    .filter(Boolean);
-const sameName = (a, b) => {
-  const left = new Set(fold(a));
-  const right = new Set(fold(b));
-  if (!left.size || !right.size) return null;
-  const common = [...left].filter((w) => right.has(w)).length;
-  return (2 * common) / (left.size + right.size) >= 0.85;
-};
-
-const validateId = (v) => {
-  const today = todayIso();
-  const errors = {
-    representativeName: v.representativeName.trim().length >= 2 ? '' : v8n.nameRequired,
-    idNumber: validateIdNumber(v.idNumber),
-    dob: !v.dob ? v8n.dobRequired : v.dob > today ? v8n.futureDate : '',
-    gender: v.gender ? '' : v8n.genderRequired,
-    residence: v.residence.trim().length >= 5 ? '' : v8n.residenceRequired,
-    hometown: v.hometown.trim().length >= 3 ? '' : v8n.hometownRequired,
-    issuedAt: !v.issuedAt ? v8n.issuedAtRequired : v.issuedAt > today ? v8n.futureDate : '',
-    expiresAt: '',
+/** Dữ liệu ban đầu: nháp đang có → dữ liệu lần gửi trước → trống */
+const initialData = (verification, mode) => {
+  if (verification.draft?.data && mode !== 'update') return { ...emptyData, ...verification.draft.data };
+  const previous = verification.current;
+  if (!previous) return emptyData;
+  return {
+    ...emptyData,
+    ...previous.data,
+    idNumber: '',
+    documents: { ...previous.documents },
   };
-  if (!errors.issuedAt && v.dob && v.issuedAt < v.dob) errors.issuedAt = v8n.issuedAfterDob;
-  const expiry = v.expiresAt || computeIdExpiry(v.dob, v.issuedAt);
-  if (expiry && expiry < today) errors.expiresAt = v8n.expired;
-  return errors;
 };
 
-/** Lỗi chặn từ server → bước cần sửa */
-const stepOfIssue = (key) =>
-  /^(documents|quality_businessLicense|quality_workplacePhoto|tax_|license_)/.test(key) ? 'license' : 'identity';
+const validateStep = (step, data, requirements) => {
+  const errors = {};
+  if (step === 0 && !data.employerType) errors.employerType = vi.validation.employerTypeRequired;
+  if (step === 1) {
+    errors.legalName = validateText(data.legalName, { required: true, max: 200, requiredMessage: vi.validation.fieldRequired });
+    errors.taxCode = validateTaxCode(data.taxCode, data.employerType);
+    if (!data.registeredLocation?.wardId) errors.registeredLocation = vi.validation.locationWardRequired;
+    errors.addressLine = validateText(data.addressLine, { required: true, max: 255 });
+  }
+  if (step === 2) {
+    errors.representativeName = validateText(data.representativeName, { required: true, max: 100 });
+    errors.representativeTitle =
+      data.employerType === 'individual' ? '' : validateText(data.representativeTitle, { required: true, max: 100 });
+    errors.idNumber = !data.idNumber && data.idNumberLast4 ? '' : validateIdNumber(data.idNumber);
+  }
+  if (step === 3) {
+    for (const doc of requirements[data.employerType] ?? []) {
+      if (!data.documents?.[doc.key]) errors[`documents.${doc.key}`] = vi.validation.documentRequired;
+    }
+  }
+  return Object.fromEntries(Object.entries(errors).filter(([, v]) => v));
+};
 
-const imageReady = (value) => value?.file && value.state !== 'failed' && value.state !== 'checking';
-
-function Stepper({ current, maxReached, onSelect }) {
+/** Thanh bước: progress + nhãn */
+function WizardSteps({ step }) {
+  const total = t.steps.length;
+  const percent = Math.round((Math.min(step, total) / total) * 100);
   return (
-    <ol className="list-unstyled d-flex flex-wrap gap-2 mb-4" aria-label={t.title}>
-      {STEPS.map((step, index) => {
-        const active = index === current;
-        const reachable = index <= maxReached;
-        return (
-          <li key={step}>
-            <button
-              type="button"
-              className={`btn btn-sm rounded-pill ${active ? 'btn-primary' : reachable ? 'btn-outline-primary' : 'btn-outline-secondary'}`}
-              aria-current={active ? 'step' : undefined}
-              disabled={!reachable}
-              onClick={() => onSelect(index)}
-            >
-              <span className="fw-semibold me-1">{index + 1}.</span>
-              {t.steps[step]}
-            </button>
-          </li>
-        );
-      })}
-    </ol>
+    <div className="mb-4">
+      <div className="d-flex justify-content-between small text-body-secondary mb-1">
+        <span>{step >= REVIEW_STEP ? t.reviewStep : t.stepOf(step + 1, total)}</span>
+        <span>{percent}%</span>
+      </div>
+      <div className="progress" role="progressbar" aria-label={t.title} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} style={{ height: 8 }}>
+        <div className="progress-bar" style={{ width: `${percent}%` }} />
+      </div>
+      <ol className="wizard-steps">
+        {t.steps.map((label, index) => {
+          const state = index < step ? 'is-done' : index === step ? 'is-current' : '';
+          return (
+            <li key={label} className={`wizard-step ${state}`} aria-current={index === step ? 'step' : undefined}>
+              <span className="wizard-step-num" aria-hidden="true">
+                {index < step ? <i className="bi bi-check-lg" /> : index + 1}
+              </span>
+              <span className="wizard-step-label">{label}</span>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
   );
 }
 
+const FixBadge = () => <span className="badge rounded-pill badge-soft badge-soft-warning">{t.needsFix}</span>;
+
 /**
- * Form xác minh 3 bước — bắt buộc CẢ giấy phép kinh doanh VÀ danh tính người đại diện (CCCD + khuôn mặt).
- * @param {{ employerType: 'company'|'store', onSubmitted: () => void }} props
+ * Wizard 4 bước gửi xác minh: Loại hình → Thông tin pháp lý → Người đại diện → Giấy tờ → Kiểm tra & gửi.
+ *
+ * @param {object} props
+ * @param {object} props.verification  Dữ liệu GET /employer/verification
+ * @param {'new'|'fix'|'update'} props.mode  fix = cần bổ sung / bị từ chối; update = đã xác minh, gửi lần mới
+ * @param {(result: object) => void} props.onSubmitted
  */
-export default function VerificationWizard({ employerType, onSubmitted }) {
+export default function VerificationWizard({ verification, mode, onSubmitted }) {
   const toast = useToast();
-  const consentId = useId();
-  const noteId = useId();
-  const topRef = useRef(null);
+  const formId = useId();
+  const { requirements, config } = verification;
+  const flagged = useMemo(
+    () => new Set(mode === 'fix' ? verification.current?.flaggedFields ?? [] : []),
+    [mode, verification],
+  );
 
-  const [step, setStep] = useState(0);
-  const [maxReached, setMaxReached] = useState(0);
-  const [images, setImages] = useState({});
-  const [idInfo, setIdInfo] = useState(EMPTY_ID);
-  const [autoFilled, setAutoFilled] = useState(false);
-  const [consent, setConsent] = useState(false);
-  const [scan, setScan] = useState(null);
-  const [face, setFace] = useState({ status: 'none', similarity: null, message: '', expiresAt: null });
-  const [faceNotice, setFaceNotice] = useState('');
-  const [note, setNote] = useState('');
-  const [showErrors, setShowErrors] = useState({});
-  const [submitting, setSubmitting] = useState(false);
-  const [progress, setProgress] = useState(0);
-  const [issues, setIssues] = useState([]);
-  const [apiError, setApiError] = useState(null);
-  const [now, setNow] = useState(() => Date.now());
+  const [data, setData] = useState(() => initialData(verification, mode));
+  const [step, setStep] = useState(() => (mode !== 'update' ? Math.min(verification.draft?.step ?? 0, REVIEW_STEP) : 0));
+  const [showErrors, setShowErrors] = useState(false);
+  const [serverErrors, setServerErrors] = useState({});
+  const [draftState, setDraftState] = useState({ status: verification.draft?.savedAt ? 'saved' : 'idle', savedAt: verification.draft?.savedAt });
+  const [committed, setCommitted] = useState(false);
+  const [commitError, setCommitError] = useState('');
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [idFocused, setIdFocused] = useState(false);
+  const headingRef = useRef(null);
 
-  // Cập nhật đồng hồ để phát hiện kết quả xác thực khuôn mặt hết hạn
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 10000);
-    return () => clearInterval(timer);
-  }, []);
+  const addressLabel = useLocationLabel(data.registeredLocation);
+  const stepErrors = step < REVIEW_STEP ? validateStep(step, data, requirements) : {};
+  const errorOf = (key) => serverErrors[key] || (showErrors ? stepErrors[key] : '') || '';
+  const docs = requirements[data.employerType] ?? [];
 
-  const resetFace = () => {
-    setScan(null);
-    setFace({ status: 'none', similarity: null, message: '', expiresAt: null });
+  const set = (key, value) => {
+    setData((prev) => ({ ...prev, [key]: value }));
+    setServerErrors((prev) => ({ ...prev, [key]: undefined }));
   };
 
-  const setImage = (kind) => (value) => {
-    setImages((prev) => ({ ...prev, [kind]: value }));
-    if (kind === 'idFront' && scan) {
-      resetFace();
-      setFaceNotice(t.identity.faceReset);
-    }
-    const fill = FILL_FROM[kind];
-    const extracted = value?.extracted;
-    if (fill && extracted) {
-      let filled = false;
-      setIdInfo((prev) => {
-        const next = { ...prev };
-        for (const [field, source] of Object.entries(fill)) {
-          if (!next[field] && extracted[source]) {
-            next[field] = String(extracted[source]);
-            filled = true;
-          }
-        }
-        return next;
-      });
-      if (filled || Object.values(fill).some((source) => extracted[source])) setAutoFilled(true);
-    }
-  };
-
-  const setIdField = (field, value) => setIdInfo((prev) => ({ ...prev, [field]: value }));
-
-  // Quét xong → xác thực khuôn mặt ngay với CCCD mặt trước
-  const handleScan = async (result) => {
-    setScan(result);
-    setFaceNotice('');
-    if (!result) {
-      setFace({ status: 'none', similarity: null, message: '', expiresAt: null });
-      return;
-    }
-    setFace({ status: 'checking', similarity: null, message: '', expiresAt: null });
+  const goTo = async (nextStep) => {
+    setDraftState((prev) => ({ ...prev, status: 'saving' }));
+    setStep(nextStep);
+    setShowErrors(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setTimeout(() => headingRef.current?.focus(), 0);
     try {
-      const data = await employerApi.faceCheck({ token: result.token, idFront: images.idFront.file, blobs: result.blobs });
-      setFace({ status: data.status, similarity: data.similarity, message: '', expiresAt: data.expiresAt });
-      setScan({ ...result, expiresAt: data.expiresAt });
-    } catch (error) {
-      setScan(null);
-      setFace({
-        status: 'failed',
-        similarity: null,
-        message: error.data?.issues?.[0]?.message ?? error.message,
-        expiresAt: null,
-      });
+      const draft = await saveVerificationDraft(nextStep, data);
+      setDraftState({ status: 'saved', savedAt: draft.savedAt ?? new Date().toISOString() });
+    } catch {
+      setDraftState((prev) => ({ ...prev, status: 'failed' }));
     }
-  };
-
-  // Ảnh quét ở động tác "nhìn thẳng" để đặt cạnh ảnh CCCD
-  const [selfieUrl, setSelfieUrl] = useState(null);
-  useEffect(() => {
-    if (!scan?.blobs) {
-      setSelfieUrl(null);
-      return undefined;
-    }
-    const index = Math.max(0, scan.steps.indexOf('front'));
-    const url = URL.createObjectURL(scan.blobs[index]);
-    setSelfieUrl(url);
-    return () => URL.revokeObjectURL(url);
-  }, [scan?.blobs, scan?.steps]);
-
-  // ----- Kiểm tra từng bước -----
-  const idErrors = validateId(idInfo);
-  const licenseValue = images.businessLicense;
-  const licenseRep = licenseValue?.extracted?.representative ?? null;
-  const licenseMatch = licenseRep && idInfo.representativeName ? sameName(licenseRep, idInfo.representativeName) : null;
-  const faceExpired = face.expiresAt && new Date(face.expiresAt).getTime() < now;
-  const faceOk = ['match', 'review'].includes(face.status) && !faceExpired;
-  const frontReady = imageReady(images.idFront);
-  let faceStatus = face.status;
-  if (faceExpired) faceStatus = 'expired';
-  else if (faceStatus === 'none' && (!consent || !frontReady)) faceStatus = 'waiting';
-
-  const imageError = (kind, required) => {
-    const value = images[kind];
-    if (!value?.file) return required ? t.upload.required : '';
-    if (value.state === 'failed') return t.upload.notPassed;
-    return '';
-  };
-
-  const stepValid = (name) => {
-    if (name === 'license') {
-      return imageReady(images.businessLicense) && !imageError('workplacePhoto', false) && images.workplacePhoto?.state !== 'checking';
-    }
-    if (name === 'identity') {
-      return (
-        imageReady(images.idFront) &&
-        imageReady(images.idBack) &&
-        Object.values(idErrors).every((e) => !e) &&
-        consent &&
-        faceOk
-      );
-    }
-    return true;
-  };
-
-  const goTo = (index) => {
-    setStep(index);
-    setMaxReached((prev) => Math.max(prev, index));
-    topRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   const next = () => {
-    const name = STEPS[step];
-    if (!stepValid(name)) {
-      setShowErrors((prev) => ({ ...prev, [name]: true }));
+    if (Object.keys(stepErrors).length) {
+      setShowErrors(true);
       return;
     }
     goTo(step + 1);
   };
 
-  const submit = async () => {
-    setShowErrors({ license: true, identity: true });
-    const invalid = STEPS.findIndex((name) => !stepValid(name));
-    if (invalid !== -1) {
-      goTo(invalid);
-      return;
-    }
-
-    const form = new FormData();
-    for (const [field, value] of Object.entries(idInfo)) {
-      const text = field === 'idNumber' ? value.replace(/\s/g, '') : value.trim();
-      if (text) form.append(field, text);
-    }
-    if (note.trim()) form.append('note', note.trim());
-    form.append('consent', 'true');
-    form.append('livenessToken', scan.token);
-    for (const kind of ['businessLicense', 'workplacePhoto', 'idFront', 'idBack']) {
-      if (images[kind]?.file) form.append(kind, images[kind].file);
-    }
-    scan.blobs.forEach((blob, i) => form.append('selfies', blob, `selfie-${i + 1}.jpg`));
-
-    setSubmitting(true);
-    setProgress(0);
-    setIssues([]);
-    setApiError(null);
+  const handleSubmit = async () => {
     try {
-      await employerApi.submitVerification(form, setProgress);
+      const result = await submitVerification(data);
+      setConfirmOpen(false);
       toast.success(t.submitted);
-      onSubmitted();
-    } catch (error) {
-      // Phiên quét khuôn mặt chỉ dùng một lần → sau khi gửi thất bại phải quét lại
-      resetFace();
-      if (error.code === 'VERIFICATION_CHECK_FAILED') {
-        const list = error.data?.issues ?? [{ key: 'unknown', message: error.message }];
-        setIssues(list);
-        goTo(STEPS.indexOf(stepOfIssue(list[0].key)));
-      } else if (error.data?.errors) {
-        setIssues(Object.entries(error.data.errors).map(([key, message]) => ({ key, message })));
-        goTo(STEPS.indexOf('identity'));
+      onSubmitted(result);
+    } catch (err) {
+      setConfirmOpen(false);
+      const fields = getFieldErrors(err);
+      const missing = err.data?.missingDocuments ?? [];
+      const mapped = { ...fields };
+      missing.forEach((key) => {
+        mapped[`documents.${key}`] = vi.validation.documentRequired;
+      });
+      if (Object.keys(mapped).length) {
+        setServerErrors(mapped);
+        const firstStep = Math.min(...Object.keys(mapped).map((key) => (key.startsWith('documents.') ? 3 : STEP_OF_FIELD[key] ?? 0)));
+        setStep(firstStep);
+        toast.error(t.submitInvalid);
       } else {
-        setApiError(error);
+        toast.error(err.message);
       }
-    } finally {
-      setSubmitting(false);
     }
   };
 
-  const name = STEPS[step];
-  const upload = (kind, label, hint, required = true) => (
-    <ImageUploadField
-      key={kind}
-      kind={kind}
-      label={label}
-      hint={hint}
-      value={images[kind] ?? null}
-      onChange={setImage(kind)}
-      error={showErrors[name] ? imageError(kind, required) : ''}
-    />
-  );
-  const computedExpiry = computeIdExpiry(idInfo.dob, idInfo.issuedAt);
-  const i = t.identity;
+  const textField = (key, label, { required, hint, maxLength = 200, ...rest } = {}) => {
+    const message = errorOf(key);
+    const isFlagged = flagged.has(key);
+    return (
+      <div className={isFlagged ? 'needs-fix' : ''}>
+        <label htmlFor={`${formId}-${key}`} className="form-label fw-medium d-flex align-items-center gap-2">
+          <span>
+            {label}
+            {required && <span className="text-danger" aria-hidden="true"> *</span>}
+          </span>
+          {isFlagged && <FixBadge />}
+        </label>
+        <input
+          id={`${formId}-${key}`}
+          className={`form-control ${message ? 'is-invalid' : ''}`}
+          value={data[key] ?? ''}
+          onChange={(e) => set(key, e.target.value)}
+          maxLength={maxLength}
+          aria-invalid={message ? true : undefined}
+          aria-describedby={[message ? `${formId}-${key}-error` : null, hint ? `${formId}-${key}-hint` : null].filter(Boolean).join(' ') || undefined}
+          {...rest}
+        />
+        {message && (
+          <div id={`${formId}-${key}-error`} className="invalid-feedback" role="alert">
+            {message}
+          </div>
+        )}
+        {hint && (
+          <div id={`${formId}-${key}-hint`} className="form-text">
+            {hint}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const maskedId = data.idNumber ? `${'•'.repeat(Math.max(0, data.idNumber.length - 4))}${data.idNumber.slice(-4)}` : '';
+  const typeLabel = vi.employerTypes[data.employerType]?.label ?? '—';
+
+  const summary = [
+    { step: 0, rows: [[t.fields.employerType, typeLabel]] },
+    {
+      step: 1,
+      rows: [
+        [t.fields.legalName, data.legalName],
+        [t.fields.taxCode, data.taxCode || '—'],
+        [t.fields.registeredAddress, [data.addressLine, addressLabel].filter(Boolean).join(', ')],
+      ],
+    },
+    {
+      step: 2,
+      rows: [
+        [t.fields.representativeName, data.representativeName],
+        [t.fields.representativeTitle, data.representativeTitle || '—'],
+        [t.fields.idNumber, data.idNumber ? `••••••••${data.idNumber.slice(-4)}` : `••••••••${data.idNumberLast4}`],
+      ],
+    },
+    { step: 3, rows: docs.map((doc) => [doc.label, data.documents?.[doc.key]?.originalName ?? '—']) },
+  ];
 
   return (
-    <div ref={topRef}>
-      <Stepper current={step} maxReached={maxReached} onSelect={goTo} />
+    <div className="card">
+      <div className="card-body p-3 p-md-4">
+        <WizardSteps step={step} />
 
-      {issues.length > 0 && (
-        <div className="alert alert-danger" role="alert">
-          <div className="fw-semibold mb-1">
-            <i className="bi bi-x-octagon-fill me-2" aria-hidden="true" />
-            {t.failedTitle}
-          </div>
-          <ul className="mb-1 ps-4">
-            {issues.map((issue) => (
-              <li key={`${issue.key}-${issue.message}`}>{issue.message}</li>
-            ))}
-          </ul>
-          <div className="small">{t.failedAction}</div>
-        </div>
-      )}
-      <ApiErrorAlert error={apiError} />
+        <h2 ref={headingRef} tabIndex={-1} className="h5 fw-bold mb-3">
+          {step >= REVIEW_STEP ? t.summaryTitle : t.steps[step]}
+        </h2>
 
-      <div className="small text-body-secondary">{t.stepOf(step + 1, STEPS.length)}</div>
-      <h2 className="h5 fw-semibold mb-3">{t.steps[name]}</h2>
-
-      {name === 'license' && (
-        <div className="row g-3">
-          <div className="col-lg-6">
-            <section className="card h-100">
-              <div className="card-body">
-                {upload('businessLicense', t.documents.businessLicense[employerType] ?? t.documents.businessLicense.company, t.documents.businessLicenseHint)}
-                {upload('workplacePhoto', t.documents.workplacePhotoOptional, t.documents.workplacePhotoHint, false)}
-              </div>
-            </section>
-          </div>
-          <div className="col-lg-6">
-            <LicenseResultPanel value={licenseValue} />
-          </div>
-        </div>
-      )}
-
-      {name === 'identity' && (
-        <>
-          <div className="form-check mb-3">
-            <input
-              id={consentId}
-              type="checkbox"
-              className={`form-check-input ${showErrors.identity && !consent ? 'is-invalid' : ''}`}
-              checked={consent}
-              onChange={(e) => setConsent(e.target.checked)}
+        {step === 0 && (
+          <div className={flagged.has('employerType') ? 'needs-fix' : ''}>
+            <RadioCardGroup
+              legend={t.typeQuestion}
+              options={EMPLOYER_TYPE_OPTIONS}
+              value={data.employerType}
+              onChange={(value) => set('employerType', value)}
+              error={errorOf('employerType')}
+              badge={flagged.has('employerType') && <FixBadge />}
             />
-            <label className="form-check-label small" htmlFor={consentId}>
-              {t.consent}
-            </label>
-            {showErrors.identity && !consent && <div className="invalid-feedback">{v8n.consentRequired}</div>}
           </div>
+        )}
 
-          <div className="row g-3">
-            <div className="col-lg-5">
-              <section className="card mb-3">
-                <div className="card-body pb-0">
-                  {upload('idFront', `1. ${t.documents.idFront}`, t.documents.idFrontHint)}
-                  {upload('idBack', `2. ${t.documents.idBack}`, t.documents.idBackHint)}
-                </div>
-              </section>
-              <section className="card">
-                <div className="card-body">
-                  <h3 className="h6 fw-semibold">3. {t.face.title}</h3>
-                  <p className="small text-body-secondary mb-2">{t.face.intro}</p>
-                  <ul className="small text-body-secondary mb-3">
-                    {t.face.tips.map((tip) => (
-                      <li key={tip}>{tip}</li>
-                    ))}
-                  </ul>
-                  {!frontReady && <p className="small text-body-secondary">{i.frontRequiredForFace}</p>}
-                  {faceNotice && <div className="alert alert-warning py-2 small">{faceNotice}</div>}
-                  <FaceScan
-                    value={scan}
-                    onChange={handleScan}
-                    disabled={!consent || !frontReady || submitting || face.status === 'checking'}
+        {step === 1 && (
+          <div className="d-grid gap-3">
+            {textField('legalName', t.legalName, {
+              required: true,
+              hint: data.employerType === 'individual' ? t.legalNameIndividualHint : t.legalNameHint,
+            })}
+            {textField('taxCode', data.employerType === 'individual' ? t.taxCodeOptional : t.taxCode, {
+              required: data.employerType !== 'individual',
+              inputMode: 'numeric',
+              maxLength: 13,
+              onChange: (e) => set('taxCode', e.target.value.replace(/\D/g, '')),
+            })}
+            <div className={flagged.has('registeredAddress') ? 'needs-fix' : ''}>
+              <div className="form-label fw-medium d-flex align-items-center gap-2">
+                {t.registeredAddress}
+                {flagged.has('registeredAddress') && <FixBadge />}
+              </div>
+              <LocationPicker
+                value={data.registeredLocation}
+                onChange={(value) => set('registeredLocation', value)}
+                requiredLevel="ward"
+                errors={errorOf('registeredLocation') ? { wardId: errorOf('registeredLocation') } : {}}
+              />
+            </div>
+            {textField('addressLine', t.addressLine, { required: true, maxLength: 255 })}
+          </div>
+        )}
+
+        {step === 2 && (
+          <div className="d-grid gap-3">
+            {textField('representativeName', t.representativeName, { required: true, maxLength: 100, autoComplete: 'name' })}
+            {textField('representativeTitle', data.employerType === 'individual' ? t.representativeTitleOptional : t.representativeTitle, {
+              required: data.employerType !== 'individual',
+              maxLength: 100,
+            })}
+            {textField('idNumber', t.idNumber, {
+              required: !data.idNumberLast4,
+              inputMode: 'numeric',
+              maxLength: 12,
+              autoComplete: 'off',
+              hint: data.idNumberLast4 && !data.idNumber ? t.idNumberKept(data.idNumberLast4) : t.idNumberHint,
+              value: idFocused ? data.idNumber : maskedId,
+              onFocus: () => setIdFocused(true),
+              onBlur: () => setIdFocused(false),
+              onChange: (e) => set('idNumber', e.target.value.replace(/\D/g, '')),
+            })}
+          </div>
+        )}
+
+        {step === 3 && (
+          <div className="d-grid gap-3">
+            <p className="text-body-secondary mb-0">{t.documentsIntro}</p>
+            <div className="alert alert-secondary py-2 small d-flex gap-2 mb-0" role="note">
+              <i className="bi bi-lock-fill" aria-hidden="true" />
+              {vi.files.privateNote}
+            </div>
+            {docs.map((doc) => {
+              const key = `documents.${doc.key}`;
+              const isFlagged = flagged.has(key);
+              return (
+                <div key={doc.key} className={isFlagged ? 'needs-fix' : ''}>
+                  <FileDropzone
+                    label={doc.label}
+                    required
+                    value={data.documents?.[doc.key] ?? null}
+                    onChange={(file) => {
+                      setData((prev) => ({ ...prev, documents: { ...prev.documents, [doc.key]: file } }));
+                      setServerErrors((prev) => ({ ...prev, [key]: undefined }));
+                    }}
+                    purpose="verification_document"
+                    accept={['.pdf', '.jpg', '.jpeg', '.png']}
+                    hint={vi.files.documentHint}
+                    error={errorOf(key)}
+                    flagged={isFlagged}
+                    badge={isFlagged && <FixBadge />}
                   />
-                  {showErrors.identity && !faceOk && face.status !== 'checking' && (
-                    <div className="small text-danger mt-2" role="alert">
-                      {v8n.faceRequired}
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {step >= REVIEW_STEP && (
+          <div>
+            {summary.map((section) => (
+              <section key={section.step} className="border rounded-3 p-3 mb-3">
+                <div className="d-flex justify-content-between align-items-center mb-2">
+                  <h3 className="h6 fw-bold mb-0">{t.steps[section.step]}</h3>
+                  <button type="button" className="btn btn-sm btn-link" onClick={() => goTo(section.step)}>
+                    {t.summaryEdit}
+                    <span className="visually-hidden"> {t.steps[section.step]}</span>
+                  </button>
+                </div>
+                <dl className="row mb-0 small">
+                  {section.rows.map(([label, value]) => (
+                    <div className="col-12 d-flex flex-wrap gap-2 py-1" key={label}>
+                      <dt className="fw-normal text-body-secondary" style={{ minWidth: 180 }}>
+                        {label}
+                      </dt>
+                      <dd className="mb-0 fw-medium">{value || '—'}</dd>
                     </div>
-                  )}
-                </div>
+                  ))}
+                </dl>
               </section>
-            </div>
-
-            <div className="col-lg-7">
-              <IdentityResultPanels
-                values={idInfo}
-                onChange={setIdField}
-                errors={showErrors.identity ? idErrors : {}}
-                computedExpiry={computedExpiry}
-                autoFilled={autoFilled}
+            ))}
+            <div className="form-check">
+              <input
+                className={`form-check-input ${commitError ? 'is-invalid' : ''}`}
+                type="checkbox"
+                id={`${formId}-commit`}
+                checked={committed}
+                onChange={(e) => {
+                  setCommitted(e.target.checked);
+                  setCommitError('');
+                }}
+                aria-describedby={commitError ? `${formId}-commit-error` : undefined}
               />
-              <FaceResultPanel
-                status={faceStatus}
-                similarity={face.similarity}
-                message={face.status === 'failed' ? face.message : ''}
-                licenseRepresentative={licenseRep}
-                licenseMatch={licenseMatch}
-                idPhotoUrl={images.idFront?.previewUrl ?? null}
-                selfieUrl={selfieUrl}
-              />
+              <label className="form-check-label" htmlFor={`${formId}-commit`}>
+                {t.commit}
+              </label>
+              {commitError && (
+                <div id={`${formId}-commit-error`} className="invalid-feedback" role="alert">
+                  {commitError}
+                </div>
+              )}
             </div>
           </div>
-        </>
-      )}
+        )}
+      </div>
 
-      {name === 'review' && (
-        <>
-          <p className="text-body-secondary">{t.review.intro}</p>
-          <div className="row g-3">
-            <div className="col-lg-6">
-              <LicenseResultPanel value={licenseValue} />
-            </div>
-            <div className="col-lg-6">
-              <section className="card mb-3">
-                <div className="card-body">
-                  <h3 className="h6 fw-semibold mb-2">{t.review.identity}</h3>
-                  <ReadRow label={i.idNumber}>{idInfo.idNumber}</ReadRow>
-                  <ReadRow label={i.fullName}>{idInfo.representativeName}</ReadRow>
-                  <ReadRow label={i.dob}>{formatDate(idInfo.dob)}</ReadRow>
-                  <ReadRow label={i.gender}>{idInfo.gender}</ReadRow>
-                  <ReadRow label={i.residence}>{idInfo.residence}</ReadRow>
-                  <ReadRow label={i.hometown}>{idInfo.hometown}</ReadRow>
-                  <ReadRow label={i.expiresAt}>
-                    {idInfo.expiresAt || computedExpiry ? formatDate(idInfo.expiresAt || computedExpiry) : vi.adminVerification.fields.noExpiry}
-                  </ReadRow>
-                  <ReadRow label={i.issuedBy}>{idInfo.issuedBy || '—'}</ReadRow>
-                  <ReadRow label={i.issuedAt}>{formatDate(idInfo.issuedAt)}</ReadRow>
-                </div>
-              </section>
-              <FaceResultPanel
-                status={faceStatus}
-                similarity={face.similarity}
-                licenseRepresentative={licenseRep}
-                licenseMatch={licenseMatch}
-                idPhotoUrl={images.idFront?.previewUrl ?? null}
-                selfieUrl={selfieUrl}
-              />
-            </div>
-          </div>
-
-          <label htmlFor={noteId} className="form-label fw-medium mt-4">
-            {t.note} {vi.employerProfile.optional}
-          </label>
-          <textarea
-            id={noteId}
-            className="form-control"
-            rows={2}
-            maxLength={500}
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            style={{ maxWidth: 720 }}
-          />
-        </>
-      )}
-
-      <div className="d-flex flex-wrap align-items-center gap-2 mt-4">
+      <div className="card-footer bg-body d-flex flex-wrap align-items-center gap-2 py-3">
+        <span className="small text-body-secondary me-auto" aria-live="polite">
+          {draftState.status === 'saving' && t.draftSaving}
+          {draftState.status === 'saved' && draftState.savedAt && t.draftSaved(formatTime(draftState.savedAt))}
+          {draftState.status === 'failed' && <span className="text-warning-emphasis">{t.draftFailed}</span>}
+        </span>
         {step > 0 && (
-          <button type="button" className="btn btn-outline-secondary" onClick={() => goTo(step - 1)} disabled={submitting}>
+          <button type="button" className="btn btn-outline-secondary" onClick={() => goTo(step - 1)}>
             <i className="bi bi-arrow-left me-1" aria-hidden="true" />
             {t.back}
           </button>
         )}
-        {step < STEPS.length - 1 ? (
+        {step < REVIEW_STEP ? (
           <button type="button" className="btn btn-primary" onClick={next}>
             {t.next}
             <i className="bi bi-arrow-right ms-1" aria-hidden="true" />
           </button>
         ) : (
-          <button type="button" className="btn btn-primary" onClick={submit} disabled={submitting} aria-busy={submitting}>
-            {submitting && <span className="spinner-border spinner-border-sm me-2" aria-hidden="true" />}
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => {
+              if (!committed) {
+                setCommitError(vi.validation.commitRequired);
+                return;
+              }
+              setConfirmOpen(true);
+            }}
+          >
+            <i className="bi bi-send me-1" aria-hidden="true" />
             {t.submit}
           </button>
         )}
-        {submitting && (
-          <span className="small text-body-secondary" aria-live="polite">
-            {progress < 100 ? t.uploading(progress) : t.submitting}
-          </span>
-        )}
-        {showErrors[name] && !stepValid(name) && name === 'license' && !imageReady(images.businessLicense) && (
-          <span className="small text-danger">{v8n.licenseRequired}</span>
-        )}
       </div>
+
+      <ConfirmDialog
+        show={confirmOpen}
+        title={t.confirmTitle}
+        description={t.confirmText(config.slaText)}
+        confirmLabel={t.submit}
+        onConfirm={handleSubmit}
+        onCancel={() => setConfirmOpen(false)}
+      />
     </div>
   );
 }

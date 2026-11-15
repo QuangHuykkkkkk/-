@@ -112,7 +112,7 @@ export const create = async (user, body) => {
         await reportRepository.notify(job.employerProfile.userId, 'JOB_POST_REVIEWED', {
           title: 'Tin tuyển dụng tạm gỡ để kiểm tra',
           content: `"${job.title}" bị nhiều người báo cáo nên tạm gỡ để quản trị viên kiểm tra.`,
-          link: `/ntd/tin-tuyen-dung/${job.id}`,
+          link: `/ntd/tin/${job.id}/sua`,
         });
       }
     }
@@ -200,7 +200,7 @@ export const resolve = async (adminId, id, { note, hideJob = false, lockEmployer
       await reportRepository.notify(report.employerProfile.userId, 'JOB_POST_REVIEWED', {
         title: 'Tin tuyển dụng bị ẩn do vi phạm',
         content: `"${report.jobPost.title}": ${text}`,
-        link: `/ntd/tin-tuyen-dung/${report.jobPostId}`,
+        link: `/ntd/tin/${report.jobPostId}/sua`,
       });
     }
   }

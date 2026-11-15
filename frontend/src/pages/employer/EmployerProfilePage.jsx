@@ -1,351 +1,424 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import * as employerApi from '../../api/employerApi';
-import ConfirmDialog from '../../components/common/ConfirmDialog';
+import { getEmployerProfile, updateEmployerProfile } from '../../api/employerApi';
+import { useCatalog } from '../../components/catalog/catalogCache';
+import IndustrySelect from '../../components/catalog/IndustrySelect';
+import LocationPicker from '../../components/catalog/LocationPicker';
+import useLocationLabel from '../../components/catalog/useLocationLabel';
+import FileDropzone from '../../components/common/FileDropzone';
 import PageHeader from '../../components/common/PageHeader';
-import StatusBadge from '../../components/common/StatusBadge';
+import RadioCardGroup from '../../components/common/RadioCardGroup';
+import VerifiedBadge from '../../components/common/VerifiedBadge';
+import { EMPLOYER_TYPE_OPTIONS } from '../../constants/employer';
 import useDocumentTitle from '../../hooks/useDocumentTitle';
+import useFetch from '../../hooks/useFetch';
 import useToast from '../../hooks/useToast';
+import useUnsavedChanges from '../../hooks/useUnsavedChanges';
 import vi from '../../i18n/vi';
+import { getFieldErrors, isVersionConflict } from '../../utils/apiErrors';
 import { formatDate } from '../../utils/format';
-import { normalizeTaxCode, validateTaxCode } from '../../utils/taxCode';
-import { isEmail } from '../../utils/validators';
-import ApiErrorAlert from '../auth/ApiErrorAlert';
-import SubmitButton from '../auth/SubmitButton';
-import TextField from '../auth/TextField';
+import { validateOptionalEmail, validateText, validateVnPhone, validateWebsite } from '../../utils/validators';
+import './EmployerProfilePage.css';
 
 const t = vi.employerProfile;
-const TYPES = ['company', 'store'];
-const IDENTITY_FIELDS = ['employerType', 'companyName', 'taxCode'];
-const FIELD_ORDER = ['employerType', 'companyName', 'taxCode', 'contactName', 'contactPhone', 'contactEmail', 'website', 'address', 'description'];
+const DESCRIPTION_MAX = 2000;
 
-const EMPTY = {
-  employerType: '',
-  companyName: '',
-  taxCode: '',
-  contactName: '',
-  contactPhone: '',
-  contactEmail: '',
-  website: '',
-  address: '',
-  companySize: '',
-  description: '',
-};
+const EDITABLE = [
+  'logo', 'displayName', 'employerType', 'industryId', 'description', 'website', 'location',
+  'addressLine', 'contactEmail', 'contactPhone', 'representativeName', 'representativeTitle',
+];
 
-const fromProfile = (profile) =>
-  Object.fromEntries(Object.keys(EMPTY).map((key) => [key, profile?.[key] ?? '']));
+const pickForm = (profile) => Object.fromEntries(EDITABLE.map((key) => [key, profile[key] ?? (key === 'location' ? {} : '')]));
 
-const validate = (v) => {
-  const v8n = t.validation;
-  const name = v.companyName.trim();
-  const phone = v.contactPhone.replace(/[\s.]/g, '');
-  return {
-    employerType: v.employerType ? '' : v8n.typeRequired,
-    companyName: !name ? v8n.nameRequired : name.length < 2 || name.length > 200 ? v8n.nameLength : '',
-    taxCode: v.employerType ? validateTaxCode(v.employerType, v.taxCode) : '',
-    contactName: v.contactName.trim().length >= 2 ? '' : v8n.contactNameRequired,
-    contactPhone: !phone ? v8n.phoneRequired : /^(0|\+84)(3|5|7|8|9)\d{8}$/.test(phone) ? '' : v8n.phoneInvalid,
-    contactEmail: v.contactEmail.trim() && !isEmail(v.contactEmail) ? v8n.emailInvalid : '',
-    website: v.website.trim() && !/^https?:\/\/[^\s.]+\.[^\s]{2,}$/i.test(v.website.trim()) ? v8n.websiteInvalid : '',
-    address: v.address.trim().length >= 5 ? '' : v8n.addressRequired,
-    description: v.description.length > 2000 ? v8n.descriptionLength : '',
-  };
-};
+const validate = (form) => ({
+  displayName: validateText(form.displayName, { required: true, max: 200, requiredMessage: vi.validation.displayNameRequired }),
+  description: validateText(form.description, { max: DESCRIPTION_MAX }),
+  website: validateWebsite(form.website),
+  addressLine: validateText(form.addressLine, { max: 255 }),
+  contactEmail: validateOptionalEmail(form.contactEmail),
+  contactPhone: validateVnPhone(form.contactPhone),
+  representativeName: validateText(form.representativeName, { max: 100 }),
+  representativeTitle: validateText(form.representativeTitle, { max: 100 }),
+});
 
-/** Hồ sơ đơn vị của nhà tuyển dụng — tạo mới hoặc cập nhật. */
+/** Khung xem trước trang công khai — cập nhật ngay khi gõ */
+function PublicPreview({ form, verifiedAt }) {
+  const industries = useCatalog('industries');
+  const industry = industries.items.find((x) => x.id === Number(form.industryId))?.name;
+  const address = useLocationLabel(form.location);
+  const fullAddress = [form.addressLine, address].filter(Boolean).join(', ');
+
+  return (
+    <aside className="card position-sticky profile-preview" aria-label={t.preview}>
+      <div className="card-header bg-body">
+        <h2 className="h6 fw-bold mb-0">{t.preview}</h2>
+        <div className="small text-body-secondary">{t.previewHint}</div>
+      </div>
+      <div className="card-body" aria-live="polite">
+        <div className="d-flex align-items-center gap-3 mb-3">
+          {form.logo?.url ? (
+            <img src={form.logo.url} alt="" className="profile-preview-logo" />
+          ) : (
+            <span className="profile-preview-logo" aria-hidden="true">
+              <i className="bi bi-shop" />
+            </span>
+          )}
+          <div className="min-w-0">
+            <div className="fw-bold fs-5 text-truncate">{form.displayName?.trim() || t.previewName}</div>
+            <VerifiedBadge verifiedAt={verifiedAt} />
+          </div>
+        </div>
+        <ul className="list-unstyled small d-grid gap-1 mb-3">
+          {form.employerType && (
+            <li>
+              <i className="bi bi-briefcase me-2 text-body-secondary" aria-hidden="true" />
+              {vi.employerTypes[form.employerType]?.label}
+              {industry && ` · ${industry}`}
+            </li>
+          )}
+          {fullAddress && (
+            <li>
+              <i className="bi bi-geo-alt me-2 text-body-secondary" aria-hidden="true" />
+              {fullAddress}
+            </li>
+          )}
+          {form.website && (
+            <li className="text-truncate">
+              <i className="bi bi-globe me-2 text-body-secondary" aria-hidden="true" />
+              {form.website}
+            </li>
+          )}
+          {form.contactPhone && (
+            <li>
+              <i className="bi bi-telephone me-2 text-body-secondary" aria-hidden="true" />
+              {form.contactPhone}
+            </li>
+          )}
+        </ul>
+        <p className={`small profile-preview-description ${form.description ? '' : 'text-body-secondary fst-italic'}`}>
+          {form.description || t.previewNoDescription}
+        </p>
+        <div className="border-top pt-2 small">
+          <div className="fw-semibold mb-1">{t.previewJobs}</div>
+          <div className="text-body-secondary">{t.previewNoJobs}</div>
+        </div>
+      </div>
+    </aside>
+  );
+}
+
+/** /ntd/ho-so — Hồ sơ đơn vị */
 export default function EmployerProfilePage() {
   useDocumentTitle(t.title);
   const toast = useToast();
-  const sizeId = useId();
-  const descId = useId();
+  const formId = useId();
+  const { data: profile, loading, error, reload, setData } = useFetch(getEmployerProfile, []);
 
-  const [loadState, setLoadState] = useState({ loading: true, error: null });
-  const [profile, setProfile] = useState(null);
-  const [values, setValues] = useState(EMPTY);
+  const [form, setForm] = useState(null);
   const [touched, setTouched] = useState({});
   const [submitted, setSubmitted] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [apiError, setApiError] = useState(null);
   const [serverErrors, setServerErrors] = useState({});
-  const [confirmReverify, setConfirmReverify] = useState(false);
-  const refs = useRef({});
+  const [saving, setSaving] = useState(false);
+  const [conflict, setConflict] = useState(false);
+  const fieldRefs = useRef({});
 
-  const load = useCallback(async () => {
-    setLoadState({ loading: true, error: null });
-    try {
-      const data = await employerApi.getProfile();
-      setProfile(data.profile);
-      setValues(fromProfile(data.profile));
-      setLoadState({ loading: false, error: null });
-    } catch (error) {
-      setLoadState({ loading: false, error });
-    }
-  }, []);
-
+  // Nạp form khi có dữ liệu mới từ server
   useEffect(() => {
-    load();
-  }, [load]);
-
-  const status = profile?.verificationStatus ?? 'not_submitted';
-  const identityLocked = status === 'pending';
-  const errors = { ...validate(values) };
-  for (const [field, message] of Object.entries(serverErrors)) if (!errors[field]) errors[field] = message;
-  const visibleError = (field) => (touched[field] || submitted ? errors[field] : '');
-
-  const setField = (field) => (event) => {
-    setValues((prev) => ({ ...prev, [field]: event.target.value }));
-    setServerErrors((prev) => ({ ...prev, [field]: '' }));
-  };
-  const touch = (field) => () => setTouched((prev) => ({ ...prev, [field]: true }));
-
-  const identityChanged =
-    profile &&
-    IDENTITY_FIELDS.some((field) =>
-      field === 'taxCode'
-        ? normalizeTaxCode(values.taxCode) !== (profile.taxCode ?? '')
-        : values[field].trim() !== (profile[field] ?? ''),
-    );
-
-  const save = async () => {
-    setSaving(true);
-    setApiError(null);
-    try {
-      const payload = { ...values, taxCode: normalizeTaxCode(values.taxCode) };
-      const data = await employerApi.updateProfile(payload);
-      setProfile(data.profile);
-      setValues(fromProfile(data.profile));
-      setSubmitted(false);
+    if (profile) {
+      setForm(pickForm(profile));
       setTouched({});
-      toast.success(data.verificationReset ? vi.employerProfile.reverifyTitle : t.saved);
-    } catch (error) {
-      if (error.data?.errors) setServerErrors(error.data.errors);
-      else if (error.status === 409) setApiError({ message: error.message });
-      else setApiError(error);
-    } finally {
-      setSaving(false);
-      setConfirmReverify(false);
+      setSubmitted(false);
+      setServerErrors({});
     }
-  };
+  }, [profile]);
 
-  const handleSubmit = (event) => {
-    event?.preventDefault();
-    setSubmitted(true);
-    const firstInvalid = FIELD_ORDER.find((field) => errors[field]);
-    if (firstInvalid) {
-      refs.current[firstInvalid]?.focus();
-      return;
-    }
-    if (status === 'verified' && identityChanged) {
-      setConfirmReverify(true);
-      return;
-    }
-    save();
-  };
+  const initial = useMemo(() => (profile ? JSON.stringify(pickForm(profile)) : ''), [profile]);
+  const dirty = Boolean(form) && JSON.stringify(form) !== initial;
+  const unsavedDialog = useUnsavedChanges(dirty && !saving);
 
-  if (loadState.loading) {
+  if (error && !profile) {
     return (
-      <div className="d-flex align-items-center gap-2 text-body-secondary py-5">
-        <span className="spinner-border spinner-border-sm" aria-hidden="true" />
-        {vi.common.loading}
-      </div>
+      <>
+        <PageHeader title={t.title} />
+        <div className="alert alert-danger d-flex align-items-center gap-2" role="alert">
+          <span className="flex-grow-1">{t.loadError}</span>
+          <button type="button" className="btn btn-sm btn-outline-danger" onClick={reload}>
+            {vi.common.retry}
+          </button>
+        </div>
+      </>
     );
   }
-  if (loadState.error) return <ApiErrorAlert error={loadState.error} onRetry={load} />;
 
-  const type = values.employerType;
-  const bind = (field) => ({
+  if (loading && !form) {
+    return (
+      <>
+        <PageHeader title={t.title} subtitle={t.subtitle} />
+        <div className="row g-4 placeholder-glow" aria-busy="true">
+          <div className="col-lg-8">
+            {[1, 2, 3].map((n) => (
+              <div className="card mb-3" key={n}>
+                <div className="card-body">
+                  <span className="placeholder col-4 mb-3 d-block" />
+                  <span className="placeholder col-12 placeholder-lg mb-2 d-block" />
+                  <span className="placeholder col-8 placeholder-lg d-block" />
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="col-lg-4">
+            <div className="card">
+              <div className="card-body">
+                <span className="placeholder col-6 d-block mb-3" />
+                <span className="placeholder col-10 d-block" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </>
+    );
+  }
+
+  if (!form) return null;
+
+  const errors = validate(form);
+  const visible = (key) => serverErrors[key] || ((touched[key] || submitted) && errors[key]) || '';
+  const setField = (key, value) => {
+    setForm((prev) => ({ ...prev, [key]: value }));
+    setServerErrors((prev) => ({ ...prev, [key]: undefined }));
+  };
+  const bind = (key) => ({
+    id: `${formId}-${key}`,
+    value: form[key] ?? '',
+    onChange: (e) => setField(key, e.target.value),
+    onBlur: () => setTouched((prev) => ({ ...prev, [key]: true })),
+    className: `form-control ${visible(key) ? 'is-invalid' : ''}`,
+    'aria-invalid': visible(key) ? true : undefined,
+    'aria-describedby': visible(key) ? `${formId}-${key}-error` : undefined,
     ref: (el) => {
-      refs.current[field] = el;
+      fieldRefs.current[key] = el;
     },
-    value: values[field],
-    onChange: setField(field),
-    onBlur: touch(field),
-    error: visibleError(field),
   });
+  const feedback = (key) =>
+    visible(key) ? (
+      <div id={`${formId}-${key}-error`} className="invalid-feedback" role="alert">
+        {visible(key)}
+      </div>
+    ) : null;
+  const label = (key, text, required) => (
+    <label htmlFor={`${formId}-${key}`} className="form-label fw-medium">
+      {text}
+      {required && <span className="text-danger" aria-hidden="true"> *</span>}
+    </label>
+  );
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    setSubmitted(true);
+    const firstInvalid = Object.keys(errors).find((key) => errors[key]);
+    if (firstInvalid) {
+      fieldRefs.current[firstInvalid]?.focus();
+      toast.error(t.fixErrors);
+      return;
+    }
+    setSaving(true);
+    setConflict(false);
+    try {
+      const payload = {
+        ...form,
+        displayName: form.displayName.trim(),
+        industryId: form.industryId ? Number(form.industryId) : null,
+        version: profile.version,
+      };
+      const saved = await updateEmployerProfile(payload);
+      setData(saved);
+      toast.success(t.saved);
+    } catch (err) {
+      if (isVersionConflict(err)) setConflict(true);
+      else {
+        const fields = getFieldErrors(err);
+        if (Object.keys(fields).length) {
+          setServerErrors(fields);
+          fieldRefs.current[Object.keys(fields)[0]]?.focus();
+        } else {
+          toast.error(err.message);
+        }
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const verified = profile.verifiedInfo;
 
   return (
     <>
       <PageHeader
         title={t.title}
         subtitle={t.subtitle}
-        actions={<StatusBadge domain="verification" status={status} audience="employer" size="md" />}
+        breadcrumbs={[{ label: vi.dashboard.employerArea, to: '/ntd' }, { label: t.title }]}
       />
 
-      {status === 'not_submitted' || status === 'rejected' ? (
-        <div className="alert alert-warning d-flex flex-wrap align-items-center gap-2" role="status">
-          <i className="bi bi-shield-exclamation" aria-hidden="true" />
-          <span className="flex-grow-1">{t.notVerifiedBanner}</span>
-          {profile && (
-            <Link to="/ntd/xac-minh" className="btn btn-sm btn-warning">
-              {t.verifyNow}
-            </Link>
-          )}
-        </div>
-      ) : null}
-      {status === 'pending' && (
-        <div className="alert alert-info d-flex flex-wrap align-items-center gap-2" role="status">
-          <i className="bi bi-hourglass-split" aria-hidden="true" />
-          <span className="flex-grow-1">{t.lockedPending}</span>
-          <Link to="/ntd/xac-minh" className="btn btn-sm btn-outline-primary">
-            {t.goToVerification}
-          </Link>
-        </div>
-      )}
-      {status === 'verified' && (
-        <div className="alert alert-success d-flex gap-2" role="status">
-          <i className="bi bi-patch-check-fill" aria-hidden="true" />
-          {t.verifiedBanner(formatDate(profile.verifiedAt))}
+      {verified && (
+        <div className="alert alert-success d-flex gap-2" role="note">
+          <i className="bi bi-shield-check fs-5" aria-hidden="true" />
+          <div>{t.verifiedAlert}</div>
         </div>
       )}
 
-      <ApiErrorAlert error={apiError} onRetry={apiError?.status !== undefined ? handleSubmit : undefined} retrying={saving} />
+      {conflict && (
+        <div className="alert alert-warning d-flex flex-wrap align-items-center gap-2" role="alert">
+          <i className="bi bi-exclamation-triangle-fill" aria-hidden="true" />
+          <span className="flex-grow-1">{vi.catalog.conflict}</span>
+          <button
+            type="button"
+            className="btn btn-sm btn-warning"
+            onClick={() => {
+              setConflict(false);
+              reload();
+            }}
+          >
+            {vi.catalog.reload}
+          </button>
+        </div>
+      )}
 
-      <form onSubmit={handleSubmit} noValidate style={{ maxWidth: 820 }}>
-        <section className="card mb-4">
-          <div className="card-body">
-            <h2 className="h5 fw-semibold mb-3">{t.sectionType}</h2>
-            <div className="row g-2" role="radiogroup" aria-label={t.sectionType}>
-              {TYPES.map((option) => (
-                <div className="col-md-6" key={option}>
-                  <label
-                    className={`card h-100 p-3 ${type === option ? 'border-primary bg-primary-subtle' : ''} ${
-                      identityLocked ? 'opacity-75' : ''
-                    }`}
-                    style={{ cursor: identityLocked ? 'not-allowed' : 'pointer' }}
-                  >
-                    <span className="d-flex gap-2">
-                      <input
-                        ref={option === TYPES[0] ? (el) => (refs.current.employerType = el) : undefined}
-                        type="radio"
-                        name="employerType"
-                        className="form-check-input mt-1"
-                        value={option}
-                        checked={type === option}
-                        onChange={setField('employerType')}
-                        disabled={identityLocked}
-                      />
-                      <span>
-                        <span className="fw-semibold d-block">{t.types[option].label}</span>
-                        <span className="small text-body-secondary">{t.types[option].hint}</span>
-                      </span>
-                    </span>
-                  </label>
+      <div className="row g-4 align-items-start">
+        <div className="col-lg-8">
+          <form id={formId} onSubmit={handleSubmit} noValidate>
+            {verified && (
+              <section className="card mb-3">
+                <div className="card-header bg-body">
+                  <h2 className="h6 fw-bold mb-0">{t.cards.legal}</h2>
                 </div>
-              ))}
-            </div>
-            <p className="small text-body-secondary mt-2 mb-0">
-              <i className="bi bi-info-circle me-1" aria-hidden="true" />
-              {t.typeNote}
-            </p>
-            {visibleError('employerType') && (
-              <div className="text-danger small mt-2" role="alert">
-                {visibleError('employerType')}
-              </div>
+                <div className="card-body">
+                  <dl className="row g-3 mb-0">
+                    {[
+                      ['legalName', verified.legalName],
+                      ['taxCode', verified.taxCode || '—'],
+                      ['registeredAddress', verified.registeredAddress],
+                    ].map(([key, value]) => (
+                      <div className="col-12" key={key}>
+                        <dt className="small fw-medium mb-1">{t[key]}</dt>
+                        <dd className="verified-field d-flex align-items-center gap-2 mb-0">
+                          <i className="bi bi-shield-fill-check text-success-emphasis" aria-hidden="true" />
+                          <span className="flex-grow-1">{value}</span>
+                          <span className="visually-hidden">({t.verifiedField})</span>
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                  <div className="small text-body-secondary mt-3">
+                    {formatDate(profile.verifiedAt)} ·{' '}
+                    <Link to="/ntd/xac-minh?cap-nhat=1">{t.resubmit}</Link>
+                  </div>
+                </div>
+              </section>
             )}
-          </div>
-        </section>
 
-        <section className="card mb-4">
-          <div className="card-body">
-            <h2 className="h5 fw-semibold mb-3">{t.sectionIdentity}</h2>
-            <TextField
-              label={t.companyName[type || 'company']}
-              autoComplete="organization"
-              maxLength={200}
-              disabled={identityLocked}
-              required
-              {...bind('companyName')}
-            />
-            <TextField
-              label={t.taxCode}
-              inputMode="numeric"
-              maxLength={16}
-              hint={t.taxCodeHint[type || 'company']}
-              disabled={identityLocked}
-              required
-              {...bind('taxCode')}
-            />
-            <TextField label={t.address} autoComplete="street-address" maxLength={255} required className="mb-0" {...bind('address')} />
-          </div>
-        </section>
-
-        <section className="card mb-4">
-          <div className="card-body">
-            <h2 className="h5 fw-semibold mb-3">{t.sectionContact}</h2>
-            <div className="row">
-              <div className="col-md-6">
-                <TextField label={t.contactName} autoComplete="name" maxLength={100} required {...bind('contactName')} />
+            <section className="card mb-3">
+              <div className="card-header bg-body">
+                <h2 className="h6 fw-bold mb-0">{t.cards.display}</h2>
               </div>
-              <div className="col-md-6">
-                <TextField label={t.contactPhone} type="tel" autoComplete="tel" inputMode="tel" maxLength={15} required {...bind('contactPhone')} />
-              </div>
-              <div className="col-md-6">
-                <TextField
-                  label={`${t.contactEmail} ${t.optional}`}
-                  type="email"
-                  autoComplete="email"
-                  maxLength={191}
-                  hint={t.contactEmailHint}
-                  {...bind('contactEmail')}
+              <div className="card-body d-grid gap-3">
+                <FileDropzone
+                  label={t.logo}
+                  value={form.logo}
+                  onChange={(file) => setField('logo', file)}
+                  purpose="logo"
+                  accept={['.jpg', '.jpeg', '.png', '.webp']}
+                  hint={vi.files.logoHint}
+                  round
                 />
+                <div>
+                  {label('displayName', t.displayName, true)}
+                  <input {...bind('displayName')} maxLength={200} autoComplete="organization" />
+                  {feedback('displayName')}
+                </div>
+                <RadioCardGroup
+                  legend={t.type}
+                  options={EMPLOYER_TYPE_OPTIONS}
+                  value={form.employerType}
+                  onChange={(value) => setField('employerType', value)}
+                />
+                <IndustrySelect value={form.industryId ? Number(form.industryId) : null} onChange={(id) => setField('industryId', id)} label={t.industry} />
+                <div>
+                  {label('description', t.description)}
+                  <textarea {...bind('description')} rows={5} maxLength={DESCRIPTION_MAX} aria-describedby={`${formId}-description-hint`} />
+                  {feedback('description')}
+                  <div id={`${formId}-description-hint`} className="form-text d-flex justify-content-between gap-3">
+                    <span>{t.descriptionHint}</span>
+                    <span className="text-nowrap">{t.charCount(form.description.length, DESCRIPTION_MAX)}</span>
+                  </div>
+                </div>
+                <div>
+                  {label('website', t.website)}
+                  <input {...bind('website')} type="url" inputMode="url" placeholder="https://" autoComplete="url" />
+                  {feedback('website')}
+                </div>
               </div>
-              <div className="col-md-6">
-                <TextField label={`${t.website} ${t.optional}`} type="url" placeholder="https://" maxLength={255} {...bind('website')} />
+            </section>
+
+            <section className="card mb-3">
+              <div className="card-header bg-body">
+                <h2 className="h6 fw-bold mb-0">{t.cards.address}</h2>
               </div>
-            </div>
-          </div>
-        </section>
+              <div className="card-body d-grid gap-3">
+                <LocationPicker value={form.location} onChange={(value) => setField('location', value)} requiredLevel="ward" />
+                <div>
+                  {label('addressLine', t.addressLine)}
+                  <input {...bind('addressLine')} maxLength={255} autoComplete="street-address" />
+                  {feedback('addressLine')}
+                </div>
+              </div>
+            </section>
 
-        <section className="card mb-4">
-          <div className="card-body">
-            <h2 className="h5 fw-semibold mb-3">{t.sectionAbout}</h2>
-            <div className="mb-3" style={{ maxWidth: 320 }}>
-              <label htmlFor={sizeId} className="form-label fw-medium">
-                {t.companySize} {t.optional}
-              </label>
-              <select id={sizeId} className="form-select" value={values.companySize} onChange={setField('companySize')}>
-                <option value="">{t.selectPlaceholder}</option>
-                {t.companySizes.map((size) => (
-                  <option key={size} value={size}>
-                    {size}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <label htmlFor={descId} className="form-label fw-medium">
-              {t.description} {t.optional}
-            </label>
-            <textarea
-              id={descId}
-              ref={(el) => (refs.current.description = el)}
-              className={`form-control ${visibleError('description') ? 'is-invalid' : ''}`}
-              rows={5}
-              maxLength={2000}
-              value={values.description}
-              onChange={setField('description')}
-              onBlur={touch('description')}
-            />
-            <div className="d-flex justify-content-between">
-              <div className="invalid-feedback d-block">{visibleError('description')}</div>
-              <div className="form-text">{values.description.length}/2000</div>
-            </div>
-          </div>
-        </section>
+            <section className="card mb-3">
+              <div className="card-header bg-body">
+                <h2 className="h6 fw-bold mb-0">{t.cards.contact}</h2>
+              </div>
+              <div className="card-body row g-3">
+                <div className="col-md-6">
+                  {label('contactEmail', t.contactEmail)}
+                  <input {...bind('contactEmail')} type="email" inputMode="email" autoComplete="email" />
+                  {feedback('contactEmail')}
+                </div>
+                <div className="col-md-6">
+                  {label('contactPhone', t.contactPhone)}
+                  <input {...bind('contactPhone')} type="tel" inputMode="numeric" maxLength={10} autoComplete="tel" placeholder="0901234567" />
+                  {feedback('contactPhone')}
+                </div>
+                <div className="col-md-6">
+                  {label('representativeName', t.representativeName)}
+                  <input {...bind('representativeName')} maxLength={100} autoComplete="name" />
+                  {feedback('representativeName')}
+                </div>
+                <div className="col-md-6">
+                  {label('representativeTitle', t.representativeTitle)}
+                  <input {...bind('representativeTitle')} maxLength={100} autoComplete="organization-title" />
+                  {feedback('representativeTitle')}
+                </div>
+              </div>
+              <div className="card-footer profile-savebar d-flex flex-wrap align-items-center gap-2 py-3">
+                <span className={`small me-auto ${dirty ? 'text-warning-emphasis fw-medium' : 'text-body-secondary'}`} aria-live="polite">
+                  <i className={`bi ${dirty ? 'bi-circle-fill' : 'bi-check2-circle'} me-1`} aria-hidden="true" />
+                  {dirty ? t.dirty : t.clean}
+                </span>
+                <button type="submit" className="btn btn-primary" disabled={saving || !dirty}>
+                  {saving && <span className="spinner-border spinner-border-sm me-2" aria-hidden="true" />}
+                  {t.save}
+                </button>
+              </div>
+            </section>
+          </form>
+        </div>
 
-        <SubmitButton loading={saving} className="btn btn-primary px-4">
-          {t.save}
-        </SubmitButton>
-      </form>
+        <div className="col-lg-4">
+          <PublicPreview form={form} verifiedAt={profile.verifiedAt} />
+        </div>
+      </div>
 
-      <ConfirmDialog
-        show={confirmReverify}
-        title={t.reverifyTitle}
-        description={t.reverifyText}
-        confirmLabel={t.reverifyConfirm}
-        tone="danger"
-        onConfirm={save}
-        onCancel={() => setConfirmReverify(false)}
-      />
+      {unsavedDialog}
     </>
   );
 }

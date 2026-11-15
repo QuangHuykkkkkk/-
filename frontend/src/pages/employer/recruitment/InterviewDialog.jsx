@@ -152,7 +152,7 @@ export default function InterviewDialog({ show, applicationId, interview, defaul
 
       <div className="mt-3">
         <label htmlFor={`${base}-note`} className="form-label fw-medium">
-          {t.note} {vi.employerProfile.optional}
+          {t.note} {vi.recruit.optional}
         </label>
         <textarea id={`${base}-note`} className="form-control" rows={2} maxLength={1000} placeholder={t.notePlaceholder} value={values.note} onChange={set('note')} />
         {err('note')}

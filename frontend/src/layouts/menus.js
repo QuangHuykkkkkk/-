@@ -3,8 +3,7 @@ import vi from '../i18n/vi';
 /**
  * Cấu hình menu theo vai trò.
  * Mỗi mục: { to, label, icon (Bootstrap Icons), end?, badge? }
- * badge: số đếm cạnh mục — khu vực admin lấy số thật từ API (layouts/AdminLayout.jsx).
- * Tạm thời mọi mục (trừ trang chào) trỏ tới ComingSoonPage.
+ * badge: số đếm cạnh mục — lấy số thật từ API trong layouts/AdminLayout.jsx và layouts/EmployerLayout.jsx.
  */
 
 export const STUDENT_ACCOUNT_MENU = [
@@ -17,9 +16,9 @@ export const STUDENT_ACCOUNT_MENU = [
 
 export const EMPLOYER_MENU = [
   { to: '/ntd', label: vi.employerMenu.overview, icon: 'bi-speedometer2', end: true },
-  { to: '/ntd/ho-so-don-vi', label: vi.employerMenu.organization, icon: 'bi-building' },
+  { to: '/ntd/ho-so', label: vi.employerMenu.organization, icon: 'bi-building' },
   { to: '/ntd/xac-minh', label: vi.employerMenu.verification, icon: 'bi-patch-check' },
-  { to: '/ntd/tin-tuyen-dung', label: vi.employerMenu.jobPosts, icon: 'bi-megaphone' },
+  { to: '/ntd/tin', label: vi.employerMenu.jobPosts, icon: 'bi-megaphone' },
   { to: '/ntd/ung-vien', label: vi.employerMenu.candidates, icon: 'bi-people' },
   { to: '/ntd/lich-phong-van', label: vi.employerMenu.interviews, icon: 'bi-calendar-event' },
   { to: '/ntd/de-nghi', label: vi.employerMenu.offers, icon: 'bi-envelope-paper' },
@@ -29,7 +28,7 @@ export const EMPLOYER_MENU = [
 export const ADMIN_MENU = [
   { to: '/admin', label: vi.adminMenu.dashboard, icon: 'bi-speedometer2', end: true },
   { to: '/admin/nguoi-dung', label: vi.adminMenu.users, icon: 'bi-people' },
-  { to: '/admin/duyet-xac-minh', label: vi.adminMenu.verifications, icon: 'bi-patch-check' },
+  { to: '/admin/xac-minh', label: vi.adminMenu.verifications, icon: 'bi-patch-check' },
   { to: '/admin/kiem-duyet-tin', label: vi.adminMenu.jobModeration, icon: 'bi-shield-check' },
   { to: '/admin/bao-cao-vi-pham', label: vi.adminMenu.reports, icon: 'bi-flag' },
   { to: '/admin/danh-muc', label: vi.adminMenu.categories, icon: 'bi-tags' },

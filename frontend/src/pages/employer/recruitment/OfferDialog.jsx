@@ -88,7 +88,7 @@ export default function OfferDialog({ show, applicationId, job, onClose, onSaved
             <select id={`${base}-salaryType`} className={cls('salaryType', 'form-select')} value={values.salaryType} onChange={set('salaryType')}>
               {TYPES.map((type) => (
                 <option key={type} value={type}>
-                  {vi.jobs.salaryTypes[type]}
+                  {vi.jobBoard.salaryTypes[type]}
                 </option>
               ))}
             </select>,
@@ -98,7 +98,7 @@ export default function OfferDialog({ show, applicationId, job, onClose, onSaved
           <div className="col-6">
             {field(
               'offeredSalary',
-              `${t.offeredSalary} (${vi.jobs.salaryUnitShort[values.salaryType]})`,
+              `${t.offeredSalary} (${vi.jobBoard.salaryUnitShort[values.salaryType]})`,
               <input id={`${base}-offeredSalary`} type="number" min={0} step={1000} className={cls('offeredSalary')} value={values.offeredSalary} onChange={set('offeredSalary')} />,
             )}
           </div>
@@ -112,7 +112,7 @@ export default function OfferDialog({ show, applicationId, job, onClose, onSaved
       )}
       {field(
         'message',
-        `${t.message} ${vi.employerProfile.optional}`,
+        `${t.message} ${vi.recruit.optional}`,
         <textarea id={`${base}-message`} className={cls('message')} rows={3} maxLength={2000} value={values.message} onChange={set('message')} />,
       )}
     </FormDialog>

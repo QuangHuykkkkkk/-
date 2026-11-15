@@ -4,7 +4,7 @@ import * as jobApi from '../../api/jobApi';
 import * as recruitmentApi from '../../api/recruitmentApi';
 import PageHeader from '../../components/common/PageHeader';
 import StatusBadge from '../../components/common/StatusBadge';
-import JobDetailView from '../../components/jobs/JobDetailView';
+import PublicJobDetailView from '../../components/jobs/PublicJobDetailView';
 import ReportDialog from '../../components/jobs/ReportDialog';
 import ApplyDialog from '../../components/recruitment/ApplyDialog';
 import useAuth from '../../hooks/useAuth';
@@ -16,7 +16,7 @@ import { jobSalaryText } from '../../utils/jobFormat';
 import ApiErrorAlert from '../auth/ApiErrorAlert';
 import JobGonePage from '../errors/JobGonePage';
 
-const t = vi.jobs.detail;
+const t = vi.jobBoard.detail;
 
 /** Trang công khai: chi tiết việc làm. */
 export default function JobDetailPage() {
@@ -27,7 +27,7 @@ export default function JobDetailPage() {
   const [applying, setApplying] = useState(false);
   const [applied, setApplied] = useState(false);
   const [state, setState] = useState({ loading: true, error: null, job: null });
-  useDocumentTitle(state.job?.title ?? vi.jobs.search.title);
+  useDocumentTitle(state.job?.title ?? vi.jobBoard.search.title);
 
   const load = useCallback(async () => {
     setState((prev) => ({ ...prev, loading: true, error: null }));
@@ -134,7 +134,7 @@ export default function JobDetailPage() {
     <div className="app-container py-4">
       <PageHeader
         title={job.title}
-        breadcrumbs={[{ label: vi.jobs.search.title, to: '/viec-lam' }, { label: job.title }]}
+        breadcrumbs={[{ label: vi.jobBoard.search.title, to: '/viec-lam' }, { label: job.title }]}
         subtitle={
           <span className="d-flex flex-wrap gap-3 small">
             <span>
@@ -147,7 +147,7 @@ export default function JobDetailPage() {
         }
         actions={!accepting && <StatusBadge domain="job" status={job.status} />}
       />
-      <JobDetailView job={job} aside={applyCard} />
+      <PublicJobDetailView job={job} aside={applyCard} />
       <ApplyDialog
         show={applying}
         job={job}

@@ -15,7 +15,7 @@ export const toJobCard = (job) => ({
   ...job,
   salaryUnit: SALARY_UNIT[job.salaryType] ?? 'hour',
   ...(job.salaryType === 'negotiable' && { salaryMin: null, salaryMax: null }),
-  district: job.workArrangement === 'remote' ? vi.jobs.workArrangements.remote : null,
+  district: job.workArrangement === 'remote' ? vi.jobBoard.workArrangements.remote : null,
 });
 
 /** Đường dẫn công khai của tin */

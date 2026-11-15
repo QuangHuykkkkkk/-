@@ -20,7 +20,7 @@ function ToastItem({ toast, onHidden }) {
 
   useEffect(() => {
     const element = ref.current;
-    const instance = Toast.getOrCreateInstance(element, { delay: toast.action ? 7000 : 5000 });
+    const instance = Toast.getOrCreateInstance(element, { delay: toast.delay ?? (toast.action ? 7000 : 5000) });
     instanceRef.current = instance;
     const handleHidden = () => onHidden(toast.id);
     element.addEventListener('hidden.bs.toast', handleHidden);
@@ -32,7 +32,7 @@ function ToastItem({ toast, onHidden }) {
       element.removeEventListener('hidden.bs.toast', handleHidden);
       instance.dispose();
     };
-  }, [toast.id, toast.action, onHidden]);
+  }, [toast.id, toast.action, toast.delay, onHidden]);
 
   const handleAction = () => {
     toast.action.onClick();
@@ -78,7 +78,7 @@ export function ToastProvider({ children }) {
   const push = useCallback((type, message, options = {}) => {
     const id = nextId.current;
     nextId.current += 1;
-    setToasts((list) => [...list, { id, type, message, action: options.action }]);
+    setToasts((list) => [...list, { id, type, message, action: options.action, delay: options.delay }]);
     return id;
   }, []);
 

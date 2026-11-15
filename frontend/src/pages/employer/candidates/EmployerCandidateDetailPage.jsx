@@ -153,7 +153,7 @@ export default function EmployerCandidateDetailPage() {
               ) : (
                 <>
                   <p className="small text-body-secondary">
-                    {vi.jobs.detail.schedule}: {scheduleSummary}
+                    {vi.jobBoard.detail.schedule}: {scheduleSummary}
                   </p>
                   {c.availability.length === 0 ? (
                     <p className="small text-warning-emphasis mb-0">{t.noAvailability}</p>

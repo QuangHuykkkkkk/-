@@ -75,7 +75,7 @@ export const createVerificationRequest = ({ profileId, request, documents, admin
           type: 'EMPLOYER_VERIFICATION',
           title: adminNotification.title,
           content: adminNotification.content,
-          link: `/admin/duyet-xac-minh/${created.id}`,
+          link: `/admin/xac-minh/${created.id}`,
         })),
       });
     }
