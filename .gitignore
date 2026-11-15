@@ -20,6 +20,9 @@ npm-debug.log*
 backend/uploads/*
 !backend/uploads/.gitkeep
 
+# File riêng tư đã mã hoá (CCCD, ảnh khuôn mặt, giấy phép) + bộ đệm OCR
+backend/storage/
+
 # Editor / OS
 .vscode/
 .idea/

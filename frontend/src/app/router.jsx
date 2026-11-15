@@ -4,9 +4,9 @@ import GuestOnly from '../components/common/GuestOnly';
 import RequireAuth from '../components/common/RequireAuth';
 import vi from '../i18n/vi';
 import AuthLayout from '../layouts/AuthLayout';
-import DashboardLayout from '../layouts/DashboardLayout';
 import ErrorLayout from '../layouts/ErrorLayout';
-import { ADMIN_MENU, EMPLOYER_MENU } from '../layouts/menus';
+import AdminLayout from '../layouts/AdminLayout';
+import EmployerLayout from '../layouts/EmployerLayout';
 import PublicLayout from '../layouts/PublicLayout';
 import StudentLayout from '../layouts/StudentLayout';
 import ForgotPasswordPage from '../pages/auth/ForgotPasswordPage';
@@ -22,15 +22,44 @@ import NotFoundPage from '../pages/errors/NotFoundPage';
 import ServerErrorPage from '../pages/errors/ServerErrorPage';
 import HomePage from '../pages/HomePage';
 import WelcomePage from '../pages/WelcomePage';
+import {
+  AccountPage,
+  CompanyDetailPage,
+  CompanyListPage,
+  JobSearchPage,
+  JobDetailPage,
+  EmployerProfilePage,
+  EmployerVerificationPage,
+  EmployerJobListPage,
+  EmployerJobFormPage,
+  EmployerJobDetailPage,
+  AdminVerificationListPage,
+  AdminVerificationDetailPage,
+  AdminJobListPage,
+  AdminJobDetailPage,
+  AdminDashboardPage,
+  AdminStatsPage,
+  AdminUserListPage,
+  AdminUserDetailPage,
+  AdminReportListPage,
+  AdminReportDetailPage,
+  AdminCategoryPage,
+  AdminAuditLogPage,
+  EmployerOverviewPage,
+  EmployerCandidateListPage,
+  EmployerCandidateDetailPage,
+  EmployerInterviewPage,
+  EmployerOfferPage,
+  EmployerStatsPage,
+  StudentApplicationsPage,
+  NotificationsPage,
+} from './lazyPages';
 
 // Chỉ có ở môi trường dev — bị loại khỏi bản build production
 const KitchenSinkPage = import.meta.env.DEV ? lazy(() => import('../pages/KitchenSinkPage')) : null;
 
-/** Các trang công khai chưa xây dựng (ngoài phạm vi Đợt 0) → ComingSoonPage */
+/** Các trang công khai chưa xây dựng → ComingSoonPage */
 const PUBLIC_COMING_SOON = [
-  'viec-lam',
-  'viec-lam/:slugId',
-  'nha-tuyen-dung',
   'danh-cho-ntd',
   'gioi-thieu',
   'an-toan-tim-viec',
@@ -42,6 +71,60 @@ const PUBLIC_COMING_SOON = [
 /** Khu vực theo vai trò: trang chào ở index, mọi đường dẫn con khác → ComingSoonPage */
 const areaChildren = [
   { index: true, element: <WelcomePage /> },
+  { path: '*', element: <ComingSoonPage /> },
+];
+
+
+const PageFallback = (
+  <div className="d-flex align-items-center gap-2 text-body-secondary py-5">
+    <span className="spinner-border spinner-border-sm" aria-hidden="true" />
+    {vi.common.loading}
+  </div>
+);
+/** Bọc trang tải khi cần trong Suspense */
+const page = (element) => <Suspense fallback={PageFallback}>{element}</Suspense>;
+
+const publicPages = [
+  { path: 'viec-lam', element: page(<JobSearchPage />) },
+  { path: 'viec-lam/:slugId', element: page(<JobDetailPage />) },
+  { path: 'nha-tuyen-dung', element: page(<CompanyListPage />) },
+  { path: 'nha-tuyen-dung/:slugId', element: page(<CompanyDetailPage />) },
+];
+
+/** Các trang đã xây dựng của từng khu vực (đặt cạnh trang chờ '*') */
+const employerChildren = [
+  { path: 'ho-so-don-vi', element: page(<EmployerProfilePage />) },
+  { path: 'xac-minh', element: page(<EmployerVerificationPage />) },
+  { path: 'tin-tuyen-dung', element: page(<EmployerJobListPage />) },
+  // key: tạo mới → sửa dùng lại cùng component, cần làm mới trạng thái form
+  { path: 'tin-tuyen-dung/tao-moi', element: page(<EmployerJobFormPage key="new" />) },
+  { path: 'tin-tuyen-dung/:id', element: page(<EmployerJobDetailPage />) },
+  { path: 'tin-tuyen-dung/:id/sua', element: page(<EmployerJobFormPage key="edit" />) },
+  { path: 'ung-vien', element: page(<EmployerCandidateListPage />) },
+  { path: 'ung-vien/:id', element: page(<EmployerCandidateDetailPage />) },
+  { path: 'lich-phong-van', element: page(<EmployerInterviewPage />) },
+  { path: 'de-nghi', element: page(<EmployerOfferPage />) },
+  { path: 'thong-ke', element: page(<EmployerStatsPage />) },
+  { path: 'tai-khoan', element: page(<AccountPage />) },
+  { index: true, element: page(<EmployerOverviewPage />) },
+  { path: '*', element: <ComingSoonPage /> },
+];
+
+/** Khu vực quản trị: đủ 8 mục trên menu (trang chủ = Dashboard) */
+const adminChildren = [
+  { index: true, element: page(<AdminDashboardPage />) },
+  { path: 'nguoi-dung', element: page(<AdminUserListPage />) },
+  { path: 'nguoi-dung/:id', element: page(<AdminUserDetailPage />) },
+  { path: 'duyet-xac-minh', element: page(<AdminVerificationListPage />) },
+  { path: 'duyet-xac-minh/:id', element: page(<AdminVerificationDetailPage />) },
+  { path: 'kiem-duyet-tin', element: page(<AdminJobListPage />) },
+  { path: 'kiem-duyet-tin/:id', element: page(<AdminJobDetailPage />) },
+  { path: 'bao-cao-vi-pham', element: page(<AdminReportListPage />) },
+  { path: 'bao-cao-vi-pham/:id', element: page(<AdminReportDetailPage />) },
+  { path: 'danh-muc', element: page(<AdminCategoryPage />) },
+  { path: 'thong-ke', element: page(<AdminStatsPage />) },
+  { path: 'nhat-ky', element: page(<AdminAuditLogPage />) },
+  { path: 'tai-khoan', element: page(<AccountPage />) },
   { path: '*', element: <ComingSoonPage /> },
 ];
 
@@ -57,13 +140,12 @@ export const routes = [
         element: <PublicLayout />,
         children: [
           { index: true, element: <HomePage /> },
+          ...publicPages,
           ...PUBLIC_COMING_SOON.map((path) => ({ path, element: <ComingSoonPage /> })),
           {
             path: 'thong-bao',
             element: (
-              <RequireAuth>
-                <ComingSoonPage />
-              </RequireAuth>
+              <RequireAuth>{page(<NotificationsPage />)}</RequireAuth>
             ),
           },
           ...(KitchenSinkPage
@@ -100,15 +182,24 @@ export const routes = [
       {
         path: 'sinh-vien',
         element: <RequireAuth roles={['student']} />,
-        children: [{ element: <StudentLayout />, children: areaChildren }],
+        children: [
+          {
+            element: <StudentLayout />,
+            children: [
+              { path: 'don-ung-tuyen', element: page(<StudentApplicationsPage />) },
+              { path: 'tai-khoan', element: page(<AccountPage />) },
+              ...areaChildren,
+            ],
+          },
+        ],
       },
       {
         path: 'ntd',
         element: <RequireAuth roles={['employer']} />,
         children: [
           {
-            element: <DashboardLayout menu={EMPLOYER_MENU} areaTitle={vi.dashboard.employerArea} homePath="/ntd" />,
-            children: areaChildren,
+            element: <EmployerLayout />,
+            children: employerChildren,
           },
         ],
       },
@@ -117,8 +208,8 @@ export const routes = [
         element: <RequireAuth roles={['admin']} />,
         children: [
           {
-            element: <DashboardLayout menu={ADMIN_MENU} areaTitle={vi.dashboard.adminArea} homePath="/admin" />,
-            children: areaChildren,
+            element: <AdminLayout />,
+            children: adminChildren,
           },
         ],
       },

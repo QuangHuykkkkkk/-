@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import app from './app.js';
 import { verifySmtp } from './services/emailService.js';
+import { warmUp as warmUpFaceModels } from './services/verification/face.js';
 
 const PORT = process.env.PORT || 5000;
 
@@ -19,6 +20,9 @@ const server = app.listen(PORT, (error) => {
       ),
     )
     .catch((error) => console.error(`❌ SMTP chưa dùng được: ${error.message}`));
+
+  // Nạp sẵn model nhận diện khuôn mặt để lần xác minh đầu tiên không phải chờ
+  warmUpFaceModels();
 });
 
 server.on('error', (error) => {
