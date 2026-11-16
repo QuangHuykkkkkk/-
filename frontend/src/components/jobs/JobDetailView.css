@@ -1,45 +1,20 @@
-.job-detail {
-  max-width: 880px;
-  margin-inline: auto;
-}
-
 .job-detail-logo {
   width: 56px;
   height: 56px;
   border-radius: 50%;
   object-fit: cover;
   border: 1px solid var(--bs-border-color);
-  background: var(--bs-tertiary-bg);
+  background: var(--bs-primary-bg-subtle);
+  color: var(--bs-primary-text-emphasis);
   display: grid;
   place-items: center;
   font-size: 1.4rem;
-  color: var(--bs-secondary-color);
+  font-weight: 700;
   flex-shrink: 0;
 }
 
-.job-detail-facts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-  gap: 0.75rem;
-}
-
-.job-detail-fact {
-  border: 1px solid var(--bs-border-color);
-  border-radius: var(--bs-border-radius-lg);
-  padding: 0.75rem;
-  background: var(--bs-body-bg);
-}
-
-.job-detail-fact dt {
-  font-size: 0.8125rem;
-  font-weight: 500;
-  color: var(--bs-secondary-color);
-  margin-bottom: 0.25rem;
-}
-
-.job-detail-fact dd {
-  margin: 0;
-  font-weight: 600;
+.job-summary-card {
+  background: var(--bs-tertiary-bg);
   overflow-wrap: anywhere;
 }
 
@@ -49,8 +24,44 @@
   margin-top: 1.25rem;
 }
 
+.job-detail-section {
+  scroll-margin-top: 5rem;
+}
+
+.job-detail-section h2:focus {
+  outline: none;
+}
+
 .job-detail mark {
   background: #fde68a;
   color: #1f2937;
   border-radius: 2px;
+}
+
+@media (min-width: 992px) {
+  .job-detail-aside {
+    position: sticky;
+    top: 5rem;
+  }
+}
+
+/* Thanh Ứng tuyển + Lưu dính đáy màn hình điện thoại */
+.job-actions-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1030;
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.625rem 1rem calc(0.625rem + env(safe-area-inset-bottom));
+  background: var(--bs-body-bg);
+  border-top: 1px solid var(--bs-border-color);
+  box-shadow: 0 -0.25rem 0.75rem rgba(0, 0, 0, 0.06);
+}
+
+@media (max-width: 991.98px) {
+  .job-detail.is-public {
+    padding-bottom: 4.5rem;
+  }
 }

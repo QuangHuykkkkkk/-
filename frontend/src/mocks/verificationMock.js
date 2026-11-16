@@ -126,6 +126,7 @@ export const getCurrentEmployer = () => ({
   verifiedAt: employer.verifiedAt,
   profile: { ...employer.profile },
   profileComplete: isProfileComplete(employer.profile),
+  verifiedInfo: employer.verifiedInfo ? { ...employer.verifiedInfo } : null,
 });
 
 /** Công cụ thử (chỉ chế độ mock, môi trường dev): đánh dấu NTD đang đăng nhập đã xác minh */

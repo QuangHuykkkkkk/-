@@ -60,7 +60,7 @@ const ACTION_ICONS = {
 };
 
 const editPath = (id) => `/ntd/tin/${id}/sua`;
-const publicPath = (job) => `/viec-lam/${job.slug}-${job.publicId}`;
+const publicPath = (job) => `/viec-lam/${job.slug}-${job.id}`;
 
 /** Menu ⋯ của một tin */
 function ActionsMenu({ job, onAction }) {

@@ -2,11 +2,12 @@ import { AxiosError } from 'axios';
 import { OTP_CONFIG } from '../config';
 import { catalogRoutes } from './catalogMock';
 import { filesRoutes } from './filesMock';
+import { publicRoutes } from './publicMock';
 import { jobsRoutes } from './jobsMock';
 import { markCurrentEmployerVerified, verificationRoutes } from './verificationMock';
 
 /** Các API giả lập dạng mẫu đường dẫn (Đợt 1) — thứ tự quan trọng */
-const PATTERN_ROUTES = [...catalogRoutes, ...filesRoutes, ...verificationRoutes, ...jobsRoutes];
+const PATTERN_ROUTES = [...catalogRoutes, ...filesRoutes, ...verificationRoutes, ...jobsRoutes, ...publicRoutes];
 
 // Công cụ thử trong console (chỉ môi trường dev): window.__mock.verifyEmployer()
 if (import.meta.env.DEV && typeof window !== 'undefined') {

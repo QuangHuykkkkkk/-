@@ -69,12 +69,70 @@ const loc = (province, district, ward) => ({
   wardId: locationIdByCode(ward),
 });
 
+/** Thông tin pháp lý đã xác minh (mock) */
+const legal = (legalName, taxCode, registeredAddress) => ({ legalName, taxCode, registeredAddress });
+
 /** NTD khác (NTD đang đăng nhập lấy từ verificationMock) */
 const OTHER_EMPLOYERS = {
-  12: { name: 'Trung tâm Giáo dục Ánh Dương', verifiedAt: ago(7), joinedAt: ago(40), reportCount: 0, location: loc('01', '005', '00160'), addressLine: '12 Trần Thái Tông' },
-  13: { name: 'Trà Sữa Mây', verifiedAt: null, joinedAt: ago(10), reportCount: 2, location: loc('79', '770', '27142'), addressLine: '88 Võ Văn Tần' },
-  14: { name: 'Siêu thị Mini Xanh', verifiedAt: ago(20), joinedAt: ago(60), reportCount: 0, location: loc('79', '769', '26794'), addressLine: '5 Đường số 9' },
-  17: { name: 'Công ty CP Sự Kiện Vui', verifiedAt: ago(11), joinedAt: ago(90), reportCount: 1, location: loc('79', '778', '27475'), addressLine: '100 Nguyễn Thị Thập' },
+  12: {
+    name: 'Trung tâm Giáo dục Ánh Dương', verifiedAt: ago(7), joinedAt: ago(40), reportCount: 0, location: loc('01', '005', '00160'), addressLine: '12 Trần Thái Tông',
+    employerType: 'company', industry: 'Gia sư', website: 'https://anhduong.edu.vn',
+    description: 'Trung tâm dạy kèm và luyện thi cho học sinh cấp 2, cấp 3 tại Cầu Giấy.\n- Lớp nhỏ 5–8 học sinh\n- Giáo trình do trung tâm biên soạn',
+    verifiedInfo: legal('Công ty TNHH Giáo dục Ánh Dương', '0109876543', '12 Trần Thái Tông, Cầu Giấy, Hà Nội'),
+  },
+  13: {
+    name: 'Trà Sữa Mây', verifiedAt: null, joinedAt: ago(10), reportCount: 2, location: loc('79', '770', '27142'), addressLine: '88 Võ Văn Tần',
+    employerType: 'household', industry: 'Pha chế', website: '', description: 'Quán trà sữa nhỏ ở Quận 3.',
+  },
+  14: {
+    name: 'Siêu thị Mini Xanh', verifiedAt: ago(20), joinedAt: ago(60), reportCount: 0, location: loc('79', '769', '26794'), addressLine: '5 Đường số 9',
+    employerType: 'company', industry: 'Bán hàng', website: 'https://minixanh.vn', description: 'Chuỗi siêu thị mini gần khu ký túc xá.',
+    verifiedInfo: legal('Công ty CP Bán lẻ Xanh', '0314567890', '5 Đường số 9, Linh Trung, TP. Thủ Đức, TP. Hồ Chí Minh'),
+  },
+  17: {
+    name: 'Công ty CP Sự Kiện Vui', verifiedAt: ago(11), joinedAt: ago(90), reportCount: 1, location: loc('79', '778', '27475'), addressLine: '100 Nguyễn Thị Thập',
+    employerType: 'company', industry: 'Hỗ trợ sự kiện', website: 'https://sukienvui.vn', description: 'Tổ chức sự kiện doanh nghiệp, ra mắt sản phẩm.',
+    verifiedInfo: legal('Công ty Cổ phần Sự Kiện Vui', '0312223334', '100 Nguyễn Thị Thập, Quận 7, TP. Hồ Chí Minh'),
+  },
+  20: {
+    name: 'Nhà hàng Hương Quê', verifiedAt: ago(30), joinedAt: ago(120), reportCount: 0, location: loc('01', '005', '00157'), addressLine: '45 Xuân Thuỷ',
+    employerType: 'company', industry: 'Phục vụ', website: 'https://huongque.vn',
+    description: 'Nhà hàng món Việt truyền thống, phục vụ 200 khách mỗi tối.\n- Môi trường thân thiện, nhiều bạn sinh viên\n- Có bữa ăn ca',
+    verifiedInfo: legal('Công ty TNHH Ẩm thực Hương Quê', '0101234567', '45 Xuân Thuỷ, Dịch Vọng, Cầu Giấy, Hà Nội'),
+  },
+  21: {
+    name: 'Chuỗi Trà Sữa Bông', verifiedAt: ago(18), joinedAt: ago(70), reportCount: 0, location: loc('48', '492', '20227'), addressLine: '120 Bạch Đằng',
+    employerType: 'company', industry: 'Pha chế', website: 'https://trasuabong.vn', description: 'Chuỗi 6 cửa hàng trà sữa tại Đà Nẵng.',
+    verifiedInfo: legal('Công ty TNHH Bông Đà Nẵng', '0401122334', '120 Bạch Đằng, Hải Châu, Đà Nẵng'),
+  },
+  22: {
+    name: 'Cửa hàng Tiện Lợi 24h', verifiedAt: ago(45), joinedAt: ago(200), reportCount: 0, location: loc('79', '760', '26737'), addressLine: '30 Lê Thánh Tôn',
+    employerType: 'company', industry: 'Thu ngân', website: '', description: 'Cửa hàng tiện lợi mở cửa 24/7 tại trung tâm Quận 1.',
+    verifiedInfo: legal('Công ty CP Tiện Lợi 24h', '0315556667', '30 Lê Thánh Tôn, Bến Thành, Quận 1, TP. Hồ Chí Minh'),
+  },
+  23: {
+    name: 'Trung tâm Anh ngữ Sao Mai', verifiedAt: ago(25), joinedAt: ago(150), reportCount: 0, location: loc('01', '006', null), addressLine: '88 Chùa Bộc',
+    employerType: 'company', industry: 'Trợ giảng', website: 'https://saomai.edu.vn', description: 'Dạy tiếng Anh giao tiếp cho thiếu nhi và người đi làm.',
+    verifiedInfo: legal('Công ty TNHH Giáo dục Sao Mai', '0107778889', '88 Chùa Bộc, Đống Đa, Hà Nội'),
+  },
+  24: {
+    name: 'Shop Thời Trang Nắng', verifiedAt: null, joinedAt: ago(15), reportCount: 0, location: loc('48', '490', null), addressLine: '15 Nguyễn Lương Bằng',
+    employerType: 'household', industry: 'Bán hàng', website: '', description: 'Shop quần áo nữ, bán tại cửa hàng và online.',
+  },
+  25: {
+    name: 'Công ty TNHH Giao Nhanh', verifiedAt: ago(60), joinedAt: ago(240), reportCount: 0, location: loc('79', '765', null), addressLine: '210 Điện Biên Phủ',
+    employerType: 'company', industry: 'Giao hàng', website: 'https://giaonhanh.vn', description: 'Dịch vụ giao hàng nội thành trong 2 giờ.',
+    verifiedInfo: legal('Công ty TNHH Giao Nhanh', '0318889990', '210 Điện Biên Phủ, Bình Thạnh, TP. Hồ Chí Minh'),
+  },
+  26: {
+    name: 'Agency Truyền Thông Lửa', verifiedAt: ago(9), joinedAt: ago(80), reportCount: 0, location: loc('79', '770', '27154'), addressLine: '67 Trần Quốc Thảo',
+    employerType: 'company', industry: 'Cộng tác viên nội dung', website: 'https://lua.agency', description: 'Agency nội dung số và sự kiện cho thương hiệu trẻ.',
+    verifiedInfo: legal('Công ty TNHH Truyền Thông Lửa', '0316667778', '67 Trần Quốc Thảo, Quận 3, TP. Hồ Chí Minh'),
+  },
+  27: {
+    name: 'Quán Ăn Nhà Bé', verifiedAt: null, joinedAt: ago(5), reportCount: 0, location: loc('01', '001', '00001'), addressLine: '9 Phúc Xá',
+    employerType: 'household', industry: 'Phụ bếp', website: '', description: '',
+  },
 };
 
 const employerInfo = (employerId) => {
@@ -83,6 +141,11 @@ const employerInfo = (employerId) => {
     return {
       id: 1,
       name: current.profile.displayName,
+      employerType: current.profile.employerType,
+      industryId: current.profile.industryId,
+      website: current.profile.website,
+      description: current.profile.description,
+      verifiedInfo: current.verifiedInfo,
       verifiedAt: current.status === 'verified' || current.verifiedAt ? current.verifiedAt : null,
       verified: Boolean(current.verifiedAt),
       joinedAt: ago(14),
@@ -93,7 +156,14 @@ const employerInfo = (employerId) => {
     };
   }
   const other = OTHER_EMPLOYERS[employerId];
-  return { id: employerId, ...other, verified: Boolean(other.verifiedAt), logoUrl: null };
+  return {
+    id: employerId,
+    ...other,
+    industryId: other.industry ? industryIdByName(other.industry) : null,
+    verifiedInfo: other.verifiedAt ? other.verifiedInfo ?? null : null,
+    verified: Boolean(other.verifiedAt),
+    logoUrl: null,
+  };
 };
 
 // ---------------- Tin tuyển dụng ----------------
@@ -339,6 +409,93 @@ const seed = () => {
   });
   pg.lastModeration = { action: 'hide', reason: 'Nhiều sinh viên báo cáo bị yêu cầu nộp phí', sections: [], at: ago(4) };
   addHistory(pg, 'hide', ADMIN, pg.lastModeration.reason, ago(4));
+
+  seedPublicJobs();
+};
+
+// ---------------- Tin công khai (Bước 4): ≥ 40 tin đang tuyển, 3 tỉnh, 8+ ngành ----------------
+
+const weekly = (list, start, end) => list.map((d) => ({ dayOfWeek: d, start, end }));
+const SCHEDULES = {
+  sang: weekly([1, 2, 3, 4, 5], '07:00', '11:00'),
+  chieu: weekly([1, 2, 3, 4, 5], '13:00', '17:00'),
+  toi: weekly([1, 3, 5], '18:00', '22:00'),
+  toi2: weekly([2, 4, 6], '18:00', '22:00'),
+  cuoiTuan: weekly([6, 7], '08:00', '17:00'),
+  trua: weekly([1, 2, 3, 4, 5, 6], '10:30', '13:30'),
+  linhHoat: [...weekly([2, 4], '14:00', '18:00'), ...weekly([7], '08:00', '12:00')],
+};
+
+/** [tiêu đề, ngành, lương từ, lương đến, đơn vị, lịch, loại hình, kỹ năng [tên, bắt buộc], mô tả] */
+const TEMPLATES = {
+  phucVuToi: ['Nhân viên phục vụ ca tối', 'Phục vụ', 25000, 30000, 'hour', 'toi', 'theo_ca', [['Giao tiếp'], ['Chăm sóc khách hàng', false]], 'Đón khách, ghi order, mang món.\n- Dọn bàn sau khi khách về\n- Hỗ trợ thu ngân giờ cao điểm'],
+  phucVuCuoiTuan: ['Phục vụ tiệc cuối tuần', 'Phục vụ', 200000, 250000, 'day', 'cuoiTuan', 'cuoi_tuan', [['Giao tiếp'], ['Làm việc nhóm', false]], 'Phục vụ tiệc cưới, tiệc công ty vào cuối tuần.'],
+  phuBep: ['Phụ bếp ca trưa', 'Phụ bếp', 23000, 26000, 'hour', 'trua', 'theo_gio', [['Nấu ăn cơ bản', false]], 'Sơ chế rau củ, chuẩn bị nguyên liệu.\n- Rửa dụng cụ, giữ bếp sạch'],
+  thuNganToi: ['Thu ngân ca tối', 'Thu ngân', 24000, 27000, 'hour', 'toi2', 'theo_ca', [['Thu ngân'], ['Tin học văn phòng', false]], 'Tính tiền, xuất hoá đơn, đối chiếu két cuối ca.'],
+  thuNganSang: ['Thu ngân ca sáng', 'Thu ngân', 23000, 25000, 'hour', 'sang', 'theo_ca', [['Thu ngân'], ['Đúng giờ']], 'Thu ngân quầy, sắp xếp hàng hoá đầu ngày.'],
+  phaChe: ['Nhân viên pha chế trà sữa', 'Pha chế', 22000, 26000, 'hour', 'chieu', 'theo_ca', [['Pha chế trà sữa'], ['Làm việc nhóm', false]], 'Pha chế theo công thức chuẩn của chuỗi.\n- Được đào tạo 3 ngày đầu'],
+  phucVuQuay: ['Nhân viên phục vụ quầy', 'Phục vụ', 22000, 25000, 'hour', 'toi', 'theo_ca', [['Giao tiếp']], 'Nhận order tại quầy, giao đồ uống cho khách.'],
+  giaoHangTrua: ['Giao hàng ca trưa', 'Giao hàng', 30000, 35000, 'hour', 'trua', 'theo_gio', [['Lái xe máy']], 'Giao hàng trong bán kính 5 km.\n- Có phụ cấp xăng xe'],
+  giaoHangToi: ['Giao hàng ca tối', 'Giao hàng', 32000, 38000, 'hour', 'toi', 'theo_gio', [['Lái xe máy'], ['Đúng giờ', false]], 'Giao đơn buổi tối, nhận hàng tại kho.'],
+  toRoi: ['Phát tờ rơi khu đại học', 'Phát tờ rơi', 150000, 180000, 'day', 'cuoiTuan', 'thoi_vu', [['Giao tiếp', false]], 'Phát tờ rơi, giới thiệu chương trình khuyến mãi.'],
+  kho: ['Nhân viên kiểm kho', 'Kho - kiểm hàng', 26000, 28000, 'hour', 'chieu', 'theo_gio', [['Kiểm kho'], ['Excel', false]], 'Kiểm đếm hàng nhập, sắp xếp kệ.'],
+  banHang: ['Nhân viên bán hàng cuối tuần', 'Bán hàng', 200000, 230000, 'day', 'cuoiTuan', 'cuoi_tuan', [['Bán hàng'], ['Chăm sóc khách hàng', false]], 'Tư vấn và bán hàng tại cửa hàng.'],
+  nhapLieu: ['Nhập liệu bán thời gian', 'Nhập liệu', 4000000, 5000000, 'month', 'sang', 'theo_gio', [['Nhập liệu nhanh'], ['Excel']], 'Nhập đơn hàng, cập nhật bảng tính hằng ngày.'],
+  troGiang: ['Trợ giảng tiếng Anh thiếu nhi', 'Trợ giảng', 120000, 150000, 'shift', 'toi2', 'theo_ca', [['Tiếng Anh giao tiếp'], ['Làm việc nhóm', false]], 'Hỗ trợ giáo viên chính trong lớp.\n- Chấm bài tập về nhà'],
+  giaSu: ['Gia sư Tiếng Anh lớp 6', 'Gia sư', 180000, 200000, 'shift', 'toi', 'theo_ca', [['Dạy kèm Tiếng Anh']], 'Dạy kèm tại nhà học sinh, 2 buổi mỗi tuần.'],
+  fanpage: ['Cộng tác viên chăm sóc fanpage', 'Chăm sóc fanpage', 3000000, 4000000, 'month', 'linhHoat', 'tu_xa', [['Quản lý fanpage'], ['Viết nội dung', false]], 'Trả lời tin nhắn, đăng bài theo lịch.'],
+  noiDung: ['Cộng tác viên viết bài', 'Cộng tác viên nội dung', 80000, 120000, 'task', 'linhHoat', 'tu_xa', [['Viết nội dung'], ['Thiết kế Canva', false]], 'Viết bài blog, mạng xã hội theo brief.'],
+  pg: ['PG giới thiệu sản phẩm', 'PG/PB', 400000, 450000, 'day', 'cuoiTuan', 'thoi_vu', [['Giao tiếp'], ['Thuyết trình', false]], 'Giới thiệu sản phẩm tại siêu thị, trung tâm thương mại.'],
+  suKien: ['Hỗ trợ sự kiện âm nhạc', 'Hỗ trợ sự kiện', 350000, 400000, 'day', 'cuoiTuan', 'thoi_vu', [['Tổ chức sự kiện', false], ['Chịu được áp lực']], 'Check-in khách, hướng dẫn khu vực.'],
+};
+
+/** Mỗi NTD đăng một nhóm tin phù hợp ngành của mình */
+const PUBLIC_POSTS = {
+  20: ['phucVuToi', 'phucVuCuoiTuan', 'phuBep', 'thuNganToi', 'giaoHangToi'],
+  21: ['phaChe', 'phucVuQuay', 'thuNganSang', 'giaoHangTrua', 'toRoi'],
+  22: ['thuNganSang', 'thuNganToi', 'kho', 'banHang', 'nhapLieu'],
+  23: ['troGiang', 'giaSu', 'nhapLieu', 'fanpage', 'banHang'],
+  24: ['banHang', 'fanpage', 'noiDung', 'kho'],
+  25: ['giaoHangTrua', 'giaoHangToi', 'kho', 'nhapLieu'],
+  26: ['pg', 'suKien', 'noiDung', 'fanpage', 'toRoi'],
+  27: ['phucVuToi', 'phuBep', 'giaoHangTrua'],
+};
+
+const seedPublicJobs = () => {
+  let i = 0;
+  for (const [employerId, keys] of Object.entries(PUBLIC_POSTS)) {
+    for (const key of keys) {
+      const [title, industry, min, max, unit, schedule, jobType, skills, description] = TEMPLATES[key];
+      const deadline = i % 9 === 4 ? 2 : 4 + ((i * 7) % 40);
+      const publishedDaysAgo = ((i * 3) % 26) + 0.2;
+      const job = createJob({
+        employerId: Number(employerId), status: 'open', days: publishedDaysAgo, publishedDaysAgo,
+        extra: { isFeatured: i % 5 === 0 },
+        content: {
+          title, industryId: industryIdByName(industry), jobTypeId: jobTypeIdByCode(jobType), headcount: 1 + (i % 4),
+          description, requirements: REQ_STUDENT,
+          benefits: i % 2 ? BENEFITS : '- Lương trả đúng hạn\n- Được xếp ca linh hoạt theo lịch học',
+          skills: skillsByNames(skills), salaryMin: min, salaryMax: i % 4 === 3 ? null : max, salaryUnit: unit,
+          schedules: SCHEDULES[schedule], scheduleNote: i % 3 === 0 ? 'Có thể đổi ca khi lịch thi thay đổi' : '',
+          applicationDeadline: isoDatePlus(deadline),
+          contactName: 'Phòng tuyển dụng', contactPhone: `09${String(10000000 + i * 137).slice(0, 8)}`,
+        },
+      });
+      addHistory(job, 'approve', ADMIN, null, job.publishedAt);
+      i += 1;
+    }
+  }
+
+  // Tin đã hết hạn nhưng NTD chưa đóng → không hiển thị công khai
+  const expired = createJob({
+    employerId: 22, status: 'open', days: 40, publishedDaysAgo: 40,
+    content: {
+      title: 'Nhân viên kiểm kê cuối năm', industryId: industryIdByName('Kho - kiểm hàng'), description: 'Kiểm kê hàng hoá cuối năm.',
+      salaryMin: 25000, salaryUnit: 'hour', schedules: SCHEDULES.chieu, applicationDeadline: isoDatePlus(-3),
+      contactName: 'Phòng tuyển dụng', contactPhone: '0911111111',
+    },
+  });
+  addHistory(expired, 'approve', ADMIN, null, ago(40));
 };
 
 let seeded = false;
@@ -779,3 +936,12 @@ export const jobsRoutes = [
   { method: 'GET', path: '/admin/moderation/jobs/:id', handler: adminDetail },
   { method: 'POST', path: '/admin/moderation/jobs/:id/decision', handler: decide },
 ];
+
+/** Dữ liệu dùng chung cho API công khai (publicMock.js) */
+export const publicSource = {
+  ensureSeeded: () => ensureSeeded(),
+  jobs: () => jobs,
+  employerInfo,
+  resolveContent,
+  employerIds: () => [1, ...Object.keys(OTHER_EMPLOYERS).map(Number)],
+};

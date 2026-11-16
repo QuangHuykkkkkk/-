@@ -63,6 +63,21 @@ npm run build        # build production vào dist/
 - Danh sách từ khoá nhạy cảm và các ngưỡng (tự lưu, hạn nộp tối đa 90 ngày, lương giờ thấp, số kỹ năng) nằm trong `src/config.js` (`SENSITIVE_KEYWORDS`, `JOB_CONFIG`).
 - Khi chạy backend thật, thêm `/admin/moderation` vào `VITE_MOCK_PATHS` (đã có trong `.env.example`); `/employer` đã bao gồm các API tin của NTD.
 
+### Đợt 1 — Bước 4: Trang công khai
+
+| Đường dẫn | Nội dung |
+| --- | --- |
+| `/` | Trang chủ: hero + tìm kiếm 3 trường, chip Buổi tối / Cuối tuần / Gần tôi, việc nổi bật (cuộn ngang trên điện thoại), 8 việc mới, NTD đã xác minh, 3 bước, 2 khối lợi ích, số liệu thật (API lỗi thì ẩn) |
+| `/viec-lam` | Tìm việc: mọi bộ lọc nằm trên URL (Back khôi phục đúng trạng thái); cột lọc ≥ 992px, Offcanvas toàn màn hình trên điện thoại; không có kết quả thì gợi ý "Bỏ lọc … → N việc" |
+| `/viec-lam/:slugId` | Chi tiết việc làm (`JobDetailView` mode `public`); sai slug tự chuyển đúng slug; tin đóng / ẩn / hết hạn / không tồn tại → "Tin không còn nhận hồ sơ" + 3 việc tương tự |
+| `/nha-tuyen-dung/:slug` | Trang NTD: ảnh bìa, khối "Thông tin đã xác minh" (MST che số giữa) tách khỏi "Giới thiệu", lưới tin đang tuyển |
+
+- API giả lập: `src/mocks/publicMock.js`, dùng chung dữ liệu với `jobsMock.js` (41 tin đang tuyển ở Hà Nội, Đà Nẵng, TP. HCM, hơn 10 ngành; có tin hết hạn, bị ẩn, đã đóng; NTD đã và chưa xác minh). Tin Admin vừa duyệt hiện ngay ở trang công khai trong cùng phiên.
+- Chuyển đổi URL ↔ bộ lọc ↔ tham số API: `src/utils/jobSearch.js`. Ví dụ: `/viec-lam?q=phuc+vu&tinh=79&nganh=3,5&luong-don-vi=hour&luong-tu=25000&khung-gio=toi,cuoi-tuan&xac-minh=1`.
+- Nút Ứng tuyển / Lưu: khách → `/dang-nhap?next=…` (có câu ngữ cảnh); sinh viên → trang "Sắp có" (Đợt 1); NTD / Admin không thấy hai nút này.
+- Tình huống thử: tìm từ khoá `loi-may-chu` → lỗi máy chủ; mở `/?mock-home-loi=1` → API trang chủ lỗi.
+- Khi chạy backend thật: `/jobs`, `/employers`, `/home` đã có trong `VITE_MOCK_PATHS` của `.env.example`.
+
 ### Đăng ký và đăng nhập
 
 Mặc định giao diện gọi trực tiếp backend (`backend/`). Cần chạy backend trước (`npm run dev` trong `backend`, đã chạy `npm run prisma:seed`), sau đó:

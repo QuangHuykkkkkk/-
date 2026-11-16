@@ -69,3 +69,18 @@ export const scheduleText = (slots = [], dayShort = []) =>
     .sort((a, b) => a.dayOfWeek - b.dayOfWeek || a.start.localeCompare(b.start))
     .map((s) => `${dayShort[s.dayOfWeek - 1]} ${s.start}–${s.end}`)
     .join(' · ');
+
+/**
+ * Lịch tóm tắt cho thẻ tin: gộp các ngày cùng khung giờ — "T2, T4, T6 · 18:00–22:00".
+ * Nhiều khung giờ khác nhau → hiện 2 nhóm đầu và "+n".
+ */
+export const summarizeSchedule = (slots = [], dayShort = []) => {
+  const groups = new Map();
+  for (const s of [...slots].sort((a, b) => a.dayOfWeek - b.dayOfWeek)) {
+    const key = `${s.start}–${s.end}`;
+    groups.set(key, [...(groups.get(key) ?? []), dayShort[s.dayOfWeek - 1]]);
+  }
+  const parts = [...groups.entries()].map(([time, list]) => `${list.join(', ')} · ${time}`);
+  if (parts.length <= 2) return parts.join(' | ');
+  return `${parts.slice(0, 2).join(' | ')} +${parts.length - 2}`;
+};

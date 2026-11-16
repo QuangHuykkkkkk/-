@@ -1,0 +1,10 @@
+/* Offcanvas bộ lọc toàn màn hình trên điện thoại */
+.job-filters-offcanvas.offcanvas-bottom {
+  height: 100vh;
+  height: 100dvh;
+  max-height: none;
+}
+
+.job-filter-group legend {
+  float: none;
+}

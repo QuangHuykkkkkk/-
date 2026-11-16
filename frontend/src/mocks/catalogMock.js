@@ -57,6 +57,9 @@ export const describeLocation = (location = {}) =>
     .filter(Boolean)
     .join(', ');
 
+/** Tên một khu vực theo id */
+export const locationName = (id) => (id ? findById('locations', id)?.name ?? null : null);
+
 /** Tìm id khu vực theo mã đơn vị hành chính (dùng cho dữ liệu seed) */
 export const locationIdByCode = (code) => db.locations.find((x) => x.code === code)?.id ?? null;
 
@@ -366,8 +369,8 @@ const publicList = ({ params, query }) => {
   const limited = type === 'skills' && query.q !== undefined ? sorted.slice(0, 20) : sorted;
   return ok({
     items: limited.map((x) => {
-      const { id, name, code, parentId, level, severity } = x;
-      return { id, name, code, parentId, level, severity };
+      const { id, name, code, parentId, level, severity, lat, lng } = x;
+      return { id, name, code, parentId, level, severity, ...(type === 'locations' && lat != null ? { lat, lng } : {}) };
     }),
   });
 };

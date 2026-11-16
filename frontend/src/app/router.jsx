@@ -29,6 +29,9 @@ import LockedPage from '../pages/errors/LockedPage';
 import NotFoundPage from '../pages/errors/NotFoundPage';
 import ServerErrorPage from '../pages/errors/ServerErrorPage';
 import HomePage from '../pages/HomePage';
+import EmployerPublicPage from '../pages/public/EmployerPublicPage';
+import JobDetailPage from '../pages/public/JobDetailPage';
+import JobSearchPage from '../pages/public/JobSearchPage';
 import WelcomePage from '../pages/WelcomePage';
 
 // Chỉ có ở môi trường dev — bị loại khỏi bản build production
@@ -36,10 +39,9 @@ const KitchenSinkPage = import.meta.env.DEV ? lazy(() => import('../pages/Kitche
 
 /** Các trang công khai chưa xây dựng (ngoài phạm vi Đợt 0) → ComingSoonPage */
 const PUBLIC_COMING_SOON = [
-  'viec-lam',
-  'viec-lam/:slugId',
   'nha-tuyen-dung',
   'danh-cho-ntd',
+  'danh-cho-nha-tuyen-dung',
   'gioi-thieu',
   'an-toan-tim-viec',
   'dieu-khoan',
@@ -85,6 +87,18 @@ export const routes = [
         element: <PublicLayout />,
         children: [
           { index: true, element: <HomePage /> },
+          { path: 'viec-lam', element: <JobSearchPage /> },
+          { path: 'viec-lam/:slugId', element: <JobDetailPage /> },
+          { path: 'nha-tuyen-dung/:slug', element: <EmployerPublicPage /> },
+          // Đợt 1: ứng tuyển / lưu việc chưa làm → trang "Sắp có" (phải đăng nhập)
+          ...['viec-lam/:slugId/ung-tuyen', 'viec-lam/:slugId/luu'].map((path) => ({
+            path,
+            element: (
+              <RequireAuth>
+                <ComingSoonPage />
+              </RequireAuth>
+            ),
+          })),
           ...PUBLIC_COMING_SOON.map((path) => ({ path, element: <ComingSoonPage /> })),
           {
             path: 'thong-bao',
