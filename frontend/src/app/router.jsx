@@ -4,9 +4,9 @@ import GuestOnly from '../components/common/GuestOnly';
 import RequireAuth from '../components/common/RequireAuth';
 import vi from '../i18n/vi';
 import AuthLayout from '../layouts/AuthLayout';
+import DashboardLayout from '../layouts/DashboardLayout';
 import ErrorLayout from '../layouts/ErrorLayout';
-import AdminLayout from '../layouts/AdminLayout';
-import EmployerLayout from '../layouts/EmployerLayout';
+import { ADMIN_MENU, EMPLOYER_MENU } from '../layouts/menus';
 import PublicLayout from '../layouts/PublicLayout';
 import StudentLayout from '../layouts/StudentLayout';
 import ForgotPasswordPage from '../pages/auth/ForgotPasswordPage';
@@ -14,6 +14,14 @@ import LoginPage from '../pages/auth/LoginPage';
 import RegisterPage from '../pages/auth/RegisterPage';
 import ResetPasswordPage from '../pages/auth/ResetPasswordPage';
 import VerifyEmailPage from '../pages/auth/VerifyEmailPage';
+import CatalogPage from '../pages/admin/catalog/CatalogPage';
+import ModerationQueuePage from '../pages/admin/moderation/ModerationQueuePage';
+import VerificationQueuePage from '../pages/admin/verifications/VerificationQueuePage';
+import EmployerOverviewPage from '../pages/employer/EmployerOverviewPage';
+import EmployerProfilePage from '../pages/employer/EmployerProfilePage';
+import JobEditorPage from '../pages/employer/jobs/JobEditorPage';
+import JobListPage from '../pages/employer/jobs/JobListPage';
+import VerificationPage from '../pages/employer/verification/VerificationPage';
 import ComingSoonPage from '../pages/ComingSoonPage';
 import ForbiddenPage from '../pages/errors/ForbiddenPage';
 import JobGonePage from '../pages/errors/JobGonePage';
@@ -22,41 +30,15 @@ import NotFoundPage from '../pages/errors/NotFoundPage';
 import ServerErrorPage from '../pages/errors/ServerErrorPage';
 import HomePage from '../pages/HomePage';
 import WelcomePage from '../pages/WelcomePage';
-import {
-  AccountPage,
-  CatalogPage,
-  JobEditorPage,
-  JobListPage,
-  ModerationQueuePage,
-  VerificationPage,
-  VerificationQueuePage,
-  CompanyDetailPage,
-  CompanyListPage,
-  JobSearchPage,
-  JobDetailPage,
-  EmployerProfilePage,
-  AdminDashboardPage,
-  AdminStatsPage,
-  AdminUserListPage,
-  AdminUserDetailPage,
-  AdminReportListPage,
-  AdminReportDetailPage,
-  AdminAuditLogPage,
-  EmployerOverviewPage,
-  EmployerCandidateListPage,
-  EmployerCandidateDetailPage,
-  EmployerInterviewPage,
-  EmployerOfferPage,
-  EmployerStatsPage,
-  StudentApplicationsPage,
-  NotificationsPage,
-} from './lazyPages';
 
 // Chỉ có ở môi trường dev — bị loại khỏi bản build production
 const KitchenSinkPage = import.meta.env.DEV ? lazy(() => import('../pages/KitchenSinkPage')) : null;
 
-/** Các trang công khai chưa xây dựng → ComingSoonPage */
+/** Các trang công khai chưa xây dựng (ngoài phạm vi Đợt 0) → ComingSoonPage */
 const PUBLIC_COMING_SOON = [
+  'viec-lam',
+  'viec-lam/:slugId',
+  'nha-tuyen-dung',
   'danh-cho-ntd',
   'gioi-thieu',
   'an-toan-tim-viec',
@@ -71,57 +53,23 @@ const areaChildren = [
   { path: '*', element: <ComingSoonPage /> },
 ];
 
-
-const PageFallback = (
-  <div className="d-flex align-items-center gap-2 text-body-secondary py-5">
-    <span className="spinner-border spinner-border-sm" aria-hidden="true" />
-    {vi.common.loading}
-  </div>
-);
-/** Bọc trang tải khi cần trong Suspense */
-const page = (element) => <Suspense fallback={PageFallback}>{element}</Suspense>;
-
-const publicPages = [
-  { path: 'viec-lam', element: page(<JobSearchPage />) },
-  { path: 'viec-lam/:slugId', element: page(<JobDetailPage />) },
-  { path: 'nha-tuyen-dung', element: page(<CompanyListPage />) },
-  { path: 'nha-tuyen-dung/:slugId', element: page(<CompanyDetailPage />) },
-];
-
-/** Các trang đã xây dựng của từng khu vực (đặt cạnh trang chờ '*') */
-const employerChildren = [
-  { index: true, element: page(<EmployerOverviewPage />) },
-  // Trang của nhóm (PR #7, #8)
-  { path: 'ho-so', element: page(<EmployerProfilePage />) },
-  { path: 'xac-minh', element: page(<VerificationPage />) },
-  { path: 'tin', element: page(<JobListPage />) },
-  // key: tạo mới → sửa dùng lại cùng component, cần làm mới trạng thái form
-  { path: 'tin/moi', element: page(<JobEditorPage key="new" />) },
-  { path: 'tin/:id/sua', element: page(<JobEditorPage key="edit" />) },
-  // Tuyển dụng (nối backend thật)
-  { path: 'ung-vien', element: page(<EmployerCandidateListPage />) },
-  { path: 'ung-vien/:id', element: page(<EmployerCandidateDetailPage />) },
-  { path: 'lich-phong-van', element: page(<EmployerInterviewPage />) },
-  { path: 'de-nghi', element: page(<EmployerOfferPage />) },
-  { path: 'thong-ke', element: page(<EmployerStatsPage />) },
-  { path: 'tai-khoan', element: page(<AccountPage />) },
+/** Khu Admin: các màn hình đã xây dựng + phần còn lại → ComingSoonPage */
+const adminChildren = [
+  { index: true, element: <WelcomePage /> },
+  { path: 'danh-muc', element: <CatalogPage /> },
+  { path: 'xac-minh/:id?', element: <VerificationQueuePage /> },
+  { path: 'kiem-duyet-tin/:id?', element: <ModerationQueuePage /> },
   { path: '*', element: <ComingSoonPage /> },
 ];
 
-/** Khu vực quản trị: đủ 8 mục trên menu (trang chủ = Dashboard) */
-const adminChildren = [
-  { index: true, element: page(<AdminDashboardPage />) },
-  { path: 'nguoi-dung', element: page(<AdminUserListPage />) },
-  { path: 'nguoi-dung/:id', element: page(<AdminUserDetailPage />) },
-  // Trang của nhóm (PR #6, #7, #8)
-  { path: 'xac-minh/:id?', element: page(<VerificationQueuePage />) },
-  { path: 'kiem-duyet-tin/:id?', element: page(<ModerationQueuePage />) },
-  { path: 'danh-muc', element: page(<CatalogPage />) },
-  { path: 'bao-cao-vi-pham', element: page(<AdminReportListPage />) },
-  { path: 'bao-cao-vi-pham/:id', element: page(<AdminReportDetailPage />) },
-  { path: 'thong-ke', element: page(<AdminStatsPage />) },
-  { path: 'nhat-ky', element: page(<AdminAuditLogPage />) },
-  { path: 'tai-khoan', element: page(<AccountPage />) },
+/** Khu NTD */
+const employerChildren = [
+  { index: true, element: <EmployerOverviewPage /> },
+  { path: 'ho-so', element: <EmployerProfilePage /> },
+  { path: 'xac-minh', element: <VerificationPage /> },
+  { path: 'tin', element: <JobListPage /> },
+  { path: 'tin/moi', element: <JobEditorPage /> },
+  { path: 'tin/:id/sua', element: <JobEditorPage /> },
   { path: '*', element: <ComingSoonPage /> },
 ];
 
@@ -137,12 +85,13 @@ export const routes = [
         element: <PublicLayout />,
         children: [
           { index: true, element: <HomePage /> },
-          ...publicPages,
           ...PUBLIC_COMING_SOON.map((path) => ({ path, element: <ComingSoonPage /> })),
           {
             path: 'thong-bao',
             element: (
-              <RequireAuth>{page(<NotificationsPage />)}</RequireAuth>
+              <RequireAuth>
+                <ComingSoonPage />
+              </RequireAuth>
             ),
           },
           ...(KitchenSinkPage
@@ -179,23 +128,14 @@ export const routes = [
       {
         path: 'sinh-vien',
         element: <RequireAuth roles={['student']} />,
-        children: [
-          {
-            element: <StudentLayout />,
-            children: [
-              { path: 'don-ung-tuyen', element: page(<StudentApplicationsPage />) },
-              { path: 'tai-khoan', element: page(<AccountPage />) },
-              ...areaChildren,
-            ],
-          },
-        ],
+        children: [{ element: <StudentLayout />, children: areaChildren }],
       },
       {
         path: 'ntd',
         element: <RequireAuth roles={['employer']} />,
         children: [
           {
-            element: <EmployerLayout />,
+            element: <DashboardLayout menu={EMPLOYER_MENU} areaTitle={vi.dashboard.employerArea} homePath="/ntd" />,
             children: employerChildren,
           },
         ],
@@ -205,7 +145,7 @@ export const routes = [
         element: <RequireAuth roles={['admin']} />,
         children: [
           {
-            element: <AdminLayout />,
+            element: <DashboardLayout menu={ADMIN_MENU} areaTitle={vi.dashboard.adminArea} homePath="/admin" />,
             children: adminChildren,
           },
         ],
