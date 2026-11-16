@@ -107,7 +107,7 @@ export default function ModerationDetail({ detail }) {
               <JobDiffView before={detail.previousApproved} after={revision.data} changed={revision.changedFields} highlight={keywords} />
             </>
           ) : (
-            <JobDetailView job={content} employer={detail.employer} highlight={keywords} titleAs="h2" />
+            <JobDetailView job={content} employer={detail.employer} highlight={keywords} mode="moderation" />
           )}
         </div>
       </section>

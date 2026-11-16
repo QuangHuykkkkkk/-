@@ -12,7 +12,7 @@ import UserMenu, { NotificationBell } from './UserMenu';
 const NAV_LINKS = [
   { to: '/viec-lam', label: vi.nav.findJobs },
   { to: '/nha-tuyen-dung', label: vi.nav.employers },
-  { to: '/danh-cho-ntd', label: vi.nav.forEmployers },
+  { to: '/danh-cho-nha-tuyen-dung', label: vi.nav.forEmployers },
 ];
 
 /**

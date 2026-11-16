@@ -15,7 +15,7 @@ export default function JobPreviewModal({ show, title, job, employer, onHide }) 
     <AppModal show={show} size="fullscreen" title={title} onHide={onHide}>
       {job && (
         <div className="py-2">
-          <JobDetailView job={job} employer={employer} titleAs="h2" />
+          <JobDetailView job={job} employer={employer} mode="preview" />
         </div>
       )}
     </AppModal>

@@ -1,0 +1,67 @@
+.home-hero {
+  background: linear-gradient(135deg, var(--bs-primary) 0%, var(--bs-primary-text-emphasis) 100%);
+  color: #fff;
+}
+
+.home-hero-text {
+  max-width: 720px;
+  opacity: 0.9;
+}
+
+.home-search {
+  color: var(--bs-body-color);
+}
+
+/* Việc làm nổi bật: lưới trên máy tính, hàng cuộn ngang trên điện thoại */
+@media (max-width: 991.98px) {
+  .home-scroll-row {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    padding-bottom: 0.5rem;
+  }
+
+  .home-scroll-row > .col {
+    flex: 0 0 80%;
+    max-width: 320px;
+    scroll-snap-align: start;
+  }
+}
+
+.home-employers {
+  overflow-x: auto;
+  padding-bottom: 0.5rem;
+}
+
+.home-employers > li {
+  flex: 0 0 11rem;
+}
+
+.home-employer:hover {
+  border-color: var(--bs-primary);
+}
+
+.home-employer-logo {
+  width: 64px;
+  height: 64px;
+  margin-inline: auto;
+  border-radius: 50%;
+  object-fit: cover;
+  display: grid;
+  place-items: center;
+  font-size: 1.6rem;
+  font-weight: 700;
+  background: var(--bs-primary-bg-subtle);
+  color: var(--bs-primary-text-emphasis);
+}
+
+.home-step-number {
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  background: var(--bs-primary);
+  color: #fff;
+}
