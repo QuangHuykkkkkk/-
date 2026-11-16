@@ -18,7 +18,7 @@ const checkEmail = (email, errors) => {
 };
 
 /** Quy tắc mật khẩu: ≥ 8 ký tự, có cả chữ và số (tối đa 72 ký tự — giới hạn của bcrypt) */
-export const checkNewPassword = (password, errors, field = 'password') => {
+const checkNewPassword = (password, errors, field = 'password') => {
   if (typeof password !== 'string' || password === '') errors[field] = 'Vui lòng nhập mật khẩu';
   else if (password.length < 8) errors[field] = 'Mật khẩu cần ít nhất 8 ký tự';
   else if (password.length > 72) errors[field] = 'Mật khẩu tối đa 72 ký tự';

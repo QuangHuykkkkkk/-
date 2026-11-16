@@ -3,7 +3,8 @@ import vi from '../i18n/vi';
 /**
  * Cấu hình menu theo vai trò.
  * Mỗi mục: { to, label, icon (Bootstrap Icons), end?, badge? }
- * badge: số đếm cạnh mục — lấy số thật từ API trong layouts/AdminLayout.jsx và layouts/EmployerLayout.jsx.
+ * badge: số đếm hiển thị cạnh mục (Đợt 0 dùng số minh hoạ; các đợt sau lấy từ API).
+ * Tạm thời mọi mục (trừ trang chào) trỏ tới ComingSoonPage.
  */
 
 export const STUDENT_ACCOUNT_MENU = [
@@ -19,7 +20,7 @@ export const EMPLOYER_MENU = [
   { to: '/ntd/ho-so', label: vi.employerMenu.organization, icon: 'bi-building' },
   { to: '/ntd/xac-minh', label: vi.employerMenu.verification, icon: 'bi-patch-check' },
   { to: '/ntd/tin', label: vi.employerMenu.jobPosts, icon: 'bi-megaphone' },
-  { to: '/ntd/ung-vien', label: vi.employerMenu.candidates, icon: 'bi-people' },
+  { to: '/ntd/ung-vien', label: vi.employerMenu.candidates, icon: 'bi-people', badge: 5 },
   { to: '/ntd/lich-phong-van', label: vi.employerMenu.interviews, icon: 'bi-calendar-event' },
   { to: '/ntd/de-nghi', label: vi.employerMenu.offers, icon: 'bi-envelope-paper' },
   { to: '/ntd/thong-ke', label: vi.employerMenu.statistics, icon: 'bi-bar-chart' },
@@ -28,9 +29,9 @@ export const EMPLOYER_MENU = [
 export const ADMIN_MENU = [
   { to: '/admin', label: vi.adminMenu.dashboard, icon: 'bi-speedometer2', end: true },
   { to: '/admin/nguoi-dung', label: vi.adminMenu.users, icon: 'bi-people' },
-  { to: '/admin/xac-minh', label: vi.adminMenu.verifications, icon: 'bi-patch-check' },
-  { to: '/admin/kiem-duyet-tin', label: vi.adminMenu.jobModeration, icon: 'bi-shield-check' },
-  { to: '/admin/bao-cao-vi-pham', label: vi.adminMenu.reports, icon: 'bi-flag' },
+  { to: '/admin/xac-minh', label: vi.adminMenu.verifications, icon: 'bi-patch-check', badge: 4 },
+  { to: '/admin/kiem-duyet-tin', label: vi.adminMenu.jobModeration, icon: 'bi-shield-check', badge: 12 },
+  { to: '/admin/bao-cao-vi-pham', label: vi.adminMenu.reports, icon: 'bi-flag', badge: 2 },
   { to: '/admin/danh-muc', label: vi.adminMenu.categories, icon: 'bi-tags' },
   { to: '/admin/thong-ke', label: vi.adminMenu.statistics, icon: 'bi-bar-chart' },
   { to: '/admin/nhat-ky', label: vi.adminMenu.auditLog, icon: 'bi-journal-text' },

@@ -1,5 +1,5 @@
 // =====================================================================
-//  Nền tảng việc làm bán thời gian cho sinh viên — lược đồ Prisma (MySQL 8)
+//  Student Part-time Job Platform — Prisma schema (MySQL 8)
 //  Quy ước:
 //   - Tên model PascalCase, tên bảng snake_case (@@map), tên cột snake_case (@map).
 //   - Khóa chính: INT AUTO_INCREMENT. Bảng trung gian N-N dùng khóa chính kép.
@@ -15,7 +15,7 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// ============================== KIỂU LIỆT KÊ (ENUM) ==============================
+// ============================== ENUMS ==============================
 
 enum RoleCode {
   ADMIN
@@ -72,24 +72,10 @@ enum EmployerVerificationStatus {
 }
 
 enum VerificationDocumentType {
-  /// Giấy chứng nhận đăng ký doanh nghiệp / đăng ký hộ kinh doanh
   BUSINESS_LICENSE
-  /// CCCD mặt trước
   IDENTITY_CARD
-  /// CCCD mặt sau
-  IDENTITY_CARD_BACK
-  /// Ảnh khuôn mặt chụp khi quét (xoá file sau khi admin duyệt)
-  FACE_SELFIE
-  /// Ảnh nơi làm việc / cửa hàng
   STORE_PHOTO
   OTHER
-}
-
-/// Mức rủi ro do hệ thống tự chấm khi nhà tuyển dụng gửi xác minh
-enum VerificationRiskLevel {
-  LOW
-  MEDIUM
-  HIGH
 }
 
 /// Trạng thái của từng lần gửi xác minh
@@ -100,15 +86,10 @@ enum VerificationRequestStatus {
 }
 
 enum JobPostStatus {
-  /// Nháp — chỉ nhà tuyển dụng thấy, được phép thiếu thông tin
   DRAFT
-  /// Chờ admin kiểm duyệt (nội dung có dấu hiệu bất thường)
   PENDING
   PUBLISHED
-  /// Nhà tuyển dụng tạm dừng nhận hồ sơ
-  PAUSED
   REJECTED
-  /// Admin ẩn do vi phạm
   HIDDEN
   CLOSED
 }
@@ -201,7 +182,7 @@ enum ReportStatus {
   REJECTED
 }
 
-// ======================= NGƯỜI DÙNG & VAI TRÒ =======================
+// ======================= USERS & ROLES =======================
 
 model Role {
   id          Int      @id @default(autoincrement())
@@ -228,7 +209,6 @@ model User {
   status          UserStatus @default(UNVERIFIED)
   emailVerifiedAt DateTime?  @map("email_verified_at")
   lockedReason    String?    @map("locked_reason") @db.VarChar(255)
-  lockedAt        DateTime?  @map("locked_at")
   lastLoginAt     DateTime?  @map("last_login_at")
   createdAt       DateTime   @default(now()) @map("created_at")
   updatedAt       DateTime   @updatedAt @map("updated_at")
@@ -246,7 +226,6 @@ model User {
   applicationChanges           ApplicationHistory[]          @relation("ApplicationHistoryActor")
   submittedReports             Report[]                      @relation("ReportReporter")
   handledReports               Report[]                      @relation("ReportHandler")
-  auditLogs                    AdminAuditLog[]
 
   @@index([roleId])
   @@index([status])
@@ -254,7 +233,7 @@ model User {
   @@map("users")
 }
 
-// ======================= TOKEN XÁC THỰC =======================
+// ======================= AUTH TOKENS =======================
 
 /// Mã OTP xác thực email đang hiệu lực (mỗi người dùng tối đa 1 mã; gửi lại sẽ thay mã cũ)
 model EmailVerificationOtp {
@@ -309,7 +288,7 @@ model PasswordResetToken {
   @@map("password_reset_tokens")
 }
 
-// ======================= DỮ LIỆU DANH MỤC =======================
+// ======================= MASTER DATA =======================
 
 /// Đơn vị hành chính dạng cây: Tỉnh/Thành phố (parent = null) → Phường/Xã
 model Location {
@@ -365,7 +344,7 @@ model Skill {
   @@map("skills")
 }
 
-// ======================= SINH VIÊN =======================
+// ======================= STUDENTS =======================
 
 model StudentProfile {
   id           Int       @id @default(autoincrement())
@@ -443,7 +422,7 @@ model StudentSkill {
   @@map("student_skills")
 }
 
-// ======================= NHÀ TUYỂN DỤNG =======================
+// ======================= EMPLOYERS =======================
 
 model EmployerProfile {
   id                 Int                        @id @default(autoincrement())
@@ -472,7 +451,6 @@ model EmployerProfile {
   industry             Industry?                     @relation(fields: [industryId], references: [id], onDelete: SetNull)
   location             Location?                     @relation(fields: [locationId], references: [id], onDelete: SetNull)
   verificationRequests EmployerVerificationRequest[]
-  livenessSessions     VerificationLivenessSession[]
   jobPosts             JobPost[]
   reports              Report[]
 
@@ -499,34 +477,6 @@ model EmployerVerificationRequest {
   address            String?      @db.VarChar(255)
   note               String?      @db.VarChar(500)
 
-  // ---- Người đại diện (không lưu số CCCD gốc: chỉ lưu bản băm để chống trùng + 4 số cuối để hiển thị) ----
-  representativeIdHash  String?   @map("representative_id_hash") @db.VarChar(64)
-  representativeIdLast4 String?   @map("representative_id_last4") @db.VarChar(4)
-  representativeDob     DateTime? @map("representative_dob") @db.Date
-  representativeGender  String?   @map("representative_gender") @db.VarChar(10)
-  /// Quê quán (CCCD) / Nơi đăng ký khai sinh (thẻ căn cước mới)
-  representativeHometown String?  @map("representative_hometown") @db.VarChar(255)
-  /// Nơi thường trú / Nơi cư trú
-  representativeAddress String?   @map("representative_address") @db.VarChar(255)
-  idIssuedAt            DateTime? @map("id_issued_at") @db.Date
-  idIssuedBy            String?   @map("id_issued_by") @db.VarChar(150)
-  /// Ngày hết hạn CCCD — null: không thời hạn
-  idExpiresAt           DateTime? @map("id_expires_at") @db.Date
-  /// Họ tên người đại diện pháp luật đọc được trên giấy phép (OCR)
-  licenseRepresentative String?   @map("license_representative") @db.VarChar(100)
-  /// Thời điểm người dùng đồng ý cho xử lý dữ liệu cá nhân nhạy cảm (Nghị định 13/2023)
-  consentAt             DateTime? @map("consent_at")
-
-  // ---- Kết quả kiểm tra tự động (chỉ là gợi ý cho admin) ----
-  riskLevel        VerificationRiskLevel? @map("risk_level")
-  /// Danh sách { key, status: pass|warn|fail|skip, message, detail? }
-  checks           Json?
-  /// Độ giống khuôn mặt với ảnh CCCD (0–100)
-  faceMatchScore   Float?                 @map("face_match_score")
-  taxLookupName    String?                @map("tax_lookup_name") @db.VarChar(255)
-  taxLookupAddress String?                @map("tax_lookup_address") @db.VarChar(500)
-  taxLookupStatus  String?                @map("tax_lookup_status") @db.VarChar(100)
-
   // ---- Kết quả duyệt ----
   status          VerificationRequestStatus @default(PENDING)
   rejectionReason String?                   @map("rejection_reason") @db.VarChar(500)
@@ -543,30 +493,7 @@ model EmployerVerificationRequest {
   @@index([employerProfileId, submittedAt])
   @@index([status])
   @@index([reviewedById])
-  @@index([representativeIdHash])
   @@map("employer_verification_requests")
-}
-
-/// Phiên quét khuôn mặt: server cấp thứ tự động tác ngẫu nhiên, ảnh gửi lên phải đúng thứ tự trong thời hạn
-model VerificationLivenessSession {
-  id                Int       @id @default(autoincrement())
-  employerProfileId Int       @map("employer_profile_id")
-  /// Mã phiên gửi cho client (ngẫu nhiên, không đoán được)
-  token             String    @unique @db.VarChar(64)
-  /// Thứ tự động tác, ví dụ ["left","front","right"]
-  steps             Json
-  expiresAt         DateTime  @map("expires_at")
-  usedAt            DateTime? @map("used_at")
-  /// Đã xác thực khuôn mặt thành công (khớp hoặc cần admin xem kỹ)
-  faceCheckedAt     DateTime? @map("face_checked_at")
-  /// { verdict, similarity, distance, idFrontHash, selfieHashes, checks }
-  faceResult        Json?     @map("face_result")
-  createdAt         DateTime  @default(now()) @map("created_at")
-
-  employerProfile EmployerProfile @relation(fields: [employerProfileId], references: [id], onDelete: Cascade)
-
-  @@index([employerProfileId, createdAt])
-  @@map("verification_liveness_sessions")
 }
 
 /// Giấy tờ đính kèm của từng lần gửi xác minh
@@ -574,37 +501,28 @@ model EmployerVerificationDocument {
   id           Int                      @id @default(autoincrement())
   requestId    Int                      @map("request_id")
   documentType VerificationDocumentType @map("document_type")
-  /// File riêng tư (đã mã hoá) trong thư mục storage/ — chỉ admin xem qua API, không có URL công khai
   fileUrl      String                   @map("file_url") @db.VarChar(500)
   fileName     String                   @map("file_name") @db.VarChar(255)
   mimeType     String?                  @map("mime_type") @db.VarChar(100)
   /// Dung lượng file (bytes)
   fileSize     Int?                     @map("file_size")
-  /// SHA-256 của file gốc: phát hiện cùng một ảnh bị dùng cho nhiều tài khoản
-  sha256       String?                  @db.VarChar(64)
-  /// Kết quả kiểm tra chất lượng ảnh { width, height, sharpness, brightness, glare }
-  quality      Json?
-  /// Ảnh khuôn mặt bị xoá file sau khi duyệt (giữ lại bản ghi)
-  deletedAt    DateTime?                @map("deleted_at")
   createdAt    DateTime                 @default(now()) @map("created_at")
 
   request EmployerVerificationRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
 
   @@index([requestId])
-  @@index([sha256])
   @@map("employer_verification_documents")
 }
 
-// ======================= TIN TUYỂN DỤNG =======================
+// ======================= JOB POSTS =======================
 
 /// Tin tuyển dụng (bản đang công khai)
 model JobPost {
   id                 Int             @id @default(autoincrement())
   employerProfileId  Int             @map("employer_profile_id")
-  /// Nháp được phép để trống
-  industryId         Int?            @map("industry_id")
+  industryId         Int             @map("industry_id")
   title              String          @db.VarChar(200)
-  description        String?         @db.Text
+  description        String          @db.Text
   requirements       String?         @db.Text
   benefits           String?         @db.Text
   workArrangement    WorkArrangement @default(ONSITE) @map("work_arrangement")
@@ -615,7 +533,7 @@ model JobPost {
   salaryMax          Decimal?        @map("salary_max") @db.Decimal(12, 0)
   vacancies          Int             @default(1) @db.SmallInt
   /// Phường/Xã (hoặc Tỉnh/Thành) nơi làm việc
-  locationId         Int?            @map("location_id")
+  locationId         Int             @map("location_id")
   /// Số nhà, tên đường
   address            String?         @db.VarChar(255)
   deadline           DateTime?
@@ -626,18 +544,12 @@ model JobPost {
   publishedAt        DateTime?       @map("published_at")
   closedAt           DateTime?       @map("closed_at")
   viewCount          Int             @default(0) @map("view_count")
-  /// Kết quả kiểm tra nội dung tự động [{ key, severity: high|medium, message }]
-  moderationFlags    Json?           @map("moderation_flags")
-  riskLevel          VerificationRiskLevel? @map("risk_level")
-  /// true = tin sạch, được đăng ngay không qua admin
-  autoApproved       Boolean         @default(false) @map("auto_approved")
-  submittedAt        DateTime?       @map("submitted_at")
   createdAt          DateTime        @default(now()) @map("created_at")
   updatedAt          DateTime        @updatedAt @map("updated_at")
 
   employerProfile EmployerProfile   @relation(fields: [employerProfileId], references: [id], onDelete: Cascade)
-  industry        Industry?         @relation(fields: [industryId], references: [id], onDelete: Restrict)
-  location        Location?         @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  industry        Industry          @relation(fields: [industryId], references: [id], onDelete: Restrict)
+  location        Location          @relation(fields: [locationId], references: [id], onDelete: Restrict)
   reviewedBy      User?             @relation("JobPostReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
   skills          JobPostSkill[]
   schedules       JobPostSchedule[]
@@ -723,7 +635,7 @@ model JobMatchScore {
   @@map("job_match_scores")
 }
 
-// ======================= HỒ SƠ ỨNG TUYỂN =======================
+// ======================= APPLICATIONS =======================
 
 model Application {
   id               Int               @id @default(autoincrement())
@@ -767,7 +679,7 @@ model ApplicationHistory {
   @@map("application_histories")
 }
 
-// ======================= PHỎNG VẤN =======================
+// ======================= INTERVIEWS =======================
 
 model Interview {
   id              Int             @id @default(autoincrement())
@@ -811,7 +723,7 @@ model InterviewRescheduleRequest {
   @@map("interview_reschedule_requests")
 }
 
-// ======================= ĐỀ NGHỊ NHẬN VIỆC =======================
+// ======================= OFFERS =======================
 
 model JobOffer {
   id            Int         @id @default(autoincrement())
@@ -836,7 +748,7 @@ model JobOffer {
   @@map("job_offers")
 }
 
-// ======================= THÔNG BÁO =======================
+// ======================= NOTIFICATIONS =======================
 
 model Notification {
   id        Int              @id @default(autoincrement())
@@ -856,7 +768,7 @@ model Notification {
   @@map("notifications")
 }
 
-// ======================= BÁO CÁO VI PHẠM =======================
+// ======================= REPORTS =======================
 
 model Report {
   id                Int              @id @default(autoincrement())
@@ -886,30 +798,4 @@ model Report {
   @@index([reporterId])
   @@index([handledById])
   @@map("reports")
-}
-
-// ======================= NHẬT KÝ THAO TÁC CỦA QUẢN TRỊ VIÊN =======================
-
-/// Nhật ký thao tác của quản trị viên (duyệt, khoá, ẩn, sửa danh mục…) — chỉ thêm, không sửa / xoá
-model AdminAuditLog {
-  id         Int      @id @default(autoincrement())
-  actorId    Int?     @map("actor_id")
-  /// Ví dụ: user.lock, job.approve, verification.reject, report.resolve, category.create
-  action     String   @db.VarChar(50)
-  /// user | job | verification | report | industry | skill | location
-  targetType String   @map("target_type") @db.VarChar(30)
-  targetId   Int?     @map("target_id")
-  /// Mô tả ngắn để đọc nhanh, ví dụ: "Khoá tài khoản ntd@demo.vn"
-  summary    String   @db.VarChar(500)
-  metadata   Json?
-  ip         String?  @db.VarChar(64)
-  createdAt  DateTime @default(now()) @map("created_at")
-
-  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
-
-  @@index([createdAt])
-  @@index([actorId, createdAt])
-  @@index([targetType, targetId])
-  @@index([action])
-  @@map("admin_audit_logs")
 }

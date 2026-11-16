@@ -11,7 +11,7 @@ const publicUserInclude = {
   _count: { select: { notifications: { where: { isRead: false } } } },
 };
 
-// ----- Người dùng -----
+// ----- Users -----
 
 export const findUserByEmail = (email) =>
   prisma.user.findUnique({ where: { email }, include: { role: { select: { code: true } }, emailOtp: true } });
@@ -45,7 +45,7 @@ export const markEmailVerified = (userId) =>
 export const updateLastLogin = (userId) =>
   prisma.user.update({ where: { id: userId }, data: { lastLoginAt: new Date() } });
 
-// ----- Mã OTP -----
+// ----- OTP -----
 
 export const upsertOtp = (userId, otp) =>
   prisma.emailVerificationOtp.upsert({
@@ -56,7 +56,7 @@ export const upsertOtp = (userId, otp) =>
 
 export const updateOtp = (userId, data) => prisma.emailVerificationOtp.update({ where: { userId }, data });
 
-// ----- Refresh token (phiên đăng nhập) -----
+// ----- Refresh tokens -----
 
 export const createRefreshToken = (data) => prisma.refreshToken.create({ data });
 
@@ -79,7 +79,7 @@ export const revokeRefreshToken = (tokenHash) =>
 export const revokeAllRefreshTokens = (userId) =>
   prisma.refreshToken.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } });
 
-// ----- Đặt lại mật khẩu -----
+// ----- Password reset -----
 
 /** Tạo token mới và vô hiệu các token chưa dùng trước đó */
 export const replacePasswordResetToken = (userId, data) =>
