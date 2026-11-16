@@ -1,0 +1,76 @@
+import { Prisma } from '@prisma/client';
+import prisma from '../../config/prisma.js';
+
+/**
+ * Truy vấn hồ sơ đơn vị và yêu cầu xác minh của nhà tuyển dụng.
+ */
+
+const profileInclude = { logoFile: true };
+
+export const requestInclude = {
+  documents: { include: { file: true }, orderBy: { id: 'asc' } },
+  employerProfile: { select: { id: true, companyName: true, userId: true } },
+};
+
+// ----- Hồ sơ -----
+
+export const findUserEmail = (userId) => prisma.user.findUnique({ where: { id: userId }, select: { email: true } });
+
+export const findProfileByUserId = (userId) =>
+  prisma.employerProfile.findUnique({ where: { userId }, include: profileInclude });
+
+export const findProfileById = (id) => prisma.employerProfile.findUnique({ where: { id }, include: profileInclude });
+
+export const createProfile = (data) => prisma.employerProfile.create({ data, include: profileInclude });
+
+/** Khoá lạc quan: chỉ cập nhật khi version khớp. Trả về số bản ghi đã cập nhật. */
+export const updateProfileWithVersion = async (id, version, data) => {
+  const result = await prisma.employerProfile.updateMany({
+    where: { id, version },
+    data: { ...data, version: { increment: 1 } },
+  });
+  return result.count;
+};
+
+export const updateProfile = (id, data) => prisma.employerProfile.update({ where: { id }, data, include: profileInclude });
+
+/** Tin bật "Dùng địa chỉ đơn vị" → đồng bộ địa điểm theo hồ sơ mới */
+export const syncJobAddresses = (employerProfileId, { provinceId, districtId, wardId, address }) =>
+  prisma.jobPost.updateMany({
+    where: { employerProfileId, useEmployerAddress: true },
+    data: { provinceId, districtId, locationId: wardId, workAddress: address },
+  });
+
+/** Số tin theo trạng thái + đã từng công khai tin nào chưa (trang Tổng quan) */
+export const jobStats = async (employerProfileId) => {
+  const [groups, published] = await Promise.all([
+    prisma.jobPost.groupBy({ by: ['status'], where: { employerProfileId }, _count: { _all: true } }),
+    prisma.jobPost.count({ where: { employerProfileId, publishedAt: { not: null } } }),
+  ]);
+  return { byStatus: new Map(groups.map((g) => [g.status, g._count._all])), publishedCount: published };
+};
+
+// ----- Yêu cầu xác minh -----
+
+export const findRequestsByEmployer = (employerProfileId) =>
+  prisma.employerVerificationRequest.findMany({
+    where: { employerProfileId },
+    include: requestInclude,
+    orderBy: { attempt: 'desc' },
+  });
+
+export const countRequests = (employerProfileId) => prisma.employerVerificationRequest.count({ where: { employerProfileId } });
+
+/** Tạo lần gửi mới + giấy tờ, chuyển hồ sơ sang "chờ duyệt", xoá nháp — trong một transaction */
+export const createRequest = ({ profileId, data, documents }) =>
+  prisma.$transaction(async (tx) => {
+    const request = await tx.employerVerificationRequest.create({
+      data: { ...data, employerProfileId: profileId, documents: { create: documents } },
+      include: requestInclude,
+    });
+    await tx.employerProfile.update({
+      where: { id: profileId },
+      data: { verificationStatus: 'PENDING', verificationDraft: Prisma.DbNull },
+    });
+    return request;
+  });

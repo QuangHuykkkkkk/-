@@ -3,10 +3,20 @@ import cors from 'cors';
 import express from 'express';
 import swaggerUi from 'swagger-ui-express';
 import { swaggerSpec } from './config/swagger.js';
+import path from 'node:path';
+import { PUBLIC_DIR, UPLOAD_ROOT } from './config/uploads.js';
 import { errorHandler, notFound } from './middlewares/error.middleware.js';
 import authRoutes from './modules/auth/auth.routes.js';
+import { adminCatalogRouter, publicCatalogRouter } from './modules/catalog/catalog.routes.js';
+import employerRoutes from './modules/employers/employer.routes.js';
+import fileRoutes from './modules/files/file.routes.js';
+import employerJobRoutes from './modules/jobs/employerJob.routes.js';
+import publicJobRoutes from './modules/jobs/job.routes.js';
+import moderationRoutes from './modules/jobs/moderation.routes.js';
+import verificationRoutes from './modules/verifications/verification.routes.js';
 
 const app = express();
+app.disable('x-powered-by');
 
 // Cho phép frontend (CLIENT_URL, nhiều địa chỉ ngăn cách bằng dấu phẩy) gửi kèm cookie refresh token
 const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:5173')
@@ -37,7 +47,30 @@ if (process.env.NODE_ENV !== 'production' || process.env.SWAGGER_ENABLED === 'tr
   );
 }
 
+// Logo công khai. Giấy tờ xác minh (uploads/private) KHÔNG phục vụ tĩnh — chỉ qua /api/v1/files/:id/content có chữ ký
+app.use(
+  '/uploads/public',
+  express.static(path.join(UPLOAD_ROOT, PUBLIC_DIR), {
+    index: false,
+    fallthrough: false,
+    setHeaders: (res) => {
+      res.set('X-Content-Type-Options', 'nosniff');
+      res.set('Cross-Origin-Resource-Policy', 'cross-origin');
+    },
+  }),
+);
+
 app.use('/api/v1/auth', authRoutes);
+
+// Đợt 1
+app.use('/api/v1/files', fileRoutes);
+app.use('/api/v1/catalog', publicCatalogRouter);
+app.use('/api/v1/admin/catalog', adminCatalogRouter);
+app.use('/api/v1/admin/verifications', verificationRoutes);
+app.use('/api/v1/admin/moderation/jobs', moderationRoutes);
+app.use('/api/v1/employer/jobs', employerJobRoutes);
+app.use('/api/v1/employer', employerRoutes);
+app.use('/api/v1', publicJobRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

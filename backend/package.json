@@ -12,7 +12,9 @@
     "prisma:deploy": "prisma migrate deploy",
     "prisma:seed": "prisma db seed",
     "prisma:studio": "prisma studio",
-    "test:auth": "node --env-file=.env tests/auth.api.test.js"
+    "seed:demo": "node prisma/seed-demo.js",
+    "test:auth": "node --env-file=.env tests/auth.api.test.js",
+    "test:dot1": "node --env-file=.env tests/dot1.api.test.js"
   },
   "prisma": {
     "seed": "node prisma/seed.js"
@@ -25,6 +27,7 @@
     "dotenv": "^18.0.9",
     "express": "^5.3.0",
     "jsonwebtoken": "^9.0.3",
+    "multer": "^2.5.0",
     "nodemailer": "^10.4.0",
     "swagger-jsdoc": "^6.3.0",
     "swagger-ui-express": "^5.0.1"
