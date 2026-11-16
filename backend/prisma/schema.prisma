@@ -45,9 +45,10 @@ enum DayOfWeek {
   SUNDAY
 }
 
-/// Cấp đơn vị hành chính (mô hình 2 cấp: Tỉnh/Thành phố — Phường/Xã)
+/// Cấp đơn vị hành chính (3 cấp: Tỉnh/Thành phố → Quận/Huyện → Phường/Xã)
 enum LocationLevel {
   PROVINCE
+  DISTRICT
   WARD
 }
 
@@ -57,6 +58,7 @@ enum SkillLevel {
   ADVANCED
 }
 
+/// Loại hình đơn vị. API: company | household | individual (STORE = hộ kinh doanh)
 enum EmployerType {
   COMPANY
   STORE
@@ -64,40 +66,64 @@ enum EmployerType {
 }
 
 /// Trạng thái xác minh hiện tại của nhà tuyển dụng (lưu trên hồ sơ để lọc nhanh)
+/// API: not_submitted | pending | needs_more_info | verified | rejected
 enum EmployerVerificationStatus {
   UNVERIFIED
   PENDING
+  NEEDS_MORE_INFO
   VERIFIED
   REJECTED
-}
-
-enum VerificationDocumentType {
-  BUSINESS_LICENSE
-  IDENTITY_CARD
-  STORE_PHOTO
-  OTHER
 }
 
 /// Trạng thái của từng lần gửi xác minh
 enum VerificationRequestStatus {
   PENDING
+  NEEDS_MORE_INFO
   APPROVED
   REJECTED
 }
 
+/// API: draft | pending_review | changes_requested | open | paused | closed | rejected | hidden
+/// (PENDING = chờ duyệt lần đầu, PUBLISHED = đang tuyển)
 enum JobPostStatus {
   DRAFT
   PENDING
+  CHANGES_REQUESTED
   PUBLISHED
+  PAUSED
   REJECTED
   HIDDEN
   CLOSED
 }
 
-enum WorkArrangement {
-  ONSITE
-  REMOTE
-  HYBRID
+/// Đơn vị trả lương của tin tuyển dụng
+enum SalaryUnit {
+  HOUR
+  SHIFT
+  DAY
+  WEEK
+  MONTH
+  TASK
+}
+
+/// Bản gửi duyệt: tin mới hay bản sửa của tin đang công khai
+enum JobRevisionKind {
+  NEW
+  EDIT
+}
+
+enum JobRevisionStatus {
+  PENDING
+  APPROVED
+  CHANGES_REQUESTED
+  REJECTED
+  WITHDRAWN
+}
+
+/// Mục đích tệp tải lên: logo công khai, giấy tờ xác minh riêng tư
+enum FilePurpose {
+  LOGO
+  VERIFICATION_DOCUMENT
 }
 
 enum SalaryType {
@@ -222,7 +248,10 @@ model User {
   passwordResetTokens PasswordResetToken[]
 
   reviewedVerificationRequests EmployerVerificationRequest[] @relation("VerificationReviewer")
-  reviewedJobPosts             JobPost[]                     @relation("JobPostReviewer")
+  decidedJobRevisions          JobPostRevision[]             @relation("JobRevisionDecider")
+  jobModerationLogs            JobModerationLog[]
+  files                        FileUpload[]
+  fileViews                    FileViewLog[]
   applicationChanges           ApplicationHistory[]          @relation("ApplicationHistoryActor")
   submittedReports             Report[]                      @relation("ReportReporter")
   handledReports               Report[]                      @relation("ReportHandler")
@@ -290,7 +319,8 @@ model PasswordResetToken {
 
 // ======================= MASTER DATA =======================
 
-/// Đơn vị hành chính dạng cây: Tỉnh/Thành phố (parent = null) → Phường/Xã
+/// Đơn vị hành chính dạng cây: Tỉnh/Thành phố (parent = null) → Quận/Huyện → Phường/Xã.
+/// Không xoá — chỉ tắt is_active. version dùng phát hiện sửa đồng thời.
 model Location {
   id        Int           @id @default(autoincrement())
   /// Mã đơn vị hành chính
@@ -298,6 +328,10 @@ model Location {
   name      String        @db.VarChar(150)
   level     LocationLevel
   parentId  Int?          @map("parent_id")
+  lat       Decimal?      @db.Decimal(9, 6)
+  lng       Decimal?      @db.Decimal(9, 6)
+  isActive  Boolean       @default(true) @map("is_active")
+  version   Int           @default(1)
   createdAt DateTime      @default(now()) @map("created_at")
   updatedAt DateTime      @updatedAt @map("updated_at")
 
@@ -305,6 +339,7 @@ model Location {
   children Location[] @relation("LocationHierarchy")
 
   employerProfiles      EmployerProfile[]
+  registeredEmployers   EmployerProfile[]             @relation("EmployerRegisteredLocation")
   verificationRequests  EmployerVerificationRequest[]
   jobPosts              JobPost[]
   studentPreferredAreas StudentPreferredArea[]
@@ -314,20 +349,26 @@ model Location {
   @@map("locations")
 }
 
-/// Ngành nghề
+/// Ngành nghề 2 cấp (ngành cha → ngành con). Không xoá — chỉ tắt is_active.
 model Industry {
   id          Int      @id @default(autoincrement())
   name        String   @unique @db.VarChar(100)
   slug        String   @unique @db.VarChar(120)
   description String?  @db.VarChar(500)
+  parentId    Int?     @map("parent_id")
+  sortOrder   Int      @default(0) @map("sort_order")
   isActive    Boolean  @default(true) @map("is_active")
+  version     Int      @default(1)
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
+  parent           Industry?         @relation("IndustryHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
+  children         Industry[]        @relation("IndustryHierarchy")
   employerProfiles EmployerProfile[]
   jobPosts         JobPost[]
 
   @@index([isActive])
+  @@index([parentId])
   @@map("industries")
 }
 
@@ -335,13 +376,98 @@ model Skill {
   id        Int      @id @default(autoincrement())
   name      String   @unique @db.VarChar(100)
   slug      String   @unique @db.VarChar(120)
+  isActive  Boolean  @default(true) @map("is_active")
+  version   Int      @default(1)
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
   students StudentSkill[]
   jobPosts JobPostSkill[]
 
+  @@index([isActive])
   @@map("skills")
+}
+
+/// Loại hình công việc (theo giờ, theo ca, cuối tuần…)
+model JobType {
+  id        Int      @id @default(autoincrement())
+  code      String   @unique @db.VarChar(50)
+  name      String   @unique @db.VarChar(100)
+  isActive  Boolean  @default(true) @map("is_active")
+  version   Int      @default(1)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  jobPosts JobPost[]
+
+  @@map("job_types")
+}
+
+/// Danh mục loại giấy tờ xác minh (Admin quản lý)
+model VerificationDocumentType {
+  id        Int      @id @default(autoincrement())
+  code      String   @unique @db.VarChar(50)
+  name      String   @unique @db.VarChar(100)
+  isActive  Boolean  @default(true) @map("is_active")
+  version   Int      @default(1)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("verification_document_types")
+}
+
+/// Danh mục lý do báo cáo vi phạm, mức nghiêm trọng 1–3
+model ReportReasonType {
+  id        Int      @id @default(autoincrement())
+  code      String   @unique @db.VarChar(50)
+  name      String   @unique @db.VarChar(100)
+  severity  Int      @default(1) @db.TinyInt
+  isActive  Boolean  @default(true) @map("is_active")
+  version   Int      @default(1)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("report_reasons")
+}
+
+// ======================= FILES =======================
+
+/// Tệp tải lên. Logo: công khai (uploads/public). Giấy tờ xác minh: riêng tư (uploads/private),
+/// chỉ xem qua link có hạn do server ký; mỗi lượt xem ghi vào file_view_logs.
+model FileUpload {
+  id           Int         @id @default(autoincrement())
+  ownerId      Int         @map("owner_id")
+  purpose      FilePurpose
+  originalName String      @map("original_name") @db.VarChar(255)
+  mimeType     String      @map("mime_type") @db.VarChar(100)
+  sizeBytes    Int         @map("size_bytes")
+  /// Đường dẫn tương đối trong thư mục uploads/
+  storageKey   String      @unique @map("storage_key") @db.VarChar(255)
+  createdAt    DateTime    @default(now()) @map("created_at")
+
+  owner                 User                           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  views                 FileViewLog[]
+  employerLogos         EmployerProfile[]
+  verificationDocuments EmployerVerificationDocument[]
+
+  @@index([ownerId, purpose])
+  @@map("files")
+}
+
+/// Nhật ký xem tài liệu riêng tư
+model FileViewLog {
+  id        Int      @id @default(autoincrement())
+  fileId    Int      @map("file_id")
+  userId    Int      @map("user_id")
+  ip        String?  @db.VarChar(64)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  file FileUpload @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  user User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([fileId, createdAt])
+  @@index([userId])
+  @@map("file_view_logs")
 }
 
 // ======================= STUDENTS =======================
@@ -425,31 +551,45 @@ model StudentSkill {
 // ======================= EMPLOYERS =======================
 
 model EmployerProfile {
-  id                 Int                        @id @default(autoincrement())
-  userId             Int                        @unique @map("user_id")
-  companyName        String                     @map("company_name") @db.VarChar(200)
-  employerType       EmployerType               @default(COMPANY) @map("employer_type")
-  industryId         Int?                       @map("industry_id")
-  taxCode            String?                    @unique @map("tax_code") @db.VarChar(20)
-  logoUrl            String?                    @map("logo_url") @db.VarChar(500)
-  website            String?                    @db.VarChar(255)
-  description        String?                    @db.Text
-  companySize        String?                    @map("company_size") @db.VarChar(50)
-  contactName        String?                    @map("contact_name") @db.VarChar(100)
-  contactPhone       String?                    @map("contact_phone") @db.VarChar(20)
-  contactEmail       String?                    @map("contact_email") @db.VarChar(191)
-  /// Phường/Xã (hoặc Tỉnh/Thành) nơi đặt trụ sở / cửa hàng
-  locationId         Int?                       @map("location_id")
+  id                  Int          @id @default(autoincrement())
+  userId              Int          @unique @map("user_id")
+  /// Tên hiển thị của đơn vị (API: displayName)
+  companyName         String       @map("company_name") @db.VarChar(200)
+  employerType        EmployerType @default(COMPANY) @map("employer_type")
+  industryId          Int?         @map("industry_id")
+  logoFileId          Int?         @map("logo_file_id")
+  website             String?      @db.VarChar(255)
+  description         String?      @db.Text
+  companySize         String?      @map("company_size") @db.VarChar(50)
+  /// Người đại diện (API: representativeName)
+  contactName         String?      @map("contact_name") @db.VarChar(100)
+  representativeTitle String?      @map("representative_title") @db.VarChar(100)
+  contactPhone        String?      @map("contact_phone") @db.VarChar(20)
+  contactEmail        String?      @map("contact_email") @db.VarChar(191)
+  /// Phường/Xã nơi đặt trụ sở / cửa hàng (địa chỉ hoạt động, tự khai)
+  locationId          Int?         @map("location_id")
   /// Số nhà, tên đường
-  address            String?                    @db.VarChar(255)
-  verificationStatus EmployerVerificationStatus @default(UNVERIFIED) @map("verification_status")
-  verifiedAt         DateTime?                  @map("verified_at")
-  createdAt          DateTime                   @default(now()) @map("created_at")
-  updatedAt          DateTime                   @updatedAt @map("updated_at")
+  address             String?      @db.VarChar(255)
+  /// Bản nháp wizard xác minh { step, data, savedAt } — không chứa số CCCD đầy đủ
+  verificationDraft   Json?        @map("verification_draft")
+
+  // ---- Thông tin pháp lý ĐÃ XÁC MINH (chỉ đổi khi Admin duyệt một lần gửi mới) ----
+  legalName            String?                    @map("legal_name") @db.VarChar(200)
+  taxCode              String?                    @unique @map("tax_code") @db.VarChar(20)
+  registeredLocationId Int?                       @map("registered_location_id")
+  registeredAddress    String?                    @map("registered_address") @db.VarChar(500)
+  verificationStatus   EmployerVerificationStatus @default(UNVERIFIED) @map("verification_status")
+  verifiedAt           DateTime?                  @map("verified_at")
+
+  version   Int      @default(1)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   user                 User                          @relation(fields: [userId], references: [id], onDelete: Cascade)
   industry             Industry?                     @relation(fields: [industryId], references: [id], onDelete: SetNull)
   location             Location?                     @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  registeredLocation   Location?                     @relation("EmployerRegisteredLocation", fields: [registeredLocationId], references: [id], onDelete: SetNull)
+  logoFile             FileUpload?                   @relation(fields: [logoFileId], references: [id], onDelete: SetNull)
   verificationRequests EmployerVerificationRequest[]
   jobPosts             JobPost[]
   reports              Report[]
@@ -465,25 +605,36 @@ model EmployerProfile {
 model EmployerVerificationRequest {
   id                Int @id @default(autoincrement())
   employerProfileId Int @map("employer_profile_id")
+  /// Lần gửi thứ mấy của NTD này (1, 2, …)
+  attempt           Int @default(1) @db.SmallInt
 
   // ---- Bản chụp thông tin đã khai (không thay đổi khi hồ sơ được sửa sau này) ----
-  companyName        String       @map("company_name") @db.VarChar(200)
-  employerType       EmployerType @map("employer_type")
-  taxCode            String?      @map("tax_code") @db.VarChar(20)
-  representativeName String?      @map("representative_name") @db.VarChar(100)
-  contactPhone       String?      @map("contact_phone") @db.VarChar(20)
-  contactEmail       String?      @map("contact_email") @db.VarChar(191)
-  locationId         Int?         @map("location_id")
-  address            String?      @db.VarChar(255)
-  note               String?      @db.VarChar(500)
+  /// Tên pháp lý (API: legalName)
+  companyName         String       @map("company_name") @db.VarChar(200)
+  employerType        EmployerType @map("employer_type")
+  taxCode             String?      @map("tax_code") @db.VarChar(20)
+  representativeName  String?      @map("representative_name") @db.VarChar(100)
+  representativeTitle String?      @map("representative_title") @db.VarChar(100)
+  /// Chỉ lưu 4 số cuối CCCD
+  idNumberLast4       String?      @map("id_number_last4") @db.Char(4)
+  contactPhone        String?      @map("contact_phone") @db.VarChar(20)
+  contactEmail        String?      @map("contact_email") @db.VarChar(191)
+  /// Phường/Xã của địa chỉ đăng ký
+  locationId          Int?         @map("location_id")
+  /// Số nhà, tên đường của địa chỉ đăng ký
+  address             String?      @db.VarChar(255)
+  note                String?      @db.VarChar(500)
 
   // ---- Kết quả duyệt ----
-  status          VerificationRequestStatus @default(PENDING)
-  rejectionReason String?                   @map("rejection_reason") @db.VarChar(500)
-  reviewedById    Int?                      @map("reviewed_by_id")
-  reviewedAt      DateTime?                 @map("reviewed_at")
-  submittedAt     DateTime                  @default(now()) @map("submitted_at")
-  updatedAt       DateTime                  @updatedAt @map("updated_at")
+  status         VerificationRequestStatus @default(PENDING)
+  decisionReason String?                   @map("decision_reason") @db.VarChar(1000)
+  fixGuidance    String?                   @map("fix_guidance") @db.VarChar(1000)
+  /// Các trường / giấy tờ Admin đánh dấu cần sửa, ví dụ ["legalName", "documents.business_license"]
+  flaggedFields  Json?                     @map("flagged_fields")
+  reviewedById   Int?                      @map("reviewed_by_id")
+  reviewedAt     DateTime?                 @map("reviewed_at")
+  submittedAt    DateTime                  @default(now()) @map("submitted_at")
+  updatedAt      DateTime                  @updatedAt @map("updated_at")
 
   employerProfile EmployerProfile                @relation(fields: [employerProfileId], references: [id], onDelete: Cascade)
   location        Location?                      @relation(fields: [locationId], references: [id], onDelete: SetNull)
@@ -491,82 +642,146 @@ model EmployerVerificationRequest {
   documents       EmployerVerificationDocument[]
 
   @@index([employerProfileId, submittedAt])
-  @@index([status])
+  @@index([status, submittedAt])
   @@index([reviewedById])
   @@map("employer_verification_requests")
 }
 
 /// Giấy tờ đính kèm của từng lần gửi xác minh
 model EmployerVerificationDocument {
-  id           Int                      @id @default(autoincrement())
-  requestId    Int                      @map("request_id")
-  documentType VerificationDocumentType @map("document_type")
-  fileUrl      String                   @map("file_url") @db.VarChar(500)
-  fileName     String                   @map("file_name") @db.VarChar(255)
-  mimeType     String?                  @map("mime_type") @db.VarChar(100)
-  /// Dung lượng file (bytes)
-  fileSize     Int?                     @map("file_size")
-  createdAt    DateTime                 @default(now()) @map("created_at")
+  id          Int      @id @default(autoincrement())
+  requestId   Int      @map("request_id")
+  /// Khoá giấy tờ theo loại hình, ví dụ business_license, representative_id, id_front
+  documentKey String   @map("document_key") @db.VarChar(50)
+  fileId      Int      @map("file_id")
+  createdAt   DateTime @default(now()) @map("created_at")
 
   request EmployerVerificationRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  file    FileUpload                  @relation(fields: [fileId], references: [id], onDelete: Restrict)
 
-  @@index([requestId])
+  @@unique([requestId, documentKey])
+  @@index([fileId])
   @@map("employer_verification_documents")
 }
 
 // ======================= JOB POSTS =======================
 
-/// Tin tuyển dụng (bản đang công khai)
+/// Tin tuyển dụng.
+/// Các cột nội dung giữ: bản nháp (khi chưa công khai) hoặc BẢN ĐANG CÔNG KHAI (khi đang tuyển / tạm dừng).
+/// Khi NTD sửa tin đang công khai, nội dung mới nằm ở working_copy (JSON) rồi gửi duyệt thành
+/// job_post_revisions (kind = EDIT); duyệt xong mới chép vào các cột → trang công khai vẫn hiện bản cũ trong lúc chờ.
 model JobPost {
-  id                 Int             @id @default(autoincrement())
-  employerProfileId  Int             @map("employer_profile_id")
-  industryId         Int             @map("industry_id")
-  title              String          @db.VarChar(200)
-  description        String          @db.Text
-  requirements       String?         @db.Text
-  benefits           String?         @db.Text
-  workArrangement    WorkArrangement @default(ONSITE) @map("work_arrangement")
-  /// true = giờ làm linh hoạt / thỏa thuận (có thể không khai báo job_post_schedules)
-  isScheduleFlexible Boolean         @default(false) @map("is_schedule_flexible")
-  salaryType         SalaryType      @default(HOURLY) @map("salary_type")
-  salaryMin          Decimal?        @map("salary_min") @db.Decimal(12, 0)
-  salaryMax          Decimal?        @map("salary_max") @db.Decimal(12, 0)
-  vacancies          Int             @default(1) @db.SmallInt
-  /// Phường/Xã (hoặc Tỉnh/Thành) nơi làm việc
-  locationId         Int             @map("location_id")
+  id                  Int           @id @default(autoincrement())
+  employerProfileId   Int           @map("employer_profile_id")
+  /// Cho phép trống khi còn là nháp
+  industryId          Int?          @map("industry_id")
+  jobTypeId           Int?          @map("job_type_id")
+  title               String        @default("") @db.VarChar(200)
+  description         String?       @db.Text
+  requirements        String?       @db.Text
+  benefits            String?       @db.Text
+  salaryNegotiable    Boolean       @default(false) @map("salary_negotiable")
+  salaryUnit          SalaryUnit    @default(HOUR) @map("salary_unit")
+  salaryMin           Decimal?      @map("salary_min") @db.Decimal(12, 0)
+  salaryMax           Decimal?      @map("salary_max") @db.Decimal(12, 0)
+  /// Hình thức trả lương, ví dụ "Trả cuối tuần qua chuyển khoản"
+  salaryNote          String?       @map("salary_note") @db.VarChar(200)
+  /// Số lượng cần tuyển
+  headcount           Int           @default(1) @map("vacancies") @db.SmallInt
+  /// true = dùng địa chỉ đơn vị (cột địa điểm được đồng bộ từ hồ sơ NTD)
+  useEmployerAddress  Boolean       @default(true) @map("use_employer_address")
+  /// Phường/Xã nơi làm việc
+  locationId          Int?          @map("location_id")
+  /// Tỉnh và Quận của nơi làm việc (lưu sẵn để lọc nhanh)
+  provinceId          Int?          @map("province_id")
+  districtId          Int?          @map("district_id")
   /// Số nhà, tên đường
-  address            String?         @db.VarChar(255)
-  deadline           DateTime?
-  status             JobPostStatus   @default(PENDING)
-  rejectionReason    String?         @map("rejection_reason") @db.VarChar(500)
-  reviewedById       Int?            @map("reviewed_by_id")
-  reviewedAt         DateTime?       @map("reviewed_at")
-  publishedAt        DateTime?       @map("published_at")
-  closedAt           DateTime?       @map("closed_at")
-  viewCount          Int             @default(0) @map("view_count")
-  createdAt          DateTime        @default(now()) @map("created_at")
-  updatedAt          DateTime        @updatedAt @map("updated_at")
+  workAddress         String?       @map("address") @db.VarChar(255)
+  scheduleNote        String?       @map("schedule_note") @db.VarChar(300)
+  /// Hạn nộp hồ sơ (ngày)
+  applicationDeadline DateTime?     @map("deadline") @db.Date
+  contactName         String?       @map("contact_name") @db.VarChar(100)
+  contactPhone        String?       @map("contact_phone") @db.VarChar(20)
+  contactEmail        String?       @map("contact_email") @db.VarChar(191)
+  status              JobPostStatus @default(DRAFT)
+  /// Nội dung đang sửa của tin đã công khai (chưa gửi duyệt)
+  workingCopy         Json?         @map("working_copy")
+  /// Chuỗi không dấu để tìm kiếm (tiêu đề, ngành, tên NTD)
+  searchText          String        @default("") @map("search_text") @db.VarChar(600)
+  isFeatured          Boolean       @default(false) @map("is_featured")
+  publishedAt         DateTime?     @map("published_at")
+  closedAt            DateTime?     @map("closed_at")
+  closedReason        String?       @map("closed_reason") @db.VarChar(500)
+  viewCount           Int           @default(0) @map("view_count")
+  version             Int           @default(1)
+  createdAt           DateTime      @default(now()) @map("created_at")
+  updatedAt           DateTime      @updatedAt @map("updated_at")
 
-  employerProfile EmployerProfile   @relation(fields: [employerProfileId], references: [id], onDelete: Cascade)
-  industry        Industry          @relation(fields: [industryId], references: [id], onDelete: Restrict)
-  location        Location          @relation(fields: [locationId], references: [id], onDelete: Restrict)
-  reviewedBy      User?             @relation("JobPostReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  employerProfile EmployerProfile    @relation(fields: [employerProfileId], references: [id], onDelete: Cascade)
+  industry        Industry?          @relation(fields: [industryId], references: [id], onDelete: Restrict)
+  jobType         JobType?           @relation(fields: [jobTypeId], references: [id], onDelete: Restrict)
+  location        Location?          @relation(fields: [locationId], references: [id], onDelete: Restrict)
   skills          JobPostSkill[]
   schedules       JobPostSchedule[]
+  revisions       JobPostRevision[]
+  moderationLogs  JobModerationLog[]
   savedBy         SavedJob[]
   applications    Application[]
   matchScores     JobMatchScore[]
   reports         Report[]
 
-  @@index([status, deadline])
+  @@index([status, applicationDeadline])
   @@index([status, publishedAt])
+  @@index([status, isFeatured])
   @@index([employerProfileId, status])
   @@index([industryId])
+  @@index([jobTypeId])
   @@index([locationId])
-  @@index([salaryType])
-  @@index([title])
-  @@index([reviewedById])
+  @@index([provinceId, districtId])
+  @@index([salaryUnit, salaryMin])
+  @@index([searchText])
   @@map("job_posts")
+}
+
+/// Bản gửi duyệt của tin: tin mới (NEW) hoặc bản sửa tin đang công khai (EDIT).
+/// Mỗi tin có tối đa 1 bản PENDING tại một thời điểm. data = nội dung tin dạng JSON (định dạng API).
+model JobPostRevision {
+  id          Int               @id @default(autoincrement())
+  jobPostId   Int               @map("job_post_id")
+  kind        JobRevisionKind
+  status      JobRevisionStatus @default(PENDING)
+  data        Json
+  submittedAt DateTime          @default(now()) @map("submitted_at")
+  decidedAt   DateTime?         @map("decided_at")
+  decidedById Int?              @map("decided_by_id")
+
+  jobPost   JobPost @relation(fields: [jobPostId], references: [id], onDelete: Cascade)
+  decidedBy User?   @relation("JobRevisionDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+
+  @@index([jobPostId, status])
+  @@index([status, kind, submittedAt])
+  @@map("job_post_revisions")
+}
+
+/// Lịch sử kiểm duyệt / thao tác trên tin.
+/// action: submit | submit_revision | withdraw | approve | request_changes | reject | hide | unhide
+model JobModerationLog {
+  id        Int      @id @default(autoincrement())
+  jobPostId Int      @map("job_post_id")
+  action    String   @db.VarChar(30)
+  actorId   Int?     @map("actor_id")
+  /// Tên người thực hiện tại thời điểm thao tác
+  actorName String   @map("actor_name") @db.VarChar(200)
+  reason    String?  @db.VarChar(1000)
+  /// Các mục cần sửa (khi yêu cầu chỉnh sửa), ví dụ ["salary", "description"]
+  sections  Json?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  jobPost JobPost @relation(fields: [jobPostId], references: [id], onDelete: Cascade)
+  actor   User?   @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([jobPostId, createdAt])
+  @@map("job_moderation_logs")
 }
 
 /// Kỹ năng yêu cầu của tin

@@ -100,6 +100,41 @@ import { authenticate, authorize } from '../../middlewares/auth.middleware.js';
 router.get('/', authenticate, authorize('admin'), controller.list); // req.user = { id, role }
 ```
 
+## Đợt 1 — Tin tuyển dụng công khai
+
+Khớp đặc tả API trong prompt UI Đợt 1 và dữ liệu giả lập ở `frontend/src/mocks/`. Chi tiết từng API: Swagger `/api-docs`.
+
+```powershell
+npx prisma migrate deploy   # migration 20261116120000_dot1_catalog_verification_jobs
+npm run prisma:seed         # vai trò + danh mục (ngành, kỹ năng, loại hình, giấy tờ, lý do báo cáo, khu vực 3 cấp)
+npm run seed:demo           # (tuỳ chọn) tài khoản demo + 51 tin; mật khẩu Demo1234
+npm run test:dot1           # kiểm thử luồng Đợt 1 với CSDL trong .env (tự dọn dữ liệu tạm)
+```
+
+Tài khoản demo: `admin@demo.vn` · `ntd@demo.vn` (chưa xác minh) · `ntd2@demo.vn` (đã xác minh) · `ntd-cho@demo.vn` (đang chờ duyệt xác minh) · `sv@demo.vn`.
+
+Frontend dùng backend thật cho Đợt 1: trong `frontend/.env` để `VITE_MOCK_PATHS=` (trống).
+
+| Nhóm | API |
+| --- | --- |
+| Tệp | `POST /files` (multipart `file`, `purpose`: `logo` \| `verification_document`) · `GET /files/:id/view-url` · `GET /files/:id/content?expires&sig` |
+| Danh mục (Admin) | `GET/POST /admin/catalog/:type` · `PATCH /admin/catalog/:type/:id` · `GET /admin/catalog/:type/check-name` · `POST /admin/catalog/locations/import[?dryRun=true]` |
+| Danh mục (công khai) | `GET /catalog/:type?parentId=&q=` |
+| NTD | `GET/PUT /employer/profile` · `GET /employer/overview` · `GET /employer/verification` · `PUT /employer/verification/draft` · `POST /employer/verification/submit` |
+| Admin xác minh | `GET /admin/verifications` · `GET /admin/verifications/:id` · `POST /admin/verifications/:id/decision` |
+| Tin của NTD | `GET/POST /employer/jobs` · `GET/PUT/DELETE /employer/jobs/:id` · `PATCH …/quick` · `POST …/submit` · `…/withdraw-revision` · `…/status` · `…/duplicate` |
+| Admin kiểm duyệt | `GET /admin/moderation/jobs?tab=` · `GET /admin/moderation/jobs/:id` · `POST /admin/moderation/jobs/:id/decision` |
+| Công khai | `GET /jobs` · `GET /jobs/count-without` · `GET /jobs/:id` (404 / 410 `{ reason, title }`) · `GET /jobs/:id/similar` · `GET /employers/:slug` · `GET /employers/:slug/jobs` · `GET /home` |
+
+Quy ước chung:
+
+- Lỗi theo từng ô: `422 { code: 'VALIDATION_ERROR', fields: { tenTruong: 'thông báo' } }` (gửi xác minh thiếu giấy tờ có thêm `missingDocuments`).
+- Sửa đồng thời: bản ghi có `version`; sai version → `409 VERSION_CONFLICT { currentVersion }`.
+- Tìm kiếm không phân biệt dấu / hoa thường (server chuẩn hoá chuỗi).
+- Tệp ≤ 10 MB, loại tệp kiểm tra theo **nội dung** (không tin Content-Type). Logo công khai tại `/uploads/public/…`; giấy tờ xác minh nằm ở `uploads/private/`, chỉ xem qua link có chữ ký, hết hạn sau `FILE_VIEW_URL_TTL_SECONDS`, mỗi lần cấp link ghi vào `file_view_logs`.
+- Không lưu số CCCD đầy đủ — chỉ 4 số cuối.
+- Sửa tin đang tuyển: nội dung mới nằm ở `working_copy` → gửi duyệt thành `job_post_revisions` (kind `EDIT`); trang công khai vẫn hiện bản cũ tới khi Admin duyệt.
+
 ## Cấu trúc
 
 ```

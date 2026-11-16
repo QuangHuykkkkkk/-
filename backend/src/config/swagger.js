@@ -41,7 +41,16 @@ export const swaggerSpec = swaggerJsdoc({
       },
       // Đường dẫn tương đối: dùng được với mọi host/cổng đang chạy server
       servers: [{ url: '/api/v1', description: 'Server hiện tại' }],
-      tags: [{ name: 'Auth', description: 'Đăng ký, xác thực email, đăng nhập, phiên, quên mật khẩu' }],
+      tags: [
+        { name: 'Auth', description: 'Đăng ký, xác thực email, đăng nhập, phiên, quên mật khẩu' },
+        { name: 'Files', description: 'Tải tệp lên, link xem tài liệu riêng tư (Đợt 1)' },
+        { name: 'Catalog', description: 'Danh mục: ngành, kỹ năng, khu vực, loại hình, giấy tờ, lý do báo cáo (Đợt 1 — Bước 1)' },
+        { name: 'Employer', description: 'Hồ sơ đơn vị, tổng quan, xác minh NTD (Đợt 1 — Bước 2)' },
+        { name: 'Admin - Verification', description: 'Admin duyệt xác minh NTD (Đợt 1 — Bước 2.4)' },
+        { name: 'Employer - Jobs', description: 'Tạo / sửa / quản lý tin tuyển dụng (Đợt 1 — Bước 3)' },
+        { name: 'Admin - Moderation', description: 'Admin kiểm duyệt tin (Đợt 1 — Bước 3.4)' },
+        { name: 'Public', description: 'Tìm việc, chi tiết việc làm, trang NTD, trang chủ (Đợt 1 — Bước 4)' },
+      ],
       components: {
         securitySchemes: {
           bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
