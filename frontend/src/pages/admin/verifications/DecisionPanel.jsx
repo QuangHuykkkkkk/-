@@ -26,6 +26,14 @@ export default function DecisionPanel({ detail, onDecide, approveSignal }) {
   const [reasonError, setReasonError] = useState('');
   const [confirm, setConfirm] = useState(null); // { action }
 
+  // Mở form lý do → cuộn form vào vùng nhìn thấy (thanh quyết định có thể đang cuộn bên trong) và đặt focus ô lý do
+  const formRef = useRef(null);
+  useEffect(() => {
+    if (!mode) return;
+    formRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    document.getElementById(`${formId}-reason`)?.focus({ preventScroll: true });
+  }, [mode, formId]);
+
   // Đổi hồ sơ → xoá form
   useEffect(() => {
     setMode(null);
@@ -116,7 +124,7 @@ export default function DecisionPanel({ detail, onDecide, approveSignal }) {
         </div>
 
         {mode && (
-          <form className="mt-3 border-top pt-3" onSubmit={submitForm} noValidate>
+          <form ref={formRef} className="mt-3 border-top pt-3" onSubmit={submitForm} noValidate>
             <h3 className="h6">{mode === 'reject' ? t.reject : t.needsMoreInfo}</h3>
             <div className="mb-2 d-flex flex-wrap gap-1" role="group" aria-label={vi.confirm.reasonPresets}>
               {t.reasonPresets.map((preset) => (

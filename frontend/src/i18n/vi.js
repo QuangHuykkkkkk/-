@@ -191,7 +191,7 @@ const vi = {
     toastErrorMsg: 'Không lưu được. Vui lòng thử lại.',
     toastUndoMsg: 'Đã bỏ lưu việc làm.',
     toastUndone: 'Đã hoàn tác.',
-    session: 'Phiên đăng nhập (mock)',
+    session: 'Phiên đăng nhập',
     sessionText:
       'Làm access token hiện tại mất hiệu lực rồi gửi 3 request /auth/me cùng lúc: interceptor chỉ được gọi /auth/refresh một lần.',
     sessionRun: 'Chạy thử',

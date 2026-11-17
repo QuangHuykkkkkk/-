@@ -1,9 +1,21 @@
-# Frontend — Đợt 0: Nền tảng giao diện
+# Frontend — Việc Làm SV (Đợt 0 + Đợt 1)
 
 ReactJS 18 + Vite + JavaScript (ES6+) + React Router DOM v6 + Axios + Bootstrap 5.3 + Bootstrap Icons + CSS thuần.
 Không dùng TypeScript, Tailwind, Sass hay thư viện state/form/data-fetching bên ngoài.
 
 ## Chạy dự án
+
+Giao diện luôn gọi **backend thật** (`backend/`), không còn dữ liệu giả lập. Chạy backend trước:
+
+```powershell
+cd backend
+npx prisma migrate deploy
+npm run prisma:seed      # vai trò + danh mục (ngành, kỹ năng, khu vực…)
+npm run seed:demo        # (tuỳ chọn) tài khoản demo + 51 tin; mật khẩu Demo1234
+npm run dev              # http://localhost:5000
+```
+
+Rồi chạy frontend:
 
 ```powershell
 cd frontend
@@ -19,20 +31,17 @@ npm run build        # build production vào dist/
 | Biến | Ý nghĩa |
 | --- | --- |
 | `VITE_API_URL` | Địa chỉ REST API, ví dụ `http://localhost:5000/api/v1` |
-| `VITE_USE_MOCK` | `false` (mặc định) = gọi backend thật; `true` = dùng API giả lập trong `src/mocks/mockAdapter.js` (chỉ để làm giao diện khi chưa có backend) |
 
-| `VITE_MOCK_PATHS` | Khi `VITE_USE_MOCK=false`: các API có đường dẫn bắt đầu bằng các tiền tố này vẫn dùng giả lập (backend chưa làm). Mặc định `/admin/catalog,/catalog,/files`. Xoá tiền tố khi backend đã có API tương ứng. |
+Tài khoản demo (sau `npm run seed:demo`, mật khẩu `Demo1234`): `admin@demo.vn` · `ntd@demo.vn` (chưa xác minh) · `ntd2@demo.vn` (đã xác minh) · `ntd-cho@demo.vn` (đang chờ duyệt xác minh) · `sv@demo.vn`. Danh sách API Đợt 1: [backend/README.md](../backend/README.md) và Swagger `http://localhost:5000/api-docs`.
 
 ### Đợt 1 — Bước 1: Danh mục
 
 - **`/admin/danh-muc`** (Admin): tab Ngành nghề · Kỹ năng · Khu vực · Loại hình công việc · Loại giấy tờ xác minh · Lý do báo cáo. Tab, ô tìm kiếm, bộ lọc, số trang và tỉnh/quận đang chọn đều nằm trên URL.
 - **Thành phần chọn danh mục** (`src/components/catalog/`): `LocationPicker`, `IndustrySelect`, `SkillPicker`, `JobTypeSelect`, `DocumentTypeSelect` — tự gọi `/catalog/:type` và cache trong bộ nhớ (`catalogCache.js`). Xem thử ở `/kitchen-sink`.
-- Dữ liệu giả lập: `src/mocks/catalogData.js`, API giả lập: `src/mocks/catalogMock.js`. Tình huống thử:
-  - Tìm kiếm `loi` ở trang quản trị → lỗi máy chủ (alert + "Thử lại").
-  - Sửa ngành **Bán hàng** → lần lưu đầu luôn gặp `409 VERSION_CONFLICT` ("Dữ liệu đã được người khác cập nhật" + "Tải lại").
+- API: `src/api/catalogApi.js`. Thử:
   - Thêm tên trùng khác dấu/hoa thường (ví dụ `phuc vu`) → cảnh báo ngay khi gõ, server từ chối khi lưu.
+  - Sửa cùng một mục ở hai tab trình duyệt: tab lưu sau gặp `409 VERSION_CONFLICT` ("Dữ liệu đã được người khác cập nhật" + "Tải lại").
   - Nhập CSV khu vực: tiêu đề `code,name,parent_code,level`, ví dụ dòng `26743,Phường Tân Định,760,ward`.
-- Dữ liệu giả lập nằm trong bộ nhớ: tải lại trang (F5) sẽ về dữ liệu ban đầu.
 
 ### Đợt 1 — Bước 2: Hồ sơ đơn vị, xác minh NTD, duyệt xác minh
 
@@ -43,9 +52,8 @@ npm run build        # build production vào dist/
 | `/ntd/xac-minh` | NTD | Wizard 4 bước (tự lưu nháp mỗi khi chuyển bước) hoặc trang trạng thái + lịch sử các lần gửi |
 | `/admin/xac-minh`, `/admin/xac-minh/:id` | Admin | Hàng đợi duyệt xác minh: danh sách · nội dung · thanh quyết định; phím tắt J/K/A; Hoàn tác trong 5 giây |
 
-- API giả lập: `src/mocks/verificationMock.js` (hồ sơ, xác minh, hàng đợi Admin), `src/mocks/filesMock.js` (`POST /files`, `GET /files/:id/view-url`). Giấy tờ mẫu trong hàng đợi là ảnh SVG / PDF sinh tự động.
-- Thử trọn luồng trong **một phiên** (không F5): NTD gửi xác minh → đăng xuất, đăng nhập Admin → quyết định → đăng xuất, đăng nhập NTD → thấy kết quả.
-- Lưu hồ sơ với tên đơn vị `Thử xung đột` → `409 VERSION_CONFLICT` ("Dữ liệu đã được người khác cập nhật" + "Tải lại").
+- API: `src/api/employerApi.js`, `src/api/adminVerificationApi.js`, `src/api/filesApi.js` (`POST /files`; giấy tờ riêng tư chỉ xem qua `GET /files/:id/view-url` — link có chữ ký, có hạn).
+- Thử trọn luồng: `ntd@demo.vn` gửi xác minh → `admin@demo.vn` quyết định ở `/admin/xac-minh` → NTD thấy kết quả ở `/ntd` và `/ntd/xac-minh`.
 - Thành phần mới dùng lại được: `FileDropzone`, `RadioCardGroup`, `AppModal`, `ReviewQueueLayout`, `DocumentViewer`; hook `useUnsavedChanges`, `useDeferredActions`.
 
 ### Đợt 1 — Bước 3: Tin tuyển dụng và kiểm duyệt tin
@@ -56,12 +64,11 @@ npm run build        # build production vào dist/
 | `/ntd/tin/moi`, `/ntd/tin/:id/sua` | NTD | Soạn tin 7 nhóm: mục lục dính có dấu tích (≥ 992px) / thanh thao tác dính đáy (mobile), tự lưu nháp mỗi 30 giây và khi chuyển nhóm, xem trước toàn màn hình, panel kiểm tra lỗi trước khi gửi, cảnh báo từ khoá nhạy cảm |
 | `/admin/kiem-duyet-tin`, `/admin/kiem-duyet-tin/:id` | Admin | Kiểm duyệt tin: 5 tab, cảnh báo tự động, bản sửa xem "Chỉ phần thay đổi" / "Toàn bộ", thẻ NTD, lịch sử; Phê duyệt · Yêu cầu chỉnh sửa · Từ chối · Ẩn / Bỏ ẩn; J/K/A; Hoàn tác 5 giây |
 
-- API giả lập: `src/mocks/jobsMock.js`. Hàm gọi API: `src/api/employerJobsApi.js`, `src/api/adminModerationApi.js`.
-- Mặc định NTD `ntd@demo.vn` **chưa xác minh** nên nút "Gửi duyệt" bị khoá. Để thử gửi duyệt khi chạy mock: mở console trình duyệt, gõ `window.__mock.verifyEmployer()` rồi chuyển trang (không F5).
+- API: `src/api/employerJobsApi.js`, `src/api/adminModerationApi.js`.
+- `ntd@demo.vn` **chưa xác minh** nên nút "Gửi duyệt" bị khoá; dùng `ntd2@demo.vn` (đã xác minh) hoặc để Admin duyệt xác minh trước.
 - Tin đang tuyển / tạm dừng: sửa nội dung tạo bản sửa chờ duyệt (bản công khai vẫn hiển thị); **Số lượng** và **Hạn nộp** đổi được ngay bằng nút "Lưu ngay" (không cần duyệt lại).
-- Lưu tin có tiêu đề `Thử xung đột` → `409 VERSION_CONFLICT` ("Dữ liệu đã được người khác cập nhật" + "Tải lại").
+- Sửa cùng một tin ở hai tab: tab lưu sau gặp `409 VERSION_CONFLICT` ("Dữ liệu đã được người khác cập nhật" + "Tải lại").
 - Danh sách từ khoá nhạy cảm và các ngưỡng (tự lưu, hạn nộp tối đa 90 ngày, lương giờ thấp, số kỹ năng) nằm trong `src/config.js` (`SENSITIVE_KEYWORDS`, `JOB_CONFIG`).
-- Khi chạy backend thật, thêm `/admin/moderation` vào `VITE_MOCK_PATHS` (đã có trong `.env.example`); `/employer` đã bao gồm các API tin của NTD.
 
 ### Đợt 1 — Bước 4: Trang công khai
 
@@ -72,15 +79,15 @@ npm run build        # build production vào dist/
 | `/viec-lam/:slugId` | Chi tiết việc làm (`JobDetailView` mode `public`); sai slug tự chuyển đúng slug; tin đóng / ẩn / hết hạn / không tồn tại → "Tin không còn nhận hồ sơ" + 3 việc tương tự |
 | `/nha-tuyen-dung/:slug` | Trang NTD: ảnh bìa, khối "Thông tin đã xác minh" (MST che số giữa) tách khỏi "Giới thiệu", lưới tin đang tuyển |
 
-- API giả lập: `src/mocks/publicMock.js`, dùng chung dữ liệu với `jobsMock.js` (41 tin đang tuyển ở Hà Nội, Đà Nẵng, TP. HCM, hơn 10 ngành; có tin hết hạn, bị ẩn, đã đóng; NTD đã và chưa xác minh). Tin Admin vừa duyệt hiện ngay ở trang công khai trong cùng phiên.
+- API: `src/api/publicApi.js`. Tin Admin vừa duyệt hiện ngay ở trang công khai.
 - Chuyển đổi URL ↔ bộ lọc ↔ tham số API: `src/utils/jobSearch.js`. Ví dụ: `/viec-lam?q=phuc+vu&tinh=79&nganh=3,5&luong-don-vi=hour&luong-tu=25000&khung-gio=toi,cuoi-tuan&xac-minh=1`.
+  - Khung giờ chọn nhanh và lịch tự chọn (`lich=1.1800-2200` trên URL) gửi chung trong tham số `slots` của `GET /jobs`: `slots=toi,1@18:00-22:00`.
+  - Nhóm lọc khu vực khi gọi `GET /jobs/count-without` có tên `filter=area`.
 - Nút Ứng tuyển / Lưu: khách → `/dang-nhap?next=…` (có câu ngữ cảnh); sinh viên → trang "Sắp có" (Đợt 1); NTD / Admin không thấy hai nút này.
-- Tình huống thử: tìm từ khoá `loi-may-chu` → lỗi máy chủ; mở `/?mock-home-loi=1` → API trang chủ lỗi.
-- Khi chạy backend thật: `/jobs`, `/employers`, `/home` đã có trong `VITE_MOCK_PATHS` của `.env.example`.
 
 ### Đăng ký và đăng nhập
 
-Mặc định giao diện gọi trực tiếp backend (`backend/`). Cần chạy backend trước (`npm run dev` trong `backend`, đã chạy `npm run prisma:seed`), sau đó:
+Cần chạy backend trước (xem mục "Chạy dự án"), sau đó:
 
 1. Vào `/dang-ky`, chọn vai trò, nhập email và mật khẩu.
 2. Nhập mã OTP 6 số gửi tới email (khi backend chưa cấu hình SMTP, mã được in ra console của backend).
@@ -98,9 +105,6 @@ src/
   api/
     client.js            Axios instance + interceptor (gắn token, refresh khi 401, chuẩn hoá lỗi)
     authApi.js           các hàm gọi API xác thực
-  mocks/
-    mockAdapter.js       giả lập API khi VITE_USE_MOCK=true
-    demoData.js          dữ liệu giả cho JobCard/WeekGrid
   context/
     AuthContext.jsx      <AuthProvider> — phiên đăng nhập
     auth-context.js, toast-context.js   đối tượng createContext
@@ -112,7 +116,7 @@ src/
   pages/
     auth/                RegisterPage, VerifyEmailPage, LoginPage, ForgotPasswordPage, ResetPasswordPage (+ ô nhập dùng chung)
     errors/              ForbiddenPage, NotFoundPage, ServerErrorPage, LockedPage, JobGonePage
-    HomePage.jsx, WelcomePage.jsx, ComingSoonPage.jsx, KitchenSinkPage.jsx
+    HomePage.jsx, WelcomePage.jsx, ComingSoonPage.jsx, KitchenSinkPage.jsx (+ kitchenSinkData.js: dữ liệu mẫu chỉ để minh hoạ giao diện)
   utils/                 format.js, status.js, validators.js, slug.js, bootstrap.js
   i18n/vi.js             toàn bộ chuỗi tiếng Việt
   styles/theme.css       design tokens
@@ -196,9 +200,9 @@ Các mục menu chưa có trang sẽ rơi vào route `*` của khu vực và hi�
 - Khi tải ứng dụng, `AuthProvider` gọi `/auth/me` để khôi phục phiên và hiện màn hình chờ trong lúc đó.
 - Lỗi API được chuẩn hoá thành `{ status, code, message, data }` (`status = 0` là lỗi mạng).
 
-## Tắt mock khi đã có backend
+## Kết nối backend
 
-1. Đặt `VITE_USE_MOCK=false` và `VITE_API_URL` trỏ tới backend **trong file `.env`** (Vite ưu tiên file `.env` hơn biến đặt trên dòng lệnh), rồi chạy lại `npm run dev`.
-2. Backend trong `backend/` đã cài đặt đủ các endpoint ở mục B3 — xem [backend/README.md](../backend/README.md). Nhớ chạy `npm run prisma:seed` ở backend (tạo vai trò; thêm tài khoản demo nếu cần). Khi chưa cấu hình SMTP, mã OTP và liên kết đặt lại mật khẩu được in ra console của backend.
-3. `authApi.js` chấp nhận cả response thô (`{ accessToken, user }`) lẫn dạng bọc `{ success, message, data }`.
-4. Backend phải bật CORS cho `http://localhost:5173` với `credentials: true` để cookie refresh token hoạt động.
+1. `VITE_API_URL` trong file `.env` trỏ tới backend (Vite ưu tiên file `.env` hơn biến đặt trên dòng lệnh); đổi xong chạy lại `npm run dev`.
+2. Khi backend chưa cấu hình SMTP, mã OTP và liên kết đặt lại mật khẩu được in ra console của backend.
+3. Backend phải bật CORS cho địa chỉ frontend (`CLIENT_URL`, mặc định `http://localhost:5173`) với `credentials: true` để cookie refresh token hoạt động.
+4. Response dạng bọc `{ success, message, data }` được `src/api/unwrap.js` tự bóc.

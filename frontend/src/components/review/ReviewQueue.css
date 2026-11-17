@@ -6,6 +6,11 @@
 .queue-sticky {
   position: sticky;
   top: calc(var(--app-topbar-h) + 1rem);
+  /* Thanh quyết định không cao quá màn hình: khi mở form lý do thì cuộn bên trong,
+     nút "Gửi quyết định" luôn với tới được */
+  max-height: calc(100vh - var(--app-topbar-h) - 2rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .queue-item {

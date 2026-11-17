@@ -134,6 +134,13 @@ export const toSearchParams = (filters) => {
   return params;
 };
 
+/** Mã khung giờ gửi API: chip ("toi") và khung tự chọn ("1@18:00-22:00") */
+const slotTokens = (filters) => [...filters.slots, ...filters.calendar.map((s) => `${s.dayOfWeek}@${s.start}-${s.end}`)];
+
+/** Tên nhóm lọc ở frontend → tên tham số filter của GET /jobs/count-without */
+const COUNT_FILTER_NAMES = { location: 'area' };
+export const countFilterName = (group) => COUNT_FILTER_NAMES[group] ?? group;
+
 /** Bộ lọc → tham số GET /jobs */
 export const toApiParams = (filters, pageSize = 12) => {
   const params = {
@@ -144,8 +151,8 @@ export const toApiParams = (filters, pageSize = 12) => {
     salaryUnit: filters.salaryUnit ?? undefined,
     salaryFrom: filters.salaryUnit ? filters.salaryFrom ?? undefined : undefined,
     salaryTo: filters.salaryUnit ? filters.salaryTo ?? undefined : undefined,
-    slots: filters.slots.length ? filters.slots.join(',') : undefined,
-    calendar: filters.calendar.length ? encodeCalendar(filters.calendar) : undefined,
+    // Khung giờ chọn nhanh + lịch tự chọn gộp chung vào slots: "toi,cuoi-tuan,1@18:00-22:00"
+    slots: slotTokens(filters).length ? slotTokens(filters).join(',') : undefined,
     skills: filters.skills.length ? filters.skills.join(',') : undefined,
     minDaysLeft: filters.deadline ? MIN_DAYS_LEFT : undefined,
     verified: filters.verified ? 1 : undefined,

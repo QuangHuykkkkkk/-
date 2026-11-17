@@ -1,5 +1,5 @@
 /**
- * Dữ liệu giả để minh hoạ JobCard và WeekGrid ở trang chủ tạm và /kitchen-sink.
+ * Dữ liệu mẫu để minh hoạ JobCard và WeekGrid ở trang /kitchen-sink (chỉ dùng cho giao diện, không gọi API).
  * Hạn nộp tính tương đối theo ngày hiện tại để luôn thấy đủ các biến thể.
  */
 
