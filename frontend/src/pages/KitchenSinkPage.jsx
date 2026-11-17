@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import * as authApi from '../api/authApi';
-import { setAccessToken } from '../api/client';
+import { sessionStats, setAccessToken } from '../api/client';
 import DocumentTypeSelect from '../components/catalog/DocumentTypeSelect';
 import IndustrySelect from '../components/catalog/IndustrySelect';
 import JobTypeSelect from '../components/catalog/JobTypeSelect';
@@ -16,13 +16,12 @@ import Pagination from '../components/common/Pagination';
 import StatusBadge from '../components/common/StatusBadge';
 import VerifiedBadge from '../components/common/VerifiedBadge';
 import WeekGrid from '../components/common/WeekGrid';
-import { STORAGE_KEYS, USE_MOCK } from '../config';
+import { STORAGE_KEYS } from '../config';
 import useAuth from '../hooks/useAuth';
 import useDocumentTitle from '../hooks/useDocumentTitle';
 import useToast from '../hooks/useToast';
 import vi from '../i18n/vi';
-import { DEMO_AVAILABILITY, DEMO_JOB_SCHEDULE, DEMO_JOBS } from '../mocks/demoData';
-import { invalidateMockAccessTokens, mockStats } from '../mocks/mockAdapter';
+import { DEMO_AVAILABILITY, DEMO_JOB_SCHEDULE, DEMO_JOBS } from './kitchenSinkData';
 import { getStatuses, STATUS_TABLE } from '../utils/status';
 
 const k = vi.kitchenSink;
@@ -75,12 +74,12 @@ export default function KitchenSinkPage() {
 
   const runSessionTest = async () => {
     setSessionRunning(true);
-    const before = mockStats.refreshCalls;
-    invalidateMockAccessTokens();
+    const before = sessionStats.refreshCalls;
+    // Token sai chữ ký → backend trả 401 cho cả 3 request → client chỉ được gọi /auth/refresh một lần
     setAccessToken('expired-token');
     const results = await Promise.allSettled([authApi.getMe(), authApi.getMe(), authApi.getMe()]);
     const ok = results.filter((r) => r.status === 'fulfilled').length;
-    setSessionResult(k.sessionResult(mockStats.refreshCalls - before, ok));
+    setSessionResult(k.sessionResult(sessionStats.refreshCalls - before, ok));
     setSessionRunning(false);
   };
 
@@ -340,21 +339,19 @@ export default function KitchenSinkPage() {
         </div>
       </Section>
 
-      {USE_MOCK && (
-        <Section title={k.session}>
-          <p className="small text-body-secondary">{k.sessionText}</p>
-          <button type="button" className="btn btn-outline-primary" onClick={runSessionTest} disabled={!user || sessionRunning}>
-            {sessionRunning && <span className="spinner-border spinner-border-sm me-2" aria-hidden="true" />}
-            {k.sessionRun}
-          </button>
-          {!user && <p className="small text-body-secondary mt-2 mb-0">{k.sessionNeedLogin}</p>}
-          {sessionResult && (
-            <div className="alert alert-info small mt-2 mb-0" role="status">
-              {sessionResult}
-            </div>
-          )}
-        </Section>
-      )}
+      <Section title={k.session}>
+        <p className="small text-body-secondary">{k.sessionText}</p>
+        <button type="button" className="btn btn-outline-primary" onClick={runSessionTest} disabled={!user || sessionRunning}>
+          {sessionRunning && <span className="spinner-border spinner-border-sm me-2" aria-hidden="true" />}
+          {k.sessionRun}
+        </button>
+        {!user && <p className="small text-body-secondary mt-2 mb-0">{k.sessionNeedLogin}</p>}
+        {sessionResult && (
+          <div className="alert alert-info small mt-2 mb-0" role="status">
+            {sessionResult}
+          </div>
+        )}
+      </Section>
 
       <Section title={k.errorPages}>
         <div className="d-flex flex-wrap gap-2">

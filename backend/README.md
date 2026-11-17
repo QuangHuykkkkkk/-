@@ -102,7 +102,7 @@ router.get('/', authenticate, authorize('admin'), controller.list); // req.user 
 
 ## Đợt 1 — Tin tuyển dụng công khai
 
-Khớp đặc tả API trong prompt UI Đợt 1 và dữ liệu giả lập ở `frontend/src/mocks/`. Chi tiết từng API: Swagger `/api-docs`.
+Khớp đặc tả API trong prompt UI Đợt 1; frontend gọi trực tiếp các API này (không còn dữ liệu giả lập). Chi tiết từng API: Swagger `/api-docs`.
 
 ```powershell
 npx prisma migrate deploy   # migration 20261116120000_dot1_catalog_verification_jobs
@@ -113,7 +113,7 @@ npm run test:dot1           # kiểm thử luồng Đợt 1 với CSDL trong .en
 
 Tài khoản demo: `admin@demo.vn` · `ntd@demo.vn` (chưa xác minh) · `ntd2@demo.vn` (đã xác minh) · `ntd-cho@demo.vn` (đang chờ duyệt xác minh) · `sv@demo.vn`.
 
-Frontend dùng backend thật cho Đợt 1: trong `frontend/.env` để `VITE_MOCK_PATHS=` (trống).
+Frontend chỉ cần `VITE_API_URL` trong `frontend/.env` trỏ tới backend (ví dụ `http://localhost:5000/api/v1`).
 
 | Nhóm | API |
 | --- | --- |

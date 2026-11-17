@@ -1,7 +1,6 @@
 import axios from 'axios';
-import { API_URL, MOCK_PATHS, USE_MOCK } from '../config';
+import { API_URL } from '../config';
 import vi from '../i18n/vi';
-import { mockAdapter } from '../mocks/mockAdapter';
 import unwrap from './unwrap';
 
 /**
@@ -15,16 +14,10 @@ const client = axios.create({
   timeout: 15000,
 });
 
-if (USE_MOCK) {
-  client.defaults.adapter = mockAdapter;
-} else if (MOCK_PATHS.length) {
-  // Chế độ lai: API chưa có ở backend (theo VITE_MOCK_PATHS) dùng mock, còn lại gọi backend thật
-  const realAdapter = axios.getAdapter(axios.defaults.adapter);
-  client.defaults.adapter = (config) =>
-    MOCK_PATHS.some((prefix) => (config.url ?? '').startsWith(prefix)) ? mockAdapter(config) : realAdapter(config);
-}
-
 let accessToken = null;
+
+/** Số lần đã gọi /auth/refresh (trang /kitchen-sink dùng để kiểm tra "nhiều 401 chỉ refresh một lần") */
+export const sessionStats = { refreshCalls: 0 };
 let sessionExpiredHandler = null;
 let refreshPromise = null;
 
@@ -72,6 +65,7 @@ export const normalizeError = (error) => {
 };
 
 const refreshAccessToken = async () => {
+  sessionStats.refreshCalls += 1;
   const response = await client.post('/auth/refresh');
   const body = unwrap(response);
   setAccessToken(body.accessToken);

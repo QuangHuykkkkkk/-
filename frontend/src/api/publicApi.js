@@ -1,4 +1,5 @@
 import client from './client';
+import { countFilterName } from '../utils/jobSearch';
 import unwrap from './unwrap';
 
 /** API công khai (không cần đăng nhập) — Đợt 1 Bước 4 */
@@ -6,7 +7,8 @@ import unwrap from './unwrap';
 export const searchJobs = (params) => client.get('/jobs', { params }).then(unwrap);
 
 /** Số việc khi bỏ một nhóm lọc (gợi ý khi không có kết quả) */
-export const countJobsWithout = (filter, params) => client.get('/jobs/count-without', { params: { ...params, filter } }).then(unwrap);
+export const countJobsWithout = (group, params) =>
+  client.get('/jobs/count-without', { params: { ...params, filter: countFilterName(group) } }).then(unwrap);
 
 export const getPublicJob = (id) => client.get(`/jobs/${id}`).then(unwrap);
 

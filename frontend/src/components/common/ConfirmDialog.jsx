@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import vi from '../../i18n/vi';
 import { disposeOverlay, Modal } from '../../utils/bootstrap';
 
@@ -94,7 +95,10 @@ export default function ConfirmDialog({
     }
   };
 
-  return (
+
+  // Render thẳng vào <body>: nếu nằm trong khối position: sticky/fixed/transform (ví dụ thanh quyết định dính
+  // của hàng đợi duyệt), hộp thoại bị kẹt dưới lớp nền tối .modal-backdrop của Bootstrap và không bấm được.
+  return createPortal(
     <div ref={ref} className="modal fade" tabIndex={-1} aria-labelledby={titleId} aria-hidden="true">
       <div className="modal-dialog modal-dialog-centered">
         <div className="modal-content">
@@ -162,6 +166,7 @@ export default function ConfirmDialog({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
