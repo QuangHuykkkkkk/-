@@ -6,6 +6,7 @@ import { swaggerSpec } from './config/swagger.js';
 import path from 'node:path';
 import { PUBLIC_DIR, UPLOAD_ROOT } from './config/uploads.js';
 import { errorHandler, notFound } from './middlewares/error.middleware.js';
+import { applyRouter, studentApplicationRouter } from './modules/applications/application.routes.js';
 import authRoutes from './modules/auth/auth.routes.js';
 import { adminCatalogRouter, publicCatalogRouter } from './modules/catalog/catalog.routes.js';
 import employerRoutes from './modules/employers/employer.routes.js';
@@ -13,6 +14,7 @@ import fileRoutes from './modules/files/file.routes.js';
 import employerJobRoutes from './modules/jobs/employerJob.routes.js';
 import publicJobRoutes from './modules/jobs/job.routes.js';
 import moderationRoutes from './modules/jobs/moderation.routes.js';
+import studentRoutes from './modules/students/student.routes.js';
 import verificationRoutes from './modules/verifications/verification.routes.js';
 
 const app = express();
@@ -70,6 +72,12 @@ app.use('/api/v1/admin/verifications', verificationRoutes);
 app.use('/api/v1/admin/moderation/jobs', moderationRoutes);
 app.use('/api/v1/employer/jobs', employerJobRoutes);
 app.use('/api/v1/employer', employerRoutes);
+
+// Đợt 2 — sinh viên: hồ sơ, lịch rảnh, ứng tuyển, đơn ứng tuyển, việc đã lưu
+app.use('/api/v1/student/applications', studentApplicationRouter);
+app.use('/api/v1/student', studentRoutes);
+app.use('/api/v1', applyRouter);
+
 app.use('/api/v1', publicJobRoutes);
 
 app.use(notFound);

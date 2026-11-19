@@ -3,8 +3,8 @@ import { fileURLToPath } from 'node:url';
 
 /**
  * Tệp tải lên (Đợt 1).
- *  - uploads/public/  : logo — phục vụ tĩnh tại /uploads/public/...
- *  - uploads/private/ : giấy tờ xác minh — KHÔNG phục vụ tĩnh, chỉ xem qua link có chữ ký, có hạn.
+ *  - uploads/public/  : logo, ảnh đại diện — phục vụ tĩnh tại /uploads/public/...
+ *  - uploads/private/ : giấy tờ xác minh, CV — KHÔNG phục vụ tĩnh, chỉ xem qua link có chữ ký, có hạn.
  */
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -14,7 +14,11 @@ export const PRIVATE_DIR = 'private';
 
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
-/** purpose (API) → quy tắc */
+/**
+ * purpose (API) → quy tắc. roles: vai trò được tải loại tệp này (không khai báo = mọi người dùng đã đăng nhập).
+ *  - avatar (Đợt 2): ảnh đại diện sinh viên, công khai
+ *  - cv (Đợt 2): CV sinh viên, chỉ PDF, riêng tư
+ */
 export const UPLOAD_RULES = Object.freeze({
   logo: { db: 'LOGO', visibility: PUBLIC_DIR, mimeTypes: ['image/jpeg', 'image/png', 'image/webp'] },
   verification_document: {
@@ -22,6 +26,16 @@ export const UPLOAD_RULES = Object.freeze({
     visibility: PRIVATE_DIR,
     mimeTypes: ['application/pdf', 'image/jpeg', 'image/png'],
   },
+  avatar: { db: 'AVATAR', visibility: PUBLIC_DIR, mimeTypes: ['image/jpeg', 'image/png', 'image/webp'], roles: ['student'] },
+  cv: { db: 'CV', visibility: PRIVATE_DIR, mimeTypes: ['application/pdf'], roles: ['student'] },
+});
+
+/** Tên loại tệp trong thông báo lỗi */
+export const MIME_LABELS = Object.freeze({
+  'image/jpeg': 'JPG',
+  'image/png': 'PNG',
+  'image/webp': 'WebP',
+  'application/pdf': 'PDF',
 });
 
 export const MIME_EXTENSIONS = Object.freeze({

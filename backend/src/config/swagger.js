@@ -50,6 +50,9 @@ export const swaggerSpec = swaggerJsdoc({
         { name: 'Employer - Jobs', description: 'Tạo / sửa / quản lý tin tuyển dụng (Đợt 1 — Bước 3)' },
         { name: 'Admin - Moderation', description: 'Admin kiểm duyệt tin (Đợt 1 — Bước 3.4)' },
         { name: 'Public', description: 'Tìm việc, chi tiết việc làm, trang NTD, trang chủ (Đợt 1 — Bước 4)' },
+        { name: 'Student - Profile', description: 'Hồ sơ, CV, kinh nghiệm, khu vực / ngành mong muốn, quyền riêng tư, lịch rảnh (Đợt 2 — Bước 1)' },
+        { name: 'Student - Applications', description: 'Ứng tuyển, đơn ứng tuyển, chi tiết đơn, rút hồ sơ (Đợt 2 — Bước 2, 3)' },
+        { name: 'Student - Saved jobs', description: 'Việc đã lưu (Đợt 2 — Bước 4)' },
       ],
       components: {
         securitySchemes: {

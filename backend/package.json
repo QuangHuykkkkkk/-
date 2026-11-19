@@ -13,8 +13,10 @@
     "prisma:seed": "prisma db seed",
     "prisma:studio": "prisma studio",
     "seed:demo": "node prisma/seed-demo.js",
+    "seed:dot2": "node prisma/seed-dot2.js",
     "test:auth": "node --env-file=.env tests/auth.api.test.js",
-    "test:dot1": "node --env-file=.env tests/dot1.api.test.js"
+    "test:dot1": "node --env-file=.env tests/dot1.api.test.js",
+    "test:dot2": "node --env-file=.env tests/dot2.api.test.js"
   },
   "prisma": {
     "seed": "node prisma/seed.js"

@@ -52,12 +52,6 @@ enum LocationLevel {
   WARD
 }
 
-enum SkillLevel {
-  BEGINNER
-  INTERMEDIATE
-  ADVANCED
-}
-
 /// Loại hình đơn vị. API: company | household | individual (STORE = hộ kinh doanh)
 enum EmployerType {
   COMPANY
@@ -124,6 +118,16 @@ enum JobRevisionStatus {
 enum FilePurpose {
   LOGO
   VERIFICATION_DOCUMENT
+  /// Ảnh đại diện sinh viên (công khai)
+  AVATAR
+  /// CV sinh viên (PDF, riêng tư)
+  CV
+}
+
+/// Khi nào NTD thấy SĐT/email của sinh viên. API: on_apply | on_interview
+enum ContactSharePolicy {
+  ON_APPLY
+  ON_INTERVIEW
 }
 
 enum SalaryType {
@@ -133,6 +137,8 @@ enum SalaryType {
   NEGOTIABLE
 }
 
+/// API: applied | reviewing | interviewing | offered | hired | rejected | withdrawn | offer_declined
+/// (SUBMITTED = applied; SHORTLISTED hiển thị như reviewing)
 enum ApplicationStatus {
   SUBMITTED
   REVIEWING
@@ -142,6 +148,7 @@ enum ApplicationStatus {
   HIRED
   REJECTED
   WITHDRAWN
+  OFFER_DECLINED
 }
 
 enum InterviewMode {
@@ -362,10 +369,11 @@ model Industry {
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
-  parent           Industry?         @relation("IndustryHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
-  children         Industry[]        @relation("IndustryHierarchy")
-  employerProfiles EmployerProfile[]
-  jobPosts         JobPost[]
+  parent             Industry?                  @relation("IndustryHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
+  children           Industry[]                 @relation("IndustryHierarchy")
+  employerProfiles   EmployerProfile[]
+  jobPosts           JobPost[]
+  interestedStudents StudentPreferredIndustry[]
 
   @@index([isActive])
   @@index([parentId])
@@ -449,6 +457,8 @@ model FileUpload {
   views                 FileViewLog[]
   employerLogos         EmployerProfile[]
   verificationDocuments EmployerVerificationDocument[]
+  studentAvatars        StudentProfile[]
+  studentCvs            StudentCv[]
 
   @@index([ownerId, purpose])
   @@map("files")
@@ -472,36 +482,102 @@ model FileViewLog {
 
 // ======================= STUDENTS =======================
 
+/// Hồ sơ sinh viên. Họ tên và SĐT nằm ở bảng users (full_name, phone).
 model StudentProfile {
-  id           Int       @id @default(autoincrement())
-  userId       Int       @unique @map("user_id")
-  dateOfBirth  DateTime? @map("date_of_birth") @db.Date
-  gender       Gender?
-  school       String?   @db.VarChar(150)
-  major        String?   @db.VarChar(150)
-  studentCode  String?   @map("student_code") @db.VarChar(30)
-  yearOfStudy  Int?      @map("year_of_study") @db.TinyInt
-  address      String?   @db.VarChar(255)
-  bio          String?   @db.Text
-  cvUrl        String?   @map("cv_url") @db.VarChar(500)
-  cvFileName   String?   @map("cv_file_name") @db.VarChar(255)
-  cvUploadedAt DateTime? @map("cv_uploaded_at")
-  createdAt    DateTime  @default(now()) @map("created_at")
-  updatedAt    DateTime  @updatedAt @map("updated_at")
+  id                    Int                @id @default(autoincrement())
+  userId                Int                @unique @map("user_id")
+  dateOfBirth           DateTime?          @map("date_of_birth") @db.Date
+  gender                Gender?
+  school                String?            @db.VarChar(150)
+  major                 String?            @db.VarChar(150)
+  studentCode           String?            @map("student_code") @db.VarChar(30)
+  yearOfStudy           Int?               @map("year_of_study") @db.TinyInt
+  address               String?            @db.VarChar(255)
+  bio                   String?            @db.Text
+  avatarFileId          Int?               @map("avatar_file_id")
+  /// Email liên hệ (trống = dùng email đăng nhập)
+  contactEmail          String?            @map("contact_email") @db.VarChar(191)
+  /// LinkedIn, portfolio…
+  onlineProfileUrl      String?            @map("online_profile_url") @db.VarChar(500)
+  contactSharePolicy    ContactSharePolicy @default(ON_INTERVIEW) @map("contact_share_policy")
+  /// Lần cuối lưu lịch rảnh (nhắc kiểm tra lại theo học kỳ)
+  availabilityUpdatedAt DateTime?          @map("availability_updated_at")
+  version               Int                @default(1)
+  createdAt             DateTime           @default(now()) @map("created_at")
+  updatedAt             DateTime           @updatedAt @map("updated_at")
 
-  user           User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  skills         StudentSkill[]
-  preferredAreas StudentPreferredArea[]
-  availabilities StudentAvailability[]
-  savedJobs      SavedJob[]
-  applications   Application[]
-  matchScores    JobMatchScore[]
+  user                User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  avatarFile          FileUpload?                @relation(fields: [avatarFileId], references: [id], onDelete: SetNull)
+  skills              StudentSkill[]
+  preferredAreas      StudentPreferredArea[]
+  preferredIndustries StudentPreferredIndustry[]
+  availabilities      StudentAvailability[]
+  experiences         StudentExperience[]
+  cvs                 StudentCv[]
+  savedJobs           SavedJob[]
+  applications        Application[]
+  matchScores         JobMatchScore[]
 
   @@index([school])
   @@map("student_profiles")
 }
 
-/// Khu vực làm việc mong muốn (Tỉnh/Thành hoặc Phường/Xã)
+/// Ngành quan tâm (tối đa 5)
+model StudentPreferredIndustry {
+  studentProfileId Int      @map("student_profile_id")
+  industryId       Int      @map("industry_id")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  studentProfile StudentProfile @relation(fields: [studentProfileId], references: [id], onDelete: Cascade)
+  industry       Industry       @relation(fields: [industryId], references: [id], onDelete: Restrict)
+
+  @@id([studentProfileId, industryId])
+  @@index([industryId])
+  @@map("student_preferred_industries")
+}
+
+/// Kinh nghiệm làm việc / hoạt động (CLB, tình nguyện…)
+model StudentExperience {
+  id               Int      @id @default(autoincrement())
+  studentProfileId Int      @map("student_profile_id")
+  role             String   @db.VarChar(100)
+  organization     String   @db.VarChar(150)
+  /// 'YYYY-MM'
+  startMonth       String   @map("start_month") @db.Char(7)
+  /// 'YYYY-MM'; null khi đang làm
+  endMonth         String?  @map("end_month") @db.Char(7)
+  isCurrent        Boolean  @default(false) @map("is_current")
+  description      String?  @db.VarChar(1000)
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  studentProfile StudentProfile @relation(fields: [studentProfileId], references: [id], onDelete: Cascade)
+
+  @@index([studentProfileId])
+  @@map("student_experiences")
+}
+
+/// CV của sinh viên. Không xoá — chỉ lưu trữ (archived_at) để các đơn đã gửi vẫn mở được CV cũ.
+model StudentCv {
+  id               Int       @id @default(autoincrement())
+  studentProfileId Int       @map("student_profile_id")
+  fileId           Int       @map("file_id")
+  title            String    @db.VarChar(150)
+  isDefault        Boolean   @default(false) @map("is_default")
+  archivedAt       DateTime? @map("archived_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  studentProfile StudentProfile @relation(fields: [studentProfileId], references: [id], onDelete: Cascade)
+  file           FileUpload     @relation(fields: [fileId], references: [id], onDelete: Restrict)
+  applications   Application[]
+
+  @@index([studentProfileId, archivedAt])
+  @@index([fileId])
+  @@map("student_cvs")
+}
+
+/// Khu vực làm việc mong muốn (Quận/Huyện, tối đa 5)
 model StudentPreferredArea {
   studentProfileId Int      @map("student_profile_id")
   locationId       Int      @map("location_id")
@@ -535,10 +611,11 @@ model StudentAvailability {
 }
 
 model StudentSkill {
-  studentProfileId Int        @map("student_profile_id")
-  skillId          Int        @map("skill_id")
-  level            SkillLevel @default(BEGINNER)
-  createdAt        DateTime   @default(now()) @map("created_at")
+  studentProfileId Int      @map("student_profile_id")
+  skillId          Int      @map("skill_id")
+  /// Mức tự đánh giá 1–5 (tuỳ chọn)
+  level            Int?     @db.TinyInt
+  createdAt        DateTime @default(now()) @map("created_at")
 
   studentProfile StudentProfile @relation(fields: [studentProfileId], references: [id], onDelete: Cascade)
   skill          Skill          @relation(fields: [skillId], references: [id], onDelete: Cascade)
@@ -827,6 +904,7 @@ model SavedJob {
 
   @@id([studentProfileId, jobPostId])
   @@index([jobPostId])
+  @@index([studentProfileId, createdAt])
   @@map("saved_jobs")
 }
 
@@ -852,27 +930,56 @@ model JobMatchScore {
 
 // ======================= APPLICATIONS =======================
 
+/// Đơn ứng tuyển. Lưu BẢN CHỤP hồ sơ, CV, lịch rảnh và nội dung tin tại lúc nộp —
+/// sửa hồ sơ / sửa tin về sau không làm thay đổi đơn đã gửi.
 model Application {
-  id               Int               @id @default(autoincrement())
-  jobPostId        Int               @map("job_post_id")
-  studentProfileId Int               @map("student_profile_id")
-  coverLetter      String?           @map("cover_letter") @db.Text
-  /// Bản sao đường dẫn CV tại thời điểm ứng tuyển
-  cvUrl            String?           @map("cv_url") @db.VarChar(500)
-  status           ApplicationStatus @default(SUBMITTED)
-  appliedAt        DateTime          @default(now()) @map("applied_at")
-  updatedAt        DateTime          @updatedAt @map("updated_at")
+  id                    Int                @id @default(autoincrement())
+  jobPostId             Int                @map("job_post_id")
+  studentProfileId      Int                @map("student_profile_id")
+  /// = 1 khi đơn còn hiệu lực, NULL khi đã kết thúc (rút / không phù hợp / từ chối đề nghị).
+  /// Unique (tin, sinh viên, active_slot) → mỗi tin chỉ có 1 đơn còn hiệu lực, nộp lại được sau khi kết thúc.
+  activeSlot            Int?               @map("active_slot") @db.TinyInt
+  /// Lời nhắn cho NTD (API: coverMessage)
+  coverLetter           String?            @map("cover_letter") @db.Text
+  /// CV đã chọn (null = chỉ dùng hồ sơ trực tuyến)
+  cvId                  Int?               @map("cv_id")
+  /// { fullName, contactEmail, phone, avatarUrl, dateOfBirth, onlineProfileUrl, schoolName, major, bio, skills, experiences, availability, cv }
+  profileSnapshot       Json               @map("profile_snapshot")
+  /// Nội dung tin tại lúc nộp (định dạng API, đã kèm tên danh mục / địa chỉ)
+  jobSnapshot           Json               @map("job_snapshot")
+  /// Cài đặt chia sẻ liên hệ tại lúc nộp
+  contactSharePolicy    ContactSharePolicy @default(ON_INTERVIEW) @map("contact_share_policy")
+  /// Điểm phù hợp 0–100 tại lúc nộp (null = hồ sơ thiếu dữ liệu)
+  matchScore            Decimal?           @map("match_score") @db.Decimal(5, 2)
+  matchDetail           Json?              @map("match_detail")
+  /// Khoá chống trùng do client gửi (header Idempotency-Key)
+  idempotencyKey        String?            @map("idempotency_key") @db.VarChar(64)
+  status                ApplicationStatus  @default(SUBMITTED)
+  statusChangedAt       DateTime           @default(now()) @map("status_changed_at")
+  /// Lần cuối sinh viên mở chi tiết đơn
+  studentSeenAt         DateTime?          @map("student_seen_at")
+  withdrawnAt           DateTime?          @map("withdrawn_at")
+  withdrawReason        String?            @map("withdraw_reason") @db.VarChar(500)
+  rejectionReason       String?            @map("rejection_reason") @db.VarChar(500)
+  /// NTD chọn chia sẻ lý do từ chối với sinh viên
+  rejectionReasonShared Boolean            @default(false) @map("rejection_reason_shared")
+  version               Int                @default(1)
+  appliedAt             DateTime           @default(now()) @map("applied_at")
+  updatedAt             DateTime           @updatedAt @map("updated_at")
 
   jobPost        JobPost              @relation(fields: [jobPostId], references: [id], onDelete: Cascade)
   studentProfile StudentProfile       @relation(fields: [studentProfileId], references: [id], onDelete: Cascade)
+  cv             StudentCv?           @relation(fields: [cvId], references: [id], onDelete: SetNull)
   histories      ApplicationHistory[]
   interviews     Interview[]
   offers         JobOffer[]
 
-  /// Mỗi sinh viên chỉ ứng tuyển 1 lần cho 1 tin
-  @@unique([jobPostId, studentProfileId])
+  @@unique([jobPostId, studentProfileId, activeSlot])
+  @@unique([studentProfileId, idempotencyKey])
   @@index([studentProfileId, status])
+  @@index([studentProfileId, statusChangedAt])
   @@index([jobPostId, status])
+  @@index([cvId])
   @@index([appliedAt])
   @@map("applications")
 }
@@ -882,8 +989,13 @@ model ApplicationHistory {
   applicationId Int                @map("application_id")
   fromStatus    ApplicationStatus? @map("from_status")
   toStatus      ApplicationStatus  @map("to_status")
+  /// Lý do (rút đơn, từ chối…)
   note          String?            @db.VarChar(500)
   changedById   Int?               @map("changed_by_id")
+  /// student | employer | system
+  actorRole     String             @default("system") @map("actor_role") @db.VarChar(20)
+  /// Tên người thực hiện tại thời điểm thao tác
+  actorName     String?            @map("actor_name") @db.VarChar(200)
   createdAt     DateTime           @default(now()) @map("created_at")
 
   application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)

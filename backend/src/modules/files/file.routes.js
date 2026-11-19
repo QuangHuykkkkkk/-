@@ -10,8 +10,8 @@ import * as fileController from './file.controller.js';
  * /files:
  *   post:
  *     tags: [Files]
- *     summary: Tải tệp lên (logo công khai / giấy tờ xác minh riêng tư)
- *     description: Tối đa 10 MB. Logo nhận JPG/PNG/WebP; giấy tờ nhận PDF/JPG/PNG (kiểm tra theo nội dung tệp). Giấy tờ có url = null.
+ *     summary: Tải tệp lên (logo, ảnh đại diện công khai / giấy tờ xác minh, CV riêng tư)
+ *     description: "Tối đa 10 MB, kiểm tra loại tệp theo nội dung. logo, avatar: JPG/PNG/WebP (công khai, có url). verification_document: PDF/JPG/PNG. cv: chỉ PDF. Tệp riêng tư có url = null — xem qua /files/{id}/view-url. avatar và cv chỉ sinh viên tải được (403)."
  *     security: [{ bearerAuth: [] }]
  *     requestBody:
  *       required: true
@@ -22,7 +22,7 @@ import * as fileController from './file.controller.js';
  *             required: [file, purpose]
  *             properties:
  *               file: { type: string, format: binary }
- *               purpose: { type: string, enum: [logo, verification_document] }
+ *               purpose: { type: string, enum: [logo, verification_document, avatar, cv] }
  *     responses:
  *       201:
  *         content:

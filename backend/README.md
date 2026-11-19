@@ -135,6 +135,43 @@ Quy ước chung:
 - Không lưu số CCCD đầy đủ — chỉ 4 số cuối.
 - Sửa tin đang tuyển: nội dung mới nằm ở `working_copy` → gửi duyệt thành `job_post_revisions` (kind `EDIT`); trang công khai vẫn hiện bản cũ tới khi Admin duyệt.
 
+## Đợt 2 — Sinh viên ứng tuyển được
+
+Khớp đặc tả API trong prompt UI Đợt 2 (Bước 1–4). Chi tiết từng API: Swagger `/api-docs` (nhóm **Student - …**).
+
+```powershell
+npx prisma migrate deploy   # migration 20261119090000_dot2_student_applications
+npx prisma generate
+npm run seed:dot2           # (tuỳ chọn, sau seed:demo) hồ sơ + 9 đơn đủ 8 trạng thái cho sv@demo.vn; thêm sv-moi@demo.vn (hồ sơ trống)
+npm run test:dot2           # kiểm thử luồng Đợt 2 với CSDL trong .env (tự dọn dữ liệu tạm)
+```
+
+| Nhóm | API |
+| --- | --- |
+| Tệp | `POST /files` thêm `purpose`: `avatar` (ảnh, công khai) · `cv` (chỉ PDF, riêng tư) — chỉ sinh viên |
+| Hồ sơ | `GET /student/profile` · `PATCH /student/profile/basic` · `…/education` · `…/bio` · `PUT /student/profile/skills` |
+| Kinh nghiệm | `POST /student/experiences` · `PUT/DELETE /student/experiences/:id` |
+| CV | `POST /student/cvs` · `PATCH /student/cvs/:id` · `POST /student/cvs/:id/archive` · `…/restore` |
+| Khác | `PUT /student/preferences` · `PATCH /student/privacy` · `GET/PUT /student/availability` · `GET /student/overview` · `GET /catalog/schools?q=` |
+| Ứng tuyển | `GET /jobs/:id/apply-eligibility` · `GET /jobs/:id/apply-preview` · `POST /applications` (header `Idempotency-Key`) |
+| Đơn của tôi | `GET /student/applications?tab=&q=&sort=&page=` · `GET /student/applications/:id` · `POST …/:id/seen` · `POST …/:id/withdraw` |
+| Việc đã lưu | `GET /student/saved-jobs/ids` · `GET /student/saved-jobs?q=&filter=&sort=&page=` · `PUT/DELETE /student/saved-jobs/:jobId` · `POST /student/saved-jobs/bulk-delete` |
+
+Quy ước và nguyên tắc nghiệp vụ:
+
+- Mọi API sửa hồ sơ trả về **toàn bộ hồ sơ** như `GET /student/profile` (kèm `completeness` và `version` mới). `basic`, `education`, `bio` bắt buộc gửi `version` (sai → `409 VERSION_CONFLICT`).
+- Mức hoàn thiện do server tính (`config/students.js` → `COMPLETENESS_ITEMS`, tổng trọng số 100); `missing[].section` là thẻ cần cuộn tới.
+- **CV không xoá được, chỉ lưu trữ.** Luôn có đúng một CV mặc định trong các CV đang dùng (tối đa 5 → `422 MAX_CVS`).
+- **Lịch rảnh** lưu cả lịch một lần; khung chồng nhau → `422 OVERLAP { slots }`; ca qua đêm gửi thành 2 khung (`22:00–23:59` + `00:00–02:00` hôm sau). `isStale = true` khi cập nhật lần cuối quá 120 ngày.
+- **Bản chụp:** khi nộp, đơn lưu `profile_snapshot` (hồ sơ, kỹ năng, kinh nghiệm, lịch rảnh, CV) và `job_snapshot` (nội dung tin). Chi tiết đơn trả `snapshot`, `jobRevision`; `job.hasNewerRevision` cho biết tin đã sửa sau khi nộp.
+- **Không trùng đơn:** cột `active_slot` (= 1 khi đơn còn hiệu lực, NULL khi đã kết thúc) + unique `(job_post_id, student_profile_id, active_slot)` → CSDL chặn 2 đơn còn hiệu lực cho cùng một tin, nộp lại được sau khi rút / bị từ chối / từ chối đề nghị (`STUDENT_CONFIG.allowReapplyAfter…`).
+- **Chống bấm hai lần / mất mạng:** cùng `Idempotency-Key` → trả lại đơn đã tạo (`200 { replayed: true }`), không tạo đơn mới.
+- **Rút hồ sơ** chỉ khi `applied` / `reviewing`; trạng thái vừa đổi → `409 TRANSITION_NOT_ALLOWED { currentStatus }`. Frontend dựa vào `allowedActions` (`withdraw`, `reapply`), không tự suy ra.
+- Trạng thái đơn (API): `applied | reviewing | interviewing | offered | hired | rejected | withdrawn | offer_declined` (`SHORTLISTED` trong CSDL hiển thị là `reviewing`).
+- Điểm phù hợp (`services/schedule.js` → `computeMatch`) chỉ để tham khảo; `null` khi hồ sơ chưa có lịch rảnh hoặc kỹ năng.
+- `GET /jobs`, `/home`, `/jobs/:id/similar`, `/employers/:slug/jobs` nhận token sinh viên (không bắt buộc): thẻ tin có thêm `applied`, `saved`; `/jobs`, `/home` có thêm `appliedJobIds`, `savedJobIds`.
+- Ứng tuyển / rút đơn tạo thông báo cho NTD (`link: /ntd/tin/:jobId/ung-vien` — màn hình làm ở Đợt 3).
+
 ## Cấu trúc
 
 ```

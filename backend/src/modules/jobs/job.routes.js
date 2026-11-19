@@ -1,15 +1,19 @@
 import { Router } from 'express';
+import { optionalAuthenticate } from '../../middlewares/auth.middleware.js';
 import * as controller from './job.controller.js';
 
 /**
  * API công khai (Đợt 1 — Bước 4) — không cần đăng nhập.
  * Chỉ trả tin Đang tuyển và còn hạn.
+ * Gửi kèm token sinh viên (không bắt buộc): mỗi thẻ tin có thêm applied, saved; /jobs và /home có thêm
+ * appliedJobIds, savedJobIds (Đợt 2).
  *
  * @openapi
  * /jobs:
  *   get:
  *     tags: [Public]
  *     summary: Tìm việc (lọc, sắp xếp, phân trang ở server; tìm không dấu)
+ *     description: "Có token sinh viên: mỗi thẻ có applied, saved; data có appliedJobIds, savedJobIds."
  *     parameters:
  *       - { in: query, name: q, schema: { type: string } }
  *       - { in: query, name: province, description: id tỉnh, schema: { type: integer } }
@@ -88,12 +92,12 @@ import * as controller from './job.controller.js';
  */
 const router = Router();
 
-router.get('/jobs', controller.search);
+router.get('/jobs', optionalAuthenticate, controller.search);
 router.get('/jobs/count-without', controller.countWithout);
-router.get('/jobs/:id/similar', controller.similar);
+router.get('/jobs/:id/similar', optionalAuthenticate, controller.similar);
 router.get('/jobs/:id', controller.detail);
-router.get('/employers/:slug/jobs', controller.employerJobs);
+router.get('/employers/:slug/jobs', optionalAuthenticate, controller.employerJobs);
 router.get('/employers/:slug', controller.employerPage);
-router.get('/home', controller.home);
+router.get('/home', optionalAuthenticate, controller.home);
 
 export default router;
