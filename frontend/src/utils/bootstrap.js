@@ -5,7 +5,7 @@
  */
 import bootstrapBundle from 'bootstrap/dist/js/bootstrap.bundle.min.js';
 
-export const { Modal, Offcanvas, ScrollSpy, Toast, Tooltip } = bootstrapBundle;
+export const { Modal, Offcanvas, Popover, ScrollSpy, Toast, Tooltip } = bootstrapBundle;
 
 /** Thời gian chuyển cảnh dài nhất của Modal/Offcanvas (ms) + dự phòng */
 const TRANSITION_MS = 500;
@@ -29,7 +29,13 @@ const resetBody = () => {
  */
 export const disposeOverlay = (instance, element) => {
   if (!instance) return;
-  const busy = element?.classList.contains('show') || instance._isShown || instance._isTransitioning;
+  // Offcanvas (5.3) đánh dấu chuyển cảnh bằng lớp .showing / .hiding thay cho _isTransitioning
+  const busy =
+    element?.classList.contains('show') ||
+    element?.classList.contains('showing') ||
+    element?.classList.contains('hiding') ||
+    instance._isShown ||
+    instance._isTransitioning;
   if (!busy) {
     instance.dispose();
     return;

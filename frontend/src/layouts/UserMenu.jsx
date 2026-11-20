@@ -67,6 +67,12 @@ export default function UserMenu({ items }) {
             <Link className="dropdown-item d-flex align-items-center gap-2" to={item.to}>
               <i className={`bi ${item.icon}`} aria-hidden="true" />
               {item.label}
+              {item.badge > 0 && (
+                <span className="badge rounded-pill text-bg-primary ms-auto">
+                  {item.badge}
+                  <span className="visually-hidden"> {vi.applications.unseenLabel}</span>
+                </span>
+              )}
             </Link>
           </li>
         ))}

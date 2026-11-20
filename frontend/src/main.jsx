@@ -10,6 +10,7 @@ import router from './app/router';
 import { ToastProvider } from './components/common/ToastHost';
 import { STORAGE_KEYS } from './config';
 import { AuthProvider } from './context/AuthContext';
+import { StudentProvider } from './context/StudentContext';
 
 // Khôi phục chế độ sáng/tối đã chọn (bật/tắt trên trang /kitchen-sink)
 try {
@@ -25,7 +26,9 @@ createRoot(document.getElementById('root')).render(
   <StrictMode>
     <ToastProvider>
       <AuthProvider>
-        <RouterProvider router={router} future={{ v7_startTransition: true }} />
+        <StudentProvider>
+          <RouterProvider router={router} future={{ v7_startTransition: true }} />
+        </StudentProvider>
       </AuthProvider>
     </ToastProvider>
   </StrictMode>,

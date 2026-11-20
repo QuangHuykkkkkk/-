@@ -8,6 +8,9 @@ import useLocationLabel from '../catalog/useLocationLabel';
 import AppModal from '../common/AppModal';
 import VerifiedBadge from '../common/VerifiedBadge';
 import WeekGrid from '../common/WeekGrid';
+import { getApplyEligibility } from '../../api/applicationsApi';
+import useFetch from '../../hooks/useFetch';
+import useStudent from '../../hooks/useStudent';
 import JobActions from './JobActions';
 import RichText, { Highlighted } from './RichText';
 import './JobDetailView.css';
@@ -55,6 +58,10 @@ function Section({ id, title, children }) {
 export default function JobDetailView({ job, employer, mode = 'public', highlight = [] }) {
   const [reportOpen, setReportOpen] = useState(false);
   const isPublic = mode === 'public';
+  // Sinh viên xem trang công khai: kiểm tra điều kiện ứng tuyển MỘT lần (dùng cho thẻ phải và thanh đáy)
+  const { isStudent } = useStudent();
+  const checkEligibility = isPublic && isStudent && Boolean(job.id);
+  const eligibility = useFetch(() => (checkEligibility ? getApplyEligibility(job.id) : Promise.resolve(null)), [checkEligibility, job.id]);
   const wide = mode !== 'moderation';
   const Title = isPublic ? 'h1' : 'h2';
 
@@ -222,7 +229,7 @@ export default function JobDetailView({ job, employer, mode = 'public', highligh
             <div className="card mb-3">
               <div className="card-body">
                 {isPublic ? (
-                  <JobActions job={job} />
+                  <JobActions job={job} eligibility={eligibility} />
                 ) : (
                   <>
                     <span className="badge rounded-pill badge-soft badge-soft-info badge-md">
@@ -285,7 +292,7 @@ export default function JobDetailView({ job, employer, mode = 'public', highligh
         </aside>
       </div>
 
-      {isPublic && <JobActions job={job} variant="bar" />}
+      {isPublic && <JobActions job={job} variant="bar" eligibility={eligibility} />}
 
       {isPublic && (
         <AppModal

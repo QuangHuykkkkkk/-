@@ -2,6 +2,8 @@ import { useEffect } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { getPublicJob, getSimilarJobs } from '../../api/publicApi';
 import JobCard from '../../components/common/JobCard';
+import ConnectedJobCard from '../../components/jobs/ConnectedJobCard';
+import usePendingSave from '../../hooks/usePendingSave';
 import JobDetailView from '../../components/jobs/JobDetailView';
 import useDocumentTitle from '../../hooks/useDocumentTitle';
 import useFetch from '../../hooks/useFetch';
@@ -27,7 +29,7 @@ function SimilarJobs({ title, jobs, columns = 'row-cols-lg-4' }) {
       <div className={`row row-cols-1 row-cols-md-2 ${columns} g-3`}>
         {jobs.map((job) => (
           <div className="col" key={job.id}>
-            <JobCard job={job} />
+            <ConnectedJobCard job={job} />
           </div>
         ))}
       </div>
@@ -63,6 +65,7 @@ function DetailSkeleton() {
 
 /** Chi tiết việc làm công khai: /viec-lam/:slugId (ví dụ /viec-lam/phuc-vu-quan-ca-phe-1024) */
 export default function JobDetailPage() {
+  usePendingSave();
   const { slugId } = useParams();
   const id = parseId(slugId);
   const navigate = useNavigate();
