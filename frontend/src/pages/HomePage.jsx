@@ -3,6 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { getHome } from '../api/publicApi';
 import { useCatalog } from '../components/catalog/catalogCache';
 import JobCard from '../components/common/JobCard';
+import ConnectedJobCard from '../components/jobs/ConnectedJobCard';
+import usePendingSave from '../hooks/usePendingSave';
 import VerifiedBadge from '../components/common/VerifiedBadge';
 import useDocumentTitle from '../hooks/useDocumentTitle';
 import useFetch from '../hooks/useFetch';
@@ -167,6 +169,7 @@ function Hero() {
 
 /** Trang chủ "/" */
 export default function HomePage() {
+  usePendingSave();
   useDocumentTitle(vi.common.appTagline);
   useMetaDescription(t.heroText);
   const home = useFetch(getHome, []);
@@ -193,7 +196,7 @@ export default function HomePage() {
               <div className="row row-cols-lg-4 g-3 home-scroll-row" tabIndex={0} aria-label={t.scrollHint}>
                 {data ? data.featured.map((job) => (
                   <div className="col" key={job.id}>
-                    <JobCard job={job} />
+                    <ConnectedJobCard job={job} />
                   </div>
                 )) : skeletonCards(4)}
               </div>
@@ -219,7 +222,7 @@ export default function HomePage() {
           <div className="row row-cols-1 row-cols-md-2 row-cols-lg-4 g-3">
             {data ? data.latest.map((job) => (
               <div className="col" key={job.id}>
-                <JobCard job={job} />
+                <ConnectedJobCard job={job} />
               </div>
             )) : skeletonCards(8)}
           </div>

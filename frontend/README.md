@@ -85,6 +85,24 @@ Tài khoản demo (sau `npm run seed:demo`, mật khẩu `Demo1234`): `admin@dem
   - Nhóm lọc khu vực khi gọi `GET /jobs/count-without` có tên `filter=area`.
 - Nút Ứng tuyển / Lưu: khách → `/dang-nhap?next=…` (có câu ngữ cảnh); sinh viên → trang "Sắp có" (Đợt 1); NTD / Admin không thấy hai nút này.
 
+### Đợt 2 — Sinh viên ứng tuyển được
+
+Thiết kế cho điện thoại trước (360px), mọi màn hình dùng API thật của backend (`npm run seed:dot2` ở backend để có dữ liệu mẫu: `sv@demo.vn` có 9 đơn đủ 8 trạng thái, `sv-moi@demo.vn` hồ sơ trống).
+
+| Đường dẫn | Nội dung |
+| --- | --- |
+| `/sinh-vien/ho-so` | Hồ sơ: thẻ "Mức hoàn thiện" (vòng % SVG, bấm mục còn thiếu → cuộn + mở đúng thẻ), mục lục dính có scrollspy + dấu tick (≥ 992px). Mỗi thẻ lưu riêng, mỗi lúc một thẻ ở chế độ sửa (đang có thay đổi thì hỏi lại). Ảnh đại diện (cắt vuông bằng canvas), học vấn (gợi ý tên trường), giới thiệu (câu gợi ý), kỹ năng (mức 1–5), kinh nghiệm, CV (chỉ PDF ≤ 10 MB, tối đa 5, một CV mặc định, lưu trữ / khôi phục, xem qua link có hạn), khu vực + ngành mong muốn, quyền riêng tư liên hệ. Hồ sơ trống → banner "Điền nhanh trong 2 phút" |
+| `/sinh-vien/lich-ranh` | Lịch rảnh: lưới kéo để tô (≥ 768px), danh sách + Offcanvas đáy (điện thoại), mẫu nhanh, sao chép ngày, xoá tất cả (hỏi lại), ca qua đêm tự tách 2 khung, khung chồng nhau tự gộp (Toast), cảnh báo khung < 1 giờ, thanh dính đáy "Tổng … giờ/tuần" + Lưu lịch, nhắc theo học kỳ (> 120 ngày) |
+| `/viec-lam/:slugId/ung-tuyen` | Xác nhận ứng tuyển (trang riêng): thông tin sẽ gửi, chọn CV / tải CV mới, độ khớp lịch (WeekGrid so sánh + điểm phù hợp "Vì sao?"), lời nhắn (nháp trong sessionStorage), quyền riêng tư; hồ sơ thiếu → Hồ sơ nhanh; gửi kèm `Idempotency-Key` |
+| `/sinh-vien/don-ung-tuyen` | Đơn ứng tuyển: 3 tab có số đếm, đơn cần phản hồi lên đầu, chấm "Mới", tiến trình 5 chấm |
+| `/sinh-vien/don-ung-tuyen/:id` | Chi tiết đơn: tiến trình 5 bước (dọc trên điện thoại, "Bỏ qua" phỏng vấn), khối "Bước tiếp theo" theo trạng thái (`InterviewSummary`, `OfferSummary` là khối giữ chỗ cho Đợt 3), rút hồ sơ theo `allowedActions`, tab Tiến trình / Hồ sơ đã gửi (bản chụp) / Tin tuyển dụng (bản lúc nộp). `?moi=1` → khối chúc mừng |
+| `/sinh-vien/viec-da-luu` | Việc đã lưu: lọc + sắp xếp trên URL, banner sắp hết hạn, thẻ mờ cho tin đóng / hết hạn / ẩn, bỏ lưu có Hoàn tác, chọn nhiều để bỏ lưu |
+
+- Nút ♡ trên mọi `JobCard` (`components/jobs/ConnectedJobCard.jsx`) và trang chi tiết đổi ngay (lạc quan), lỗi thì trả lại. Danh sách tin đã lưu lấy một lần từ `GET /student/saved-jobs/ids` (`context/StudentContext.jsx`). Khách bấm ♡ → đăng nhập → quay lại với `?luu=<id>` và tự lưu (`hooks/usePendingSave.js`).
+- Nút ứng tuyển ở trang chi tiết tin theo `GET /jobs/:id/apply-eligibility`: Ứng tuyển ngay / Bạn đã ứng tuyển · Xem đơn / Ứng tuyển lại / vô hiệu kèm lý do.
+- Menu khu sinh viên có ở cả trang công khai (avatar và ☰), badge "Đơn ứng tuyển" lấy từ `GET /student/overview`.
+- Toast trên màn hình < 992px hiện ở trên cùng để không che các thanh dính đáy.
+
 ### Đăng ký và đăng nhập
 
 Cần chạy backend trước (xem mục "Chạy dự án"), sau đó:

@@ -1,11 +1,16 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { countJobsWithout, searchJobs } from '../../api/publicApi';
+import { getAvailability } from '../../api/studentApi';
+import useStudent from '../../hooks/useStudent';
+import { encodeCalendar as encodeSlots } from '../../utils/jobSearch';
 import AreaSelect from '../../components/catalog/AreaSelect';
 import { useCatalog } from '../../components/catalog/catalogCache';
 import EmptyState from '../../components/common/EmptyState';
 import FilterChips from '../../components/common/FilterChips';
 import JobCard from '../../components/common/JobCard';
+import ConnectedJobCard from '../../components/jobs/ConnectedJobCard';
+import usePendingSave from '../../hooks/usePendingSave';
 import Pagination from '../../components/common/Pagination';
 import useDocumentTitle from '../../hooks/useDocumentTitle';
 import useFetch from '../../hooks/useFetch';
@@ -102,6 +107,7 @@ function DropSuggestions({ filters, onDrop }) {
 
 /** Tìm việc: /viec-lam — mọi bộ lọc nằm trên URL */
 export default function JobSearchPage() {
+  usePendingSave();
   useDocumentTitle(t.title);
   useMetaDescription(t.metaDescription);
   const keywordId = useId();
@@ -110,6 +116,30 @@ export default function JobSearchPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const queryString = searchParams.toString();
   const filters = useMemo(() => parseSearchParams(new URLSearchParams(queryString)), [queryString]);
+
+  // ?khop-lich=1 ("Tìm việc hợp lịch"): sinh viên → đổi thành bộ lọc lịch theo lịch rảnh đã khai
+  const { isStudent } = useStudent();
+  const matchSchedule = searchParams.get('khop-lich') === '1';
+  useEffect(() => {
+    if (!matchSchedule) return undefined;
+    let active = true;
+    const apply = (slots) =>
+      active &&
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.delete('khop-lich');
+          if (slots?.length) next.set('lich', encodeSlots(slots.map((x) => ({ ...x, end: x.end === '23:59' ? '24:00' : x.end }))));
+          return next;
+        },
+        { replace: true },
+      );
+    if (isStudent) getAvailability().then((a) => apply(a.slots)).catch(() => apply([]));
+    else apply([]);
+    return () => {
+      active = false;
+    };
+  }, [matchSchedule, isStudent, setSearchParams]);
 
   // Thanh tìm kiếm: chỉ áp dụng khi bấm Tìm
   const [keyword, setKeyword] = useState(filters.q);
@@ -231,7 +261,7 @@ export default function JobSearchPage() {
         <div className={`row row-cols-1 row-cols-md-2 g-3 ${results.loading ? 'opacity-75' : ''}`} aria-busy={results.loading}>
           {items.map((job) => (
             <div className="col" key={job.id}>
-              <JobCard job={job} />
+              <ConnectedJobCard job={job} />
             </div>
           ))}
         </div>

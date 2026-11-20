@@ -2,6 +2,8 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { getEmployerPublicJobs, getPublicEmployer } from '../../api/publicApi';
 import EmptyState from '../../components/common/EmptyState';
 import JobCard from '../../components/common/JobCard';
+import ConnectedJobCard from '../../components/jobs/ConnectedJobCard';
+import usePendingSave from '../../hooks/usePendingSave';
 import Pagination from '../../components/common/Pagination';
 import VerifiedBadge from '../../components/common/VerifiedBadge';
 import RichText from '../../components/jobs/RichText';
@@ -26,6 +28,7 @@ function InfoRow({ label, children }) {
 
 /** Trang công khai của nhà tuyển dụng: /nha-tuyen-dung/:slug */
 export default function EmployerPublicPage() {
+  usePendingSave();
   const { slug } = useParams();
   const [searchParams] = useSearchParams();
   const page = Math.max(Number(searchParams.get('trang')) || 1, 1);
@@ -199,7 +202,7 @@ export default function EmployerPublicPage() {
             <div className={`row row-cols-1 row-cols-md-2 row-cols-lg-3 g-3 ${jobs.loading ? 'opacity-75' : ''}`}>
               {jobs.data.items.map((job) => (
                 <div className="col" key={job.id}>
-                  <JobCard job={job} />
+                  <ConnectedJobCard job={job} />
                 </div>
               ))}
             </div>

@@ -94,7 +94,7 @@ export function ToastProvider({ children }) {
   return (
     <ToastContext.Provider value={api}>
       {children}
-      <div className="toast-container position-fixed bottom-0 end-0 p-3" role="region" aria-label={vi.toast.region}>
+      <div className="toast-container position-fixed bottom-0 end-0 p-3 app-toast-region" role="region" aria-label={vi.toast.region}>
         {toasts.map((toast) => (
           <ToastItem key={toast.id} toast={toast} onHidden={remove} />
         ))}

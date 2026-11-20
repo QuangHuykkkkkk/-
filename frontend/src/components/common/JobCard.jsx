@@ -5,7 +5,7 @@ import StatusBadge from './StatusBadge';
 import VerifiedBadge from './VerifiedBadge';
 import './JobCard.css';
 
-const INACTIVE_STATUSES = ['closed', 'hidden'];
+const INACTIVE_STATUSES = ['closed', 'hidden', 'paused'];
 
 const deadlineText = (days) => {
   if (days === null) return '';
@@ -31,8 +31,9 @@ const deadlineText = (days) => {
  * @param {boolean} [props.saved=false]
  * @param {boolean} [props.applied=false]
  * @param {(job: object) => void} [props.onToggleSave]  Bỏ trống = ẩn nút lưu
+ * @param {React.ReactNode} [props.footer]  Nội dung thêm ở cuối thẻ (nút bấm được, nằm trên stretched-link)
  */
-export default function JobCard({ job, matchScore, saved = false, applied = false, onToggleSave }) {
+export default function JobCard({ job, matchScore, saved = false, applied = false, onToggleSave, footer }) {
   const days = daysUntil(job.deadline);
   const expired = days !== null && days < 0;
   const inactive = expired || INACTIVE_STATUSES.includes(job.status);
@@ -69,10 +70,10 @@ export default function JobCard({ job, matchScore, saved = false, applied = fals
               type="button"
               className="btn btn-link icon-btn job-card-save job-card-above"
               aria-pressed={saved}
-              aria-label={vi.job.save}
+              aria-label={saved ? vi.saveJob.unsave : vi.saveJob.save}
               onClick={() => onToggleSave(job)}
             >
-              <i className={`bi ${saved ? 'bi-heart-fill' : 'bi-heart'} fs-5`} aria-hidden="true" />
+              <i className={`bi ${saved ? 'bi-heart-fill text-danger' : 'bi-heart'} fs-5`} aria-hidden="true" />
             </button>
           )}
         </div>
@@ -118,6 +119,7 @@ export default function JobCard({ job, matchScore, saved = false, applied = fals
             {deadlineText(days)}
           </div>
         )}
+        {footer && <div className="job-card-above">{footer}</div>}
       </div>
     </article>
   );

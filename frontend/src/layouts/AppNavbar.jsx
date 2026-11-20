@@ -2,10 +2,12 @@ import { useEffect, useId, useRef } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { APP_NAME, ROLE_HOME } from '../config';
 import useAuth from '../hooks/useAuth';
+import useStudent from '../hooks/useStudent';
 import vi from '../i18n/vi';
 import { disposeOverlay, Offcanvas } from '../utils/bootstrap';
 import { getInitials } from '../utils/format';
 import Brand from './Brand';
+import { STUDENT_ACCOUNT_MENU } from './menus';
 import useLogout from '../hooks/useLogout';
 import UserMenu, { NotificationBell } from './UserMenu';
 
@@ -24,6 +26,10 @@ const NAV_LINKS = [
  */
 export default function AppNavbar({ accountMenu }) {
   const { user } = useAuth();
+  const { overview } = useStudent();
+  // Sinh viên: menu khu sinh viên ở cả trang công khai; badge lấy từ số liệu tổng quan
+  const menuSource = accountMenu ?? (user?.role === 'student' ? STUDENT_ACCOUNT_MENU : undefined);
+  const menu = menuSource?.map((item) => (item.badgeKey ? { ...item, badge: overview?.[item.badgeKey] || 0 } : item));
   const location = useLocation();
   const handleLogout = useLogout();
   const offcanvasRef = useRef(null);
@@ -43,7 +49,7 @@ export default function AppNavbar({ accountMenu }) {
   }, [location.pathname]);
 
   const mobileItems = user
-    ? (accountMenu ?? [{ to: ROLE_HOME[user.role] ?? '/', label: vi.common.myArea, icon: 'bi-grid' }])
+    ? (menu ?? [{ to: ROLE_HOME[user.role] ?? '/', label: vi.common.myArea, icon: 'bi-grid' }])
     : [];
   const name = user?.displayName || user?.email;
 
@@ -113,7 +119,7 @@ export default function AppNavbar({ accountMenu }) {
                 <>
                   <div className="d-none d-md-flex align-items-center gap-1">
                     <NotificationBell />
-                    <UserMenu items={accountMenu} />
+                    <UserMenu items={menu} />
                   </div>
 
                   <div className="d-md-none border-top mt-3 pt-3">
@@ -132,6 +138,12 @@ export default function AppNavbar({ accountMenu }) {
                           <NavLink className="nav-link d-flex align-items-center gap-2 px-0" to={item.to} end={item.end}>
                             <i className={`bi ${item.icon}`} aria-hidden="true" />
                             {item.label}
+                            {item.badge > 0 && (
+                              <span className="badge rounded-pill text-bg-primary ms-auto">
+                                {item.badge}
+                                <span className="visually-hidden"> {vi.applications.unseenLabel}</span>
+                              </span>
+                            )}
                           </NavLink>
                         </li>
                       ))}

@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import useMediaQuery from '../../hooks/useMediaQuery';
 import vi from '../../i18n/vi';
+import { disposeOverlay, Offcanvas } from '../../utils/bootstrap';
 import {
   addInterval,
   copyDay,
@@ -25,7 +26,7 @@ const dayShort = (day) => vi.weekGrid.daysShort[day - 1];
 /* Thanh công cụ: mẫu nhanh + sao chép ngày                             */
 /* ------------------------------------------------------------------ */
 
-function Toolbar({ slots, onChange, minHour, maxHour }) {
+function Toolbar({ slots, onChange, minHour, maxHour, presets, onClearRequest }) {
   const [copyOpen, setCopyOpen] = useState(false);
   const [fromDay, setFromDay] = useState(1);
   const [targets, setTargets] = useState([]);
@@ -43,12 +44,22 @@ function Toolbar({ slots, onChange, minHour, maxHour }) {
   return (
     <div className="mb-3">
       <div className="d-flex flex-wrap gap-2">
-        <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => onChange(presetEvenings(slots, minHour, maxHour))}>
-          {vi.weekGrid.presetEvenings}
-        </button>
-        <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => onChange(presetWeekend(slots, minHour, maxHour))}>
-          {vi.weekGrid.presetWeekend}
-        </button>
+        {presets ? (
+          presets.map((preset) => (
+            <button key={preset.label} type="button" className="btn btn-sm btn-outline-secondary" onClick={() => onChange(preset.apply(slots))}>
+              {preset.label}
+            </button>
+          ))
+        ) : (
+          <>
+            <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => onChange(presetEvenings(slots, minHour, maxHour))}>
+              {vi.weekGrid.presetEvenings}
+            </button>
+            <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => onChange(presetWeekend(slots, minHour, maxHour))}>
+              {vi.weekGrid.presetWeekend}
+            </button>
+          </>
+        )}
         <button
           type="button"
           className="btn btn-sm btn-outline-secondary"
@@ -57,7 +68,7 @@ function Toolbar({ slots, onChange, minHour, maxHour }) {
         >
           {vi.weekGrid.presetCopy}
         </button>
-        <button type="button" className="btn btn-sm btn-link text-danger-emphasis" onClick={() => onChange([])} disabled={!slots.length}>
+        <button type="button" className="btn btn-sm btn-link text-danger-emphasis" onClick={() => (onClearRequest ? onClearRequest() : onChange([]))} disabled={!slots.length}>
           {vi.weekGrid.clearAll}
         </button>
       </div>
@@ -299,17 +310,33 @@ function GridView({ mode, slots, compareSlots, onChange, minHour, maxHour, step,
 /* Dạng danh sách theo ngày (< 768px)                                   */
 /* ------------------------------------------------------------------ */
 
-function AddSlotForm({ day, step, onAdd, onCancel }) {
+function AddSlotForm({ day, step, onAdd, onCancel, allowOvernight = false }) {
   const [start, setStart] = useState('18:00');
   const [end, setEnd] = useState('22:00');
   const [error, setError] = useState('');
+  const [askOvernight, setAskOvernight] = useState(false);
   const id = useId();
 
   const submit = () => {
     if (!start || !end) return setError(vi.validation.timeRequired);
-    if (toMinutes(end) <= toMinutes(start)) return setError(vi.validation.timeEndAfterStart);
+    if (toMinutes(end) === toMinutes(start)) return setError(vi.validation.timeEndAfterStart);
+    if (toMinutes(end) < toMinutes(start)) {
+      if (!allowOvernight) return setError(vi.validation.timeEndAfterStart);
+      setError('');
+      return setAskOvernight(true);
+    }
     setError('');
-    return onAdd(day, toMinutes(start), toMinutes(end));
+    return onAdd([[day, toMinutes(start), toMinutes(end)]]);
+  };
+
+  /** Ca qua đêm 22:00–02:00 → 22:00–24:00 hôm đó + 00:00–02:00 hôm sau */
+  const confirmOvernight = () => {
+    const nextDay = day === 7 ? 1 : day + 1;
+    setAskOvernight(false);
+    onAdd([
+      [day, toMinutes(start), 24 * 60],
+      [nextDay, 0, toMinutes(end)],
+    ]);
   };
 
   return (
@@ -349,6 +376,21 @@ function AddSlotForm({ day, step, onAdd, onCancel }) {
           {error}
         </div>
       )}
+      {askOvernight && (
+        <div className="alert alert-info py-2 small mt-2 mb-0" role="alertdialog" aria-labelledby={`${id}-overnight`}>
+          <div id={`${id}-overnight`} className="fw-semibold mb-2">
+            {vi.availabilityPage.overnightAsk} ({start} → {end})
+          </div>
+          <div className="d-flex flex-wrap gap-2">
+            <button type="button" className="btn btn-sm btn-primary" onClick={confirmOvernight}>
+              {vi.availabilityPage.overnightYes}
+            </button>
+            <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => setAskOvernight(false)}>
+              {vi.availabilityPage.overnightNo}
+            </button>
+          </div>
+        </div>
+      )}
       <div className="d-flex gap-2 mt-2">
         <button type="button" className="btn btn-sm btn-primary" onClick={submit}>
           {vi.common.save}
@@ -378,13 +420,22 @@ function SlotChips({ items, variant = '', onRemove }) {
   );
 }
 
-function ListView({ mode, slots, compareSlots, onChange, step, label }) {
+function ListView({ mode, slots, compareSlots, onChange, step, label, allowOvernight, onMerged, addInSheet }) {
   const [addingDay, setAddingDay] = useState(null);
   const editable = mode === 'edit';
   const both = useMemo(() => (mode === 'compare' ? intersectSlots(slots, compareSlots) : []), [mode, slots, compareSlots]);
 
-  const handleAdd = (day, start, end) => {
-    onChange(addInterval(slots, day, start, end));
+  /** intervals: [[day, startMin, endMin], …] (ca qua đêm gồm 2 khoảng) */
+  const handleAdd = (intervals) => {
+    let next = slots;
+    let merged = 0;
+    for (const [day, start, end] of intervals) {
+      const touching = slotsOfDay(next, day).filter((s) => toMinutes(s.start) < end && toMinutes(s.end) > start).length;
+      if (touching) merged += touching + 1;
+      next = addInterval(next, day, start, end);
+    }
+    onChange(next);
+    if (merged) onMerged?.(merged);
     setAddingDay(null);
   };
 
@@ -392,6 +443,7 @@ function ListView({ mode, slots, compareSlots, onChange, step, label }) {
     onChange(removeInterval(slots, slot.dayOfWeek, toMinutes(slot.start), toMinutes(slot.end)));
 
   return (
+    <>
     <ul className="list-group" aria-label={label}>
       {DAYS.map((day) => {
         const mine = slotsOfDay(slots, day);
@@ -438,8 +490,8 @@ function ListView({ mode, slots, compareSlots, onChange, step, label }) {
             )}
 
             {editable &&
-              (addingDay === day ? (
-                <AddSlotForm day={day} step={step} onAdd={handleAdd} onCancel={() => setAddingDay(null)} />
+              (addingDay === day && !addInSheet ? (
+                <AddSlotForm day={day} step={step} onAdd={handleAdd} onCancel={() => setAddingDay(null)} allowOvernight={allowOvernight} />
               ) : (
                 <button type="button" className="btn btn-sm btn-link px-0 mt-1" onClick={() => setAddingDay(day)}>
                   {vi.weekGrid.addSlot}
@@ -449,6 +501,50 @@ function ListView({ mode, slots, compareSlots, onChange, step, label }) {
         );
       })}
     </ul>
+    {addInSheet && editable && (
+      <AddSlotSheet day={addingDay} step={step} onAdd={handleAdd} onClose={() => setAddingDay(null)} allowOvernight={allowOvernight} />
+    )}
+    </>
+  );
+}
+
+/** Thêm khung giờ trên điện thoại: Offcanvas trượt từ dưới lên, 2 ô giờ */
+function AddSlotSheet({ day, step, onAdd, onClose, allowOvernight }) {
+  const ref = useRef(null);
+  const instanceRef = useRef(null);
+  const titleId = useId();
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+
+  useEffect(() => {
+    const element = ref.current;
+    const instance = Offcanvas.getOrCreateInstance(element);
+    instanceRef.current = instance;
+    const onHidden = () => closeRef.current();
+    element.addEventListener('hidden.bs.offcanvas', onHidden);
+    return () => {
+      element.removeEventListener('hidden.bs.offcanvas', onHidden);
+      disposeOverlay(instance, element);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (day) instanceRef.current?.show();
+    else instanceRef.current?.hide();
+  }, [day]);
+
+  return (
+    <div ref={ref} className="offcanvas offcanvas-bottom h-auto wg-add-sheet" tabIndex={-1} aria-labelledby={titleId}>
+      <div className="offcanvas-header border-bottom">
+        <h2 id={titleId} className="offcanvas-title h6 mb-0">
+          {vi.weekGrid.addSlot.replace('+ ', '')} · {day ? dayName(day) : ''}
+        </h2>
+        <button type="button" className="btn-close" aria-label={vi.common.close} onClick={onClose} />
+      </div>
+      <div className="offcanvas-body pt-1">
+        {day && <AddSlotForm key={day} day={day} step={step} onAdd={onAdd} onCancel={onClose} allowOvernight={allowOvernight} />}
+      </div>
+    </div>
   );
 }
 
@@ -504,6 +600,11 @@ function Legend({ mode, isGrid }) {
  * @param {number} [props.step=30]  Độ dài mỗi ô (phút)
  * @param {'auto'|'grid'|'list'} [props.layout='auto']  auto: lưới khi ≥ 768px, danh sách khi < 768px
  * @param {string} [props.label]  aria-label cho lưới
+ * @param {boolean} [props.allowOvernight=false]  Giờ kết thúc < giờ bắt đầu → hỏi "kéo sang hôm sau?" rồi tách 2 khung
+ * @param {(count: number) => void} [props.onMerged]  Khung vừa thêm chồng lên khung có sẵn và đã được gộp
+ * @param {boolean} [props.addInSheet=false]  Dạng danh sách: "+ Thêm khung giờ" mở Offcanvas từ dưới lên
+ * @param {{ label: string, apply: (slots) => object[] }[]} [props.presets]  Thay các mẫu nhanh mặc định
+ * @param {() => void} [props.onClearRequest]  Có thì nút "Xoá tất cả" gọi hàm này (để hỏi lại) thay vì xoá ngay
  */
 export default function WeekGrid({
   mode = 'view',
@@ -515,6 +616,11 @@ export default function WeekGrid({
   step = 30,
   layout = 'auto',
   label = vi.weekGrid.gridLabel,
+  allowOvernight = false,
+  onMerged,
+  addInSheet = false,
+  presets,
+  onClearRequest,
 }) {
   const isWide = useMediaQuery('(min-width: 768px)');
   const isGrid = layout === 'grid' || (layout === 'auto' && isWide);
@@ -526,8 +632,10 @@ export default function WeekGrid({
 
   return (
     <div className="week-grid">
-      {mode === 'edit' && <Toolbar slots={slots} onChange={emit} minHour={minHour} maxHour={maxHour} />}
-      {isGrid ? <GridView {...shared} /> : <ListView {...shared} />}
+      {mode === 'edit' && (
+        <Toolbar slots={slots} onChange={emit} minHour={minHour} maxHour={maxHour} presets={presets} onClearRequest={onClearRequest} />
+      )}
+      {isGrid ? <GridView {...shared} /> : <ListView {...shared} allowOvernight={allowOvernight} onMerged={onMerged} addInSheet={addInSheet} />}
       <Legend mode={mode} isGrid={isGrid} />
     </div>
   );

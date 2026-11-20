@@ -32,6 +32,12 @@ import HomePage from '../pages/HomePage';
 import EmployerPublicPage from '../pages/public/EmployerPublicPage';
 import JobDetailPage from '../pages/public/JobDetailPage';
 import JobSearchPage from '../pages/public/JobSearchPage';
+import ApplicationDetailPage from '../pages/student/ApplicationDetailPage';
+import ApplicationsPage from '../pages/student/ApplicationsPage';
+import ApplyPage from '../pages/student/ApplyPage';
+import AvailabilityPage from '../pages/student/AvailabilityPage';
+import SavedJobsPage from '../pages/student/SavedJobsPage';
+import ProfilePage from '../pages/student/profile/ProfilePage';
 import WelcomePage from '../pages/WelcomePage';
 
 // Chỉ có ở môi trường dev — bị loại khỏi bản build production
@@ -49,9 +55,14 @@ const PUBLIC_COMING_SOON = [
   'lien-he',
 ];
 
-/** Khu vực theo vai trò: trang chào ở index, mọi đường dẫn con khác → ComingSoonPage */
-const areaChildren = [
+/** Khu sinh viên (Đợt 2) */
+const studentChildren = [
   { index: true, element: <WelcomePage /> },
+  { path: 'ho-so', element: <ProfilePage /> },
+  { path: 'lich-ranh', element: <AvailabilityPage /> },
+  { path: 'don-ung-tuyen', element: <ApplicationsPage /> },
+  { path: 'don-ung-tuyen/:id', element: <ApplicationDetailPage /> },
+  { path: 'viec-da-luu', element: <SavedJobsPage /> },
   { path: '*', element: <ComingSoonPage /> },
 ];
 
@@ -90,15 +101,6 @@ export const routes = [
           { path: 'viec-lam', element: <JobSearchPage /> },
           { path: 'viec-lam/:slugId', element: <JobDetailPage /> },
           { path: 'nha-tuyen-dung/:slug', element: <EmployerPublicPage /> },
-          // Đợt 1: ứng tuyển / lưu việc chưa làm → trang "Sắp có" (phải đăng nhập)
-          ...['viec-lam/:slugId/ung-tuyen', 'viec-lam/:slugId/luu'].map((path) => ({
-            path,
-            element: (
-              <RequireAuth>
-                <ComingSoonPage />
-              </RequireAuth>
-            ),
-          })),
           ...PUBLIC_COMING_SOON.map((path) => ({ path, element: <ComingSoonPage /> })),
           {
             path: 'thong-bao',
@@ -139,10 +141,16 @@ export const routes = [
         ],
       },
 
+      // Xác nhận ứng tuyển (Đợt 2): trang riêng trong StudentLayout, chỉ sinh viên
+      {
+        path: 'viec-lam/:slugId/ung-tuyen',
+        element: <RequireAuth roles={['student']} />,
+        children: [{ element: <StudentLayout />, children: [{ index: true, element: <ApplyPage /> }] }],
+      },
       {
         path: 'sinh-vien',
         element: <RequireAuth roles={['student']} />,
-        children: [{ element: <StudentLayout />, children: areaChildren }],
+        children: [{ element: <StudentLayout />, children: studentChildren }],
       },
       {
         path: 'ntd',
