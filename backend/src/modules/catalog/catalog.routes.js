@@ -84,6 +84,14 @@ import * as catalogController from './catalog.controller.js';
  *           application/json:
  *             example: { success: true, data: { valid: 18, invalid: 2, errors: [{ line: 5, code: "760", message: "Mã 760 đã tồn tại" }], imported: true } }
  *
+ * /catalog/schools:
+ *   get:
+ *     tags: [Catalog]
+ *     summary: Gợi ý tên trường cho ô "Trường" trong hồ sơ sinh viên (tối đa 10, tìm không dấu) — Đợt 2
+ *     parameters: [{ in: query, name: q, schema: { type: string, example: "bach khoa" } }]
+ *     responses:
+ *       200: { content: { application/json: { example: { success: true, data: [{ name: "Trường Đại học Bách khoa Hà Nội" }] } } } }
+ *
  * /catalog/{type}:
  *   get:
  *     tags: [Catalog]
@@ -107,4 +115,5 @@ adminCatalogRouter.post('/:type', catalogController.create);
 adminCatalogRouter.patch('/:type/:id', catalogController.update);
 
 export const publicCatalogRouter = Router();
+publicCatalogRouter.get('/schools', catalogController.schools);
 publicCatalogRouter.get('/:type', catalogController.publicList);

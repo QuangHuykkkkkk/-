@@ -23,6 +23,23 @@ export const authenticate = (req, res, next) => {
   }
 };
 
+/**
+ * Đăng nhập không bắt buộc (API công khai): token hợp lệ → req.user; không có / sai / hết hạn → bỏ qua.
+ * Dùng để đánh dấu "Đã ứng tuyển" / "Đã lưu" trên thẻ tin khi sinh viên đã đăng nhập.
+ */
+export const optionalAuthenticate = (req, res, next) => {
+  const [scheme, token] = (req.headers.authorization || '').split(' ');
+  if (scheme === 'Bearer' && token) {
+    try {
+      const payload = verifyAccessToken(token);
+      req.user = { id: Number(payload.sub), role: payload.role };
+    } catch {
+      // Token hết hạn: vẫn trả dữ liệu công khai
+    }
+  }
+  return next();
+};
+
 /** Giới hạn quyền theo vai trò, ví dụ: authorize('admin', 'employer') */
 export const authorize =
   (...roles) =>

@@ -3,6 +3,8 @@ import path from 'node:path';
 import {
   appUrl,
   MIME_EXTENSIONS,
+  MIME_LABELS,
+  PUBLIC_DIR,
   UPLOAD_ROOT,
   UPLOAD_RULES,
   VIEW_URL_TTL_SECONDS,
@@ -29,7 +31,7 @@ export const presentFile = (file) =>
   file
     ? {
         id: file.id,
-        url: file.purpose === 'LOGO' ? `${appUrl()}/uploads/${file.storageKey}` : null,
+        url: file.storageKey.startsWith(`${PUBLIC_DIR}/`) ? `${appUrl()}/uploads/${file.storageKey}` : null,
         originalName: file.originalName,
         mimeType: file.mimeType,
         sizeBytes: file.sizeBytes,
@@ -55,13 +57,16 @@ const decodeLatin1 = (name) => {
 
 /** POST /files (multipart: file, purpose) */
 export const upload = async ({ user, file, purpose }) => {
-  const rule = UPLOAD_RULES[purpose];
-  if (!rule) throw validationError({ purpose: 'purpose phải là logo hoặc verification_document' });
+  const rule = Object.hasOwn(UPLOAD_RULES, purpose) ? UPLOAD_RULES[purpose] : null;
+  if (!rule) throw validationError({ purpose: `purpose phải là một trong: ${Object.keys(UPLOAD_RULES).join(', ')}` });
+  if (rule.roles && !rule.roles.includes(user.role)) {
+    throw new ApiError(403, 'FORBIDDEN', 'Bạn không được tải loại tệp này');
+  }
   if (!file) throw validationError({ file: 'Vui lòng chọn tệp' });
 
   const mimeType = sniffMime(file.buffer);
   if (!mimeType || !rule.mimeTypes.includes(mimeType)) {
-    const allowed = purpose === 'logo' ? 'JPG, PNG, WebP' : 'PDF, JPG, PNG';
+    const allowed = rule.mimeTypes.map((m) => MIME_LABELS[m]).join(', ');
     const error = validationError({ file: `Chỉ nhận tệp ${allowed}` }, 'Định dạng tệp không được hỗ trợ');
     error.code = 'FILE_TYPE_NOT_ALLOWED';
     throw error;

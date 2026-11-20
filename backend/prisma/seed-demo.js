@@ -121,12 +121,28 @@ const saveFile = async (ownerId, name, buffer, mimeType) => {
 };
 
 async function main() {
-  if (await prisma.user.findUnique({ where: { email: 'admin@demo.vn' } })) {
-    console.log('ℹ Đã có dữ liệu demo (admin@demo.vn) — bỏ qua.');
-    return;
-  }
   const roles = Object.fromEntries((await prisma.role.findMany()).map((r) => [r.code, r.id]));
   if (!roles.EMPLOYER) throw new Error('Chưa có vai trò — chạy `npm run prisma:seed` trước');
+  // Kiểm tra danh mục TRƯỚC khi tạo bất cứ thứ gì (tránh để lại dữ liệu demo dở dang)
+  if (!(await prisma.industry.count()) || !(await prisma.location.count()) || !(await prisma.skill.count())) {
+    throw new Error('Chưa có danh mục (ngành, kỹ năng, khu vực) — chạy `npm run prisma:seed` trước');
+  }
+
+  if (await prisma.user.findUnique({ where: { email: 'admin@demo.vn' } })) {
+    const demoJobs = await prisma.jobPost.count({ where: { employerProfile: { user: { email: { endsWith: '@demo.vn' } } } } });
+    if (demoJobs) {
+      console.log('ℹ Đã có dữ liệu demo (admin@demo.vn) — bỏ qua.');
+      return;
+    }
+    // Lần chạy trước lỗi giữa chừng: có tài khoản demo nhưng chưa có tin → xoá tài khoản demo rồi tạo lại
+    const partial = await prisma.user.findMany({ where: { email: { endsWith: '@demo.vn' } }, select: { id: true } });
+    const ids = partial.map((u) => u.id);
+    await prisma.employerVerificationRequest.deleteMany({ where: { employerProfile: { userId: { in: ids } } } });
+    await prisma.employerProfile.deleteMany({ where: { userId: { in: ids } } });
+    await prisma.fileUpload.deleteMany({ where: { ownerId: { in: ids } } });
+    await prisma.user.deleteMany({ where: { id: { in: ids } } });
+    console.log(`ℹ Đã xoá ${ids.length} tài khoản demo dở dang từ lần chạy lỗi trước — tạo lại.`);
+  }
   const industries = Object.fromEntries((await prisma.industry.findMany()).map((x) => [x.name, x]));
   const skills = Object.fromEntries((await prisma.skill.findMany()).map((x) => [x.name, x.id]));
   const jobTypes = Object.fromEntries((await prisma.jobType.findMany()).map((x) => [x.code, x.id]));
