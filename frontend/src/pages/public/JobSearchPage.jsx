@@ -143,11 +143,11 @@ export default function JobSearchPage() {
 
   // Thanh tìm kiếm: chỉ áp dụng khi bấm Tìm
   const [keyword, setKeyword] = useState(filters.q);
-  const [area, setArea] = useState({ province: filters.province, district: filters.district });
+  const [area, setArea] = useState({ province: filters.province, ward: filters.ward });
   useEffect(() => {
     setKeyword(filters.q);
-    setArea({ province: filters.province, district: filters.district });
-  }, [filters.q, filters.province, filters.district]);
+    setArea({ province: filters.province, ward: filters.ward });
+  }, [filters.q, filters.province, filters.ward]);
 
   // Đổi bộ lọc → ghi URL (mục lịch sử mới để Back khôi phục), về trang 1
   const update = (next) => setSearchParams(toSearchParams({ ...next, page: 1 }));
@@ -172,7 +172,7 @@ export default function JobSearchPage() {
   const industries = useCatalog('industries');
   const skills = useCatalog('skills');
   const provinces = useCatalog('locations');
-  const districts = useCatalog('locations', { parentId: filters.province ?? '' }, Boolean(filters.province));
+  const wards = useCatalog('locations', { parentId: filters.province ?? '' }, Boolean(filters.province));
   const nameOf = (list, id) => list.items.find((x) => x.id === id)?.name ?? `#${id}`;
 
   const chips = [];
@@ -180,7 +180,7 @@ export default function JobSearchPage() {
   if (filters.province) {
     chips.push({
       key: 'location',
-      label: [filters.district ? nameOf(districts, filters.district) : null, nameOf(provinces, filters.province)].filter(Boolean).join(', '),
+      label: [filters.ward ? nameOf(wards, filters.ward) : null, nameOf(provinces, filters.province)].filter(Boolean).join(', '),
     });
   }
   filters.industries.forEach((id) => chips.push({ key: `industry:${id}`, label: nameOf(industries, id) }));
@@ -284,7 +284,7 @@ export default function JobSearchPage() {
             className="row g-2 align-items-end"
             onSubmit={(e) => {
               e.preventDefault();
-              update({ ...filters, q: keyword.trim(), province: area.province, district: area.district, sort: keyword.trim() ? filters.sort : 'moi' });
+              update({ ...filters, q: keyword.trim(), province: area.province, ward: area.ward, sort: keyword.trim() ? filters.sort : 'moi' });
             }}
           >
             <div className="col-lg-5">
@@ -307,7 +307,7 @@ export default function JobSearchPage() {
               </div>
             </div>
             <div className="col-lg-5">
-              <AreaSelect province={area.province} district={area.district} onChange={setArea} />
+              <AreaSelect province={area.province} ward={area.ward} onChange={setArea} />
             </div>
             <div className="col-lg-2 d-grid">
               <button type="submit" className="btn btn-primary">

@@ -106,7 +106,7 @@ Khớp đặc tả API trong prompt UI Đợt 1; frontend gọi trực tiếp c�
 
 ```powershell
 npx prisma migrate deploy   # migration 20261116120000_dot1_catalog_verification_jobs
-npm run prisma:seed         # vai trò + danh mục (ngành, kỹ năng, loại hình, giấy tờ, lý do báo cáo, khu vực 3 cấp)
+npm run prisma:seed         # vai trò + danh mục (ngành, kỹ năng, loại hình, giấy tờ, lý do báo cáo, khu vực 2 cấp)
 npm run seed:demo           # (tuỳ chọn) tài khoản demo + 51 tin; mật khẩu Demo1234
 npm run test:dot1           # kiểm thử luồng Đợt 1 với CSDL trong .env (tự dọn dữ liệu tạm)
 ```
@@ -134,6 +134,24 @@ Quy ước chung:
 - Tệp ≤ 10 MB, loại tệp kiểm tra theo **nội dung** (không tin Content-Type). Logo công khai tại `/uploads/public/…`; giấy tờ xác minh nằm ở `uploads/private/`, chỉ xem qua link có chữ ký, hết hạn sau `FILE_VIEW_URL_TTL_SECONDS`, mỗi lần cấp link ghi vào `file_view_logs`.
 - Không lưu số CCCD đầy đủ — chỉ 4 số cuối.
 - Sửa tin đang tuyển: nội dung mới nằm ở `working_copy` → gửi duyệt thành `job_post_revisions` (kind `EDIT`); trang công khai vẫn hiện bản cũ tới khi Admin duyệt.
+
+## Khu vực 2 cấp (đơn vị hành chính từ 01/07/2025)
+
+Danh mục khu vực theo đơn vị hành chính mới: **34 tỉnh/thành phố → 3.321 phường/xã/đặc khu**, không còn cấp quận/huyện.
+Dữ liệu nằm ở `prisma/data/vn-locations.json` (`[[mã tỉnh, tên, [[mã phường/xã, tên]]]]`, nguồn: provinces.open-api.vn v2).
+
+- Mọi chuỗi địa chỉ trong API là `{ provinceId, wardId }` (bỏ `districtId`); thẻ tin trả `ward` + `province`.
+- Tìm việc lọc theo `province` và `ward` (thay cho `district`); khu vực mong muốn của sinh viên là phường/xã.
+- Migration `20261120120000_locations_two_levels` **xoá danh mục khu vực cũ** và bỏ liên kết khu vực ở hồ sơ NTD, yêu cầu xác minh, tin tuyển dụng, khu vực mong muốn (mã mới trùng số với mã cũ nhưng là đơn vị khác).
+
+Cập nhật CSDL đang có:
+
+```powershell
+npx prisma migrate deploy     # migration 20261120120000_locations_two_levels
+npm run prisma:seed           # nạp 34 tỉnh/thành + 3.321 phường/xã
+```
+
+Sau bước này các địa chỉ cũ bị bỏ trống — NTD/sinh viên chọn lại tỉnh và phường/xã. `seed:demo` bỏ qua nếu đã có dữ liệu demo; muốn dữ liệu demo có địa chỉ mới thì tạo lại CSDL trống rồi chạy lại các lệnh seed.
 
 ## Đợt 2 — Sinh viên ứng tuyển được
 
@@ -170,7 +188,41 @@ Quy ước và nguyên tắc nghiệp vụ:
 - Trạng thái đơn (API): `applied | reviewing | interviewing | offered | hired | rejected | withdrawn | offer_declined` (`SHORTLISTED` trong CSDL hiển thị là `reviewing`).
 - Điểm phù hợp (`services/schedule.js` → `computeMatch`) chỉ để tham khảo; `null` khi hồ sơ chưa có lịch rảnh hoặc kỹ năng.
 - `GET /jobs`, `/home`, `/jobs/:id/similar`, `/employers/:slug/jobs` nhận token sinh viên (không bắt buộc): thẻ tin có thêm `applied`, `saved`; `/jobs`, `/home` có thêm `appliedJobIds`, `savedJobIds`.
-- Ứng tuyển / rút đơn tạo thông báo cho NTD (`link: /ntd/tin/:jobId/ung-vien` — màn hình làm ở Đợt 3).
+- Ứng tuyển / rút đơn tạo thông báo cho NTD (`application.submitted` / `application.withdrawn`, link `/ntd/ung-vien/:id`).
+
+## Đợt 3 — Khép kín quy trình tuyển dụng
+
+NTD xử lý ứng viên → hẹn phỏng vấn → gửi đề nghị → **SV chấp nhận thì thành Đã tuyển**. Kèm trung tâm thông báo + email và trang tổng quan "Cần xử lý". Phạm vi kết thúc ở "Đã tuyển" (không có ca làm, chấm công, lương, đánh giá). Chi tiết: Swagger nhóm **Employer - Applicants**, **Interviews**, **Offers**, **Notifications**, **Dashboard**.
+
+```powershell
+npx prisma migrate deploy   # migration 20261122090000_dot3_hiring_flow
+npx prisma generate
+npm run test:dot3           # kiểm thử luồng Đợt 3 (không gửi email thật, tự dọn dữ liệu tạm)
+```
+
+| Nhóm | API |
+| --- | --- |
+| Ứng viên (NTD) | `GET /employer/jobs/:id/applications?status=&q=&skills=&school=&district=&slots=&from=&to=&minScore=&unseen=&sort=` · `GET /employer/applications/:id` · `POST …/:id/seen` · `POST …/:id/transition` · `POST /employer/applications/bulk-transition` · `PUT …/:id/note` · `GET /files/:id/view-url?applicationId=` (xem CV) |
+| Phỏng vấn (NTD) | `GET /employer/applications/:id/interview-draft` · `…/interview-suggestions` · `…/interview-check` · `POST /employer/interviews` · `GET /employer/interviews?view=list\|week` · `GET/PUT /employer/interviews/:id` · `POST …/:id/cancel` · `POST …/:id/reschedule/:requestId` · `POST …/:id/result` |
+| Phỏng vấn (SV) | `GET /student/interviews?tab=upcoming\|past\|cancelled` · `POST …/:id/confirm` · `POST …/:id/reschedule-request` · `GET …/:id/reschedule-suggestions` |
+| Đề nghị (NTD) | `GET /employer/applications/:id/offer-draft` · `POST …/:id/offers/preview` · `POST/GET /employer/applications/:id/offers` · `GET /employer/offers?tab=` · `GET /employer/offers/:id` · `POST …/:id/revoke` |
+| Đề nghị (SV) | `GET /student/offers/:id` · `POST …/:id/accept` · `POST …/:id/decline` |
+| Thông báo | `GET /notifications?filter=&group=&page=` · `GET /notifications/unread-count?afterId=` · `POST /notifications/:id/read` · `POST /notifications/read-all` · `POST /notifications/read` · `GET/PUT /notification-preferences` |
+| Tổng quan | `GET /student/dashboard` · `GET /employer/dashboard?jobId=` |
+| Dev | `GET /dev/email-templates` · `GET /dev/email-templates/:name` (HTML xem trước, chỉ ngoài production) |
+
+Quy ước và nguyên tắc nghiệp vụ:
+
+- **Luồng hợp lệ là dữ liệu ở server:** mọi màn hình nhận `allowedActions` (đơn: `review | schedule_interview | send_offer | view_offer | revise_offer | revoke_offer | reject`; lịch: `update | cancel | respond_reschedule | record_result` / SV: `confirm | request_reschedule | add_to_calendar`; đề nghị SV: `accept | decline`). NTD **không có** hành động "Đã tuyển".
+- Từ chối ứng viên bắt buộc lý do (`422 REASON_REQUIRED`), `shareReasonWithStudent` mặc định tắt; từ chối sẽ huỷ lịch PV sắp tới và thu hồi đề nghị đang mở. `rejected` (NTD từ chối) và `offer_declined` (SV từ chối đề nghị) là hai trạng thái khác nhau.
+- **Liên hệ ứng viên** bị che (`contact.visible = false`, chỉ có bản che `phoneMasked`) khi SV chọn `on_interview` và đơn chưa tới bước phỏng vấn.
+- **Lịch phỏng vấn:** chỉ tạo khi đơn `reviewing` / `interviewing`, nhiều vòng (`roundNo`), lịch đầu tiên chuyển đơn sang `interviewing`. Gợi ý khung giờ lấy từ lịch rảnh của SV (7 ngày tới, không trùng lịch khác); cảnh báo mềm `OUTSIDE_AVAILABILITY`, `EMPLOYER_CONFLICT`, `CANDIDATE_CONFLICT`. Đổi giờ → về "Chờ xác nhận", lưu `previous` để SV thấy giờ cũ gạch ngang. Mỗi lịch tối đa một yêu cầu đổi giờ đang chờ (`409 PENDING_EXISTS`). `mode` API: `onsite | online` (nhận thêm `offline` cũ).
+- **Đề nghị:** mỗi đơn một đề nghị `sent`; sửa = phiên bản mới (`versionNo + 1`, bản cũ `superseded`, không phản hồi được). Thu hồi bắt buộc lý do, đơn giữ trạng thái. Hạn phản hồi = hết ngày (giờ VN) của hôm nay + `expiresInDays` (1–14, mặc định 7); quá hạn → `expired`. Chấp nhận cần `acknowledged: true` + đúng `versionNo`; đề nghị vừa đổi → `409 OFFER_NOT_OPEN { currentStatus, latestOfferId }`.
+- **Idempotency-Key** cho các thao tác không hoàn tác được (từ chối, hàng loạt, gửi / thu hồi / chấp nhận / từ chối đề nghị, huỷ lịch): gửi lại cùng khoá → kết quả lần trước kèm `replayed: true` (bảng `idempotency_records`, tự xoá sau 7 ngày).
+- **Thông báo:** `type` dạng `nhóm.sự_kiện` theo `config/notifications.js` (nhóm, nhãn, email mặc định, loại bắt buộc `offer.sent`, `interview.scheduled`, `interview.cancelled`, loại quan trọng để hiện Toast). Email gửi **sau** khi transaction thành công, theo cài đặt của người nhận; email "đơn mới" của NTD gộp theo ngày (gửi từ 8:00 giờ VN).
+- **Mẫu email:** `email-templates/` (HTML thuần, bảng 600px, CSS inline): `layout.html` + `interview-scheduled`, `interview-updated`, `interview-cancelled`, `offer-sent`, `offer-accepted`, `application-rejected`, `generic`, `digest`. Không chứa SĐT / CCCD.
+- **Tác vụ định kỳ** (`services/scheduler.js`, mỗi 60 giây khi chạy server): hết hạn đề nghị, nhắc đề nghị sắp hết hạn (24 giờ), nhắc phỏng vấn 24 giờ trước (SV + NTD), việc đã lưu sắp hết hạn / đã đóng, email gộp theo ngày. Mỗi nhắc nhở có `dedupe_key` nên không gửi trùng.
+- Biến môi trường mới: `SCHEDULER_ENABLED=false` (tắt tác vụ định kỳ), `SCHEDULER_INTERVAL_MS`, `NOTIFICATION_EMAILS=false` (chỉ thông báo trong hệ thống, không gửi email).
 
 ## Cấu trúc
 

@@ -135,14 +135,14 @@ test('Danh mục: khu vực 3 cấp + nhập CSV (dryRun)', async () => {
   const provinces = (await call('GET', '/catalog/locations')).data.items;
   const hcm = provinces.find((x) => x.code === '79');
   assert.ok(hcm);
-  const districts = (await call('GET', `/catalog/locations?parentId=${hcm.id}`)).data.items;
-  const q1 = districts.find((x) => x.code === '760');
-  assert.equal(q1.level, 'district');
-  const wards = (await call('GET', `/catalog/locations?parentId=${q1.id}`)).data.items;
-  ctx.location = { provinceId: hcm.id, districtId: q1.id, wardId: wards[0].id };
+  // Khu vực 2 cấp: phường/xã thuộc thẳng tỉnh/thành
+  const wards = (await call('GET', `/catalog/locations?parentId=${hcm.id}`)).data.items;
+  const saigon = wards.find((x) => x.code === '26740');
+  assert.equal(saigon.level, 'ward');
+  ctx.location = { provinceId: hcm.id, wardId: saigon.id };
 
   const form = new FormData();
-  form.append('file', new Blob(['code,name,parent_code,level\n99901,Quận Thử,79,district\n760,Trùng,79,district\n'], { type: 'text/csv' }), 'kv.csv');
+  form.append('file', new Blob(['code,name,parent_code,level\n99901,Phường Thử,79,ward\n26740,Trùng,79,ward\n'], { type: 'text/csv' }), 'kv.csv');
   const res = await call('POST', '/admin/catalog/locations/import?dryRun=true', { token: adminToken, form });
   assert.equal(res.status, 200);
   assert.deepEqual([res.data.valid, res.data.invalid, res.data.imported], [1, 1, false]);

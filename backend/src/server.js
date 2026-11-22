@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import app from './app.js';
 import { verifySmtp } from './services/emailService.js';
+import { startScheduler } from './services/scheduler.js';
 
 const PORT = process.env.PORT || 5000;
 
@@ -8,6 +9,9 @@ const PORT = process.env.PORT || 5000;
 const server = app.listen(PORT, (error) => {
   if (error) return;
   console.log('Server đang chạy tại http://localhost:' + PORT);
+
+  // Tác vụ định kỳ Đợt 3: hết hạn đề nghị, nhắc lịch phỏng vấn, email gộp theo ngày (SCHEDULER_ENABLED=false để tắt)
+  startScheduler();
 
   // Kiểm tra cấu hình gửi email ngay khi khởi động (không chặn server)
   verifySmtp()

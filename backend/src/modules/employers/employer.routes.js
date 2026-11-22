@@ -16,13 +16,13 @@ import * as employerController from './employer.controller.js';
  *       200:
  *         content:
  *           application/json:
- *             example: { success: true, data: { id: 1, slug: ca-phe-sang-1, version: 3, logo: null, displayName: "Cà Phê Sáng", employerType: household, industryId: 2, description: "", website: "", location: { provinceId: 1, districtId: 2, wardId: 3 }, addressLine: "12 Lê Lợi", contactEmail: "ntd@demo.vn", contactPhone: "0901234567", representativeName: "Trần Thu Hà", representativeTitle: "Chủ quán", verificationStatus: verified, verifiedAt: "2026-11-10T02:00:00.000Z", verifiedInfo: { legalName: "Hộ kinh doanh Cà Phê Sáng", taxCode: "8012345678", registeredAddress: "12 Lê Lợi, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh" } } }
+ *             example: { success: true, data: { id: 1, slug: ca-phe-sang-1, version: 3, logo: null, displayName: "Cà Phê Sáng", employerType: household, industryId: 2, description: "", website: "", location: { provinceId: 1, wardId: 3 }, addressLine: "12 Lê Lợi", contactEmail: "ntd@demo.vn", contactPhone: "0901234567", representativeName: "Trần Thu Hà", representativeTitle: "Chủ quán", verificationStatus: verified, verifiedAt: "2026-11-10T02:00:00.000Z", verifiedInfo: { legalName: "Hộ kinh doanh Cà Phê Sáng", taxCode: "8012345678", registeredAddress: "12 Lê Lợi, Phường Sài Gòn, TP. Hồ Chí Minh" } } }
  *   put:
  *     tags: [Employer]
  *     summary: Lưu hồ sơ đơn vị (kèm version)
  *     description: "employerType: company | household | individual. logo: { id } của tệp purpose=logo hoặc null. Đổi địa chỉ → các tin bật 'Dùng địa chỉ đơn vị' được cập nhật theo."
  *     security: [{ bearerAuth: [] }]
- *     requestBody: { content: { application/json: { example: { version: 3, displayName: "Cà Phê Sáng", employerType: household, industryId: 2, location: { provinceId: 1, districtId: 2, wardId: 3 }, addressLine: "12 Lê Lợi", contactPhone: "0901234567" } } } }
+ *     requestBody: { content: { application/json: { example: { version: 3, displayName: "Cà Phê Sáng", employerType: household, industryId: 2, location: { provinceId: 1, wardId: 3 }, addressLine: "12 Lê Lợi", contactPhone: "0901234567" } } } }
  *     responses:
  *       200: { description: Hồ sơ sau khi lưu }
  *       409: { description: "VERSION_CONFLICT { currentVersion }" }
@@ -64,7 +64,7 @@ import * as employerController from './employer.controller.js';
  *     summary: Gửi xác minh
  *     description: "data.documents: { <key>: { id } } — key theo loại hình (company: business_license, representative_id; household: household_certificate, representative_id; individual: id_front, id_back)."
  *     security: [{ bearerAuth: [] }]
- *     requestBody: { content: { application/json: { example: { data: { employerType: company, legalName: "Công ty TNHH ABC", taxCode: "0312345678", registeredLocation: { provinceId: 1, districtId: 2, wardId: 3 }, addressLine: "12 Lê Lợi", representativeName: "Nguyễn Văn A", representativeTitle: "Giám đốc", idNumber: "079123456789", documents: { business_license: { id: 10 }, representative_id: { id: 11 } } } } } } }
+ *     requestBody: { content: { application/json: { example: { data: { employerType: company, legalName: "Công ty TNHH ABC", taxCode: "0312345678", registeredLocation: { provinceId: 1, wardId: 3 }, addressLine: "12 Lê Lợi", representativeName: "Nguyễn Văn A", representativeTitle: "Giám đốc", idNumber: "079123456789", documents: { business_license: { id: 10 }, representative_id: { id: 11 } } } } } } }
  *     responses:
  *       200: { description: "{ status: pending, current }" }
  *       409: { description: ALREADY_PENDING }

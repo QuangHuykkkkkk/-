@@ -66,7 +66,7 @@ export const emptyJob = (profile) => ({
   salaryUnit: 'hour',
   salaryNote: '',
   useEmployerAddress: true,
-  location: { provinceId: null, districtId: null, wardId: null },
+  location: { provinceId: null, wardId: null },
   workAddress: '',
   schedules: [],
   scheduleNote: '',

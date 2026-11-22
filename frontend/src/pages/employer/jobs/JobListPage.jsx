@@ -127,7 +127,7 @@ function Deadline({ value }) {
 }
 
 function TitleCell({ job, industryName }) {
-  const sub = [industryName, job.districtName].filter(Boolean).join(' · ');
+  const sub = [industryName, job.wardName].filter(Boolean).join(' · ');
   return (
     <>
       <Link to={editPath(job.id)} className="fw-medium text-decoration-none">

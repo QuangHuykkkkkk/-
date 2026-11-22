@@ -8,7 +8,7 @@ import { PHONE_REGEX, EMAIL_REGEX } from '../employers/employer.validation.js';
  * Nội dung tin tuyển dụng (định dạng API, khớp frontend):
  * { title, industryId, jobTypeId, headcount, description, requirements, benefits, skills: [{ id, name, isRequired }],
  *   salaryNegotiable, salaryMin, salaryMax, salaryUnit, salaryNote, useEmployerAddress,
- *   location: { provinceId, districtId, wardId }, workAddress, schedules: [{ dayOfWeek, start, end }], scheduleNote,
+ *   location: { provinceId, wardId }, workAddress, schedules: [{ dayOfWeek, start, end }], scheduleNote,
  *   applicationDeadline: 'YYYY-MM-DD', contactName, contactPhone, contactEmail }
  */
 
@@ -27,7 +27,7 @@ export const blankContent = () => ({
   salaryUnit: 'hour',
   salaryNote: '',
   useEmployerAddress: true,
-  location: { provinceId: null, districtId: null, wardId: null },
+  location: { provinceId: null, wardId: null },
   workAddress: '',
   schedules: [],
   scheduleNote: '',
@@ -135,7 +135,7 @@ export const sanitizeContent = (input = {}, base = blankContent()) => {
 
   if (has('location')) {
     const l = input.location ?? {};
-    c.location = { provinceId: toId(l.provinceId), districtId: toId(l.districtId), wardId: toId(l.wardId) };
+    c.location = { provinceId: toId(l.provinceId), wardId: toId(l.wardId) };
   }
 
   if (has('schedules')) {
@@ -201,7 +201,7 @@ export const validateForSubmit = (c, { employerHasAddress }) => {
   if (c.useEmployerAddress) {
     if (!employerHasAddress) e.location = 'Hồ sơ đơn vị chưa có địa chỉ — hãy cập nhật hồ sơ hoặc nhập địa chỉ khác';
   } else {
-    if (!c.location?.wardId) e.location = 'Vui lòng chọn đủ tỉnh, quận, phường';
+    if (!c.location?.wardId) e.location = 'Vui lòng chọn đủ tỉnh/thành phố và phường/xã';
     if (!c.workAddress) e.workAddress = 'Vui lòng nhập số nhà, tên đường';
   }
 

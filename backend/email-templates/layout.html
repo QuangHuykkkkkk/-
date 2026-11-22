@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+  <title>{{title}}</title>
+  <!--[if mso]><style>table,td{font-family:Arial,sans-serif !important;}</style><![endif]-->
+</head>
+<body style="margin:0;padding:0;background-color:#f3f4f6;">
+  <!-- Dòng xem trước trong hộp thư (ẩn) -->
+  <div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:#f3f4f6;">{{preheader}}</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f3f4f6;">
+    <tr>
+      <td align="center" style="padding:24px 12px;">
+        <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:600px;background-color:#ffffff;border:1px solid #e5e7eb;border-radius:8px;">
+          <!-- Logo -->
+          <tr>
+            <td style="padding:20px 32px;border-bottom:1px solid #e5e7eb;">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td style="width:36px;height:36px;background-color:#1d4ed8;border-radius:8px;text-align:center;vertical-align:middle;font-family:Arial,sans-serif;font-size:16px;font-weight:bold;color:#ffffff;">SV</td>
+                  <td style="padding-left:10px;font-family:Arial,sans-serif;font-size:18px;font-weight:bold;color:#1d4ed8;">{{appName}}</td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <!-- Tiêu đề -->
+          <tr>
+            <td style="padding:28px 32px 8px 32px;font-family:Arial,sans-serif;font-size:22px;line-height:30px;font-weight:bold;color:#111827;">{{title}}</td>
+          </tr>
+          <!-- Nội dung -->
+          <tr>
+            <td style="padding:8px 32px 8px 32px;font-family:Arial,sans-serif;font-size:15px;line-height:24px;color:#374151;">
+              {{{content}}}
+            </td>
+          </tr>
+          <!-- Nút hành động duy nhất -->
+          <tr>
+            <td style="padding:16px 32px 32px 32px;">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td style="background-color:#1d4ed8;border-radius:6px;">
+                    <a href="{{actionUrl}}" target="_blank" style="display:inline-block;padding:12px 24px;font-family:Arial,sans-serif;font-size:15px;font-weight:bold;color:#ffffff;text-decoration:none;">{{actionLabel}}</a>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <!-- Chân thư -->
+          <tr>
+            <td style="padding:20px 32px;border-top:1px solid #e5e7eb;font-family:Arial,sans-serif;font-size:12px;line-height:18px;color:#6b7280;">
+              Email tự động từ {{appName}}, vui lòng không trả lời email này.<br />
+              <a href="{{unsubscribeUrl}}" target="_blank" style="color:#6b7280;text-decoration:underline;">Tắt email loại này</a>
+              &nbsp;·&nbsp;
+              <a href="{{safetyUrl}}" target="_blank" style="color:#6b7280;text-decoration:underline;">Mẹo an toàn khi tìm việc</a><br />
+              {{appName}} không bao giờ yêu cầu bạn nộp phí hay chuyển tiền để nhận việc.
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

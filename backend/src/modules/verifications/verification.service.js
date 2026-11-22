@@ -81,9 +81,9 @@ const ACTIONS = {
 };
 
 const NOTIFY = {
-  approve: { title: 'Đơn vị của bạn đã được xác minh', content: 'Bạn có thể gửi duyệt tin tuyển dụng ngay bây giờ.' },
-  needs_more_info: { title: 'Hồ sơ xác minh cần bổ sung' },
-  reject: { title: 'Hồ sơ xác minh bị từ chối' },
+  approve: { type: 'verification.approved', title: 'Đơn vị của bạn đã được xác minh', content: 'Bạn có thể gửi duyệt tin tuyển dụng ngay bây giờ.' },
+  needs_more_info: { type: 'verification.needs_more_info', title: 'Hồ sơ xác minh cần bổ sung' },
+  reject: { type: 'verification.rejected', title: 'Hồ sơ xác minh bị từ chối' },
 };
 
 /** Chỉ nhận các khoá hợp lệ: trường của wizard hoặc documents.<key> */
@@ -142,10 +142,10 @@ export const decide = async (idParam, body, admin) => {
       profileData,
       notification: {
         userId: request.employerProfile.userId,
-        type: 'EMPLOYER_VERIFICATION',
+        type: notify.type,
         title: notify.title,
-        content: (notify.content ?? reason ?? '').slice(0, 1000),
-        link: '/ntd/xac-minh',
+        body: notify.content ?? reason ?? '',
+        linkUrl: '/ntd/xac-minh',
       },
     });
   } catch (error) {

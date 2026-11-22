@@ -36,7 +36,7 @@ Tài khoản demo (sau `npm run seed:demo`, mật khẩu `Demo1234`): `admin@dem
 
 ### Đợt 1 — Bước 1: Danh mục
 
-- **`/admin/danh-muc`** (Admin): tab Ngành nghề · Kỹ năng · Khu vực · Loại hình công việc · Loại giấy tờ xác minh · Lý do báo cáo. Tab, ô tìm kiếm, bộ lọc, số trang và tỉnh/quận đang chọn đều nằm trên URL.
+- **`/admin/danh-muc`** (Admin): tab Ngành nghề · Kỹ năng · Khu vực · Loại hình công việc · Loại giấy tờ xác minh · Lý do báo cáo. Tab, ô tìm kiếm, bộ lọc, số trang và tỉnh đang chọn đều nằm trên URL.
 - **Thành phần chọn danh mục** (`src/components/catalog/`): `LocationPicker`, `IndustrySelect`, `SkillPicker`, `JobTypeSelect`, `DocumentTypeSelect` — tự gọi `/catalog/:type` và cache trong bộ nhớ (`catalogCache.js`). Xem thử ở `/kitchen-sink`.
 - API: `src/api/catalogApi.js`. Thử:
   - Thêm tên trùng khác dấu/hoa thường (ví dụ `phuc vu`) → cảnh báo ngay khi gõ, server từ chối khi lưu.

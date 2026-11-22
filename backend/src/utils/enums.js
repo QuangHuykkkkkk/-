@@ -47,7 +47,8 @@ export const DAYS_DB = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 
 export const dayToApi = (day) => DAYS_DB.indexOf(day) + 1;
 export const dayToDb = (n) => DAYS_DB[n - 1];
 
-export const LOCATION_LEVELS = ['province', 'district', 'ward'];
+/** Khu vực 2 cấp (từ 01/07/2025): Tỉnh/Thành phố → Phường/Xã/Đặc khu */
+export const LOCATION_LEVELS = ['province', 'ward'];
 
 // ---------------- Đợt 2: đơn ứng tuyển, quyền riêng tư ----------------
 
@@ -85,4 +86,44 @@ export const APPLICATION_STEPS = ['applied', 'reviewing', 'interviewing', 'offer
 export const CONTACT_POLICY_TO_API = { ON_APPLY: 'on_apply', ON_INTERVIEW: 'on_interview' };
 export const CONTACT_POLICY_TO_DB = invert(CONTACT_POLICY_TO_API);
 
-export const INTERVIEW_MODE_TO_API = { ONLINE: 'online', OFFLINE: 'offline', PHONE: 'phone' };
+// ---------------- Đợt 3: phỏng vấn, đề nghị ----------------
+
+/** Hình thức phỏng vấn. API: onsite (trực tiếp) | online | phone. Nhận thêm 'offline' (cũ) = onsite */
+export const INTERVIEW_MODE_TO_API = { ONLINE: 'online', OFFLINE: 'onsite', PHONE: 'phone' };
+export const INTERVIEW_MODE_TO_DB = { online: 'ONLINE', onsite: 'OFFLINE', offline: 'OFFLINE', phone: 'PHONE' };
+
+/** scheduled | confirmed | reschedule_requested | cancelled | completed | no_show */
+export const interviewStatusToApi = (status) => (status ? status.toLowerCase() : null);
+export const INTERVIEW_STATUSES_API = ['scheduled', 'confirmed', 'reschedule_requested', 'cancelled', 'completed', 'no_show'];
+/** Lịch còn hiệu lực (chưa huỷ, chưa ghi kết quả) */
+export const OPEN_INTERVIEW_STATUSES = ['SCHEDULED', 'CONFIRMED', 'RESCHEDULE_REQUESTED'];
+
+export const INTERVIEW_RESULT_TO_API = { PASSED: 'passed', FAILED: 'failed', UNDECIDED: 'undecided' };
+export const INTERVIEW_RESULT_TO_DB = invert(INTERVIEW_RESULT_TO_API);
+
+/** PENDING = đang chờ phản hồi (sent), WITHDRAWN = NTD thu hồi (revoked) */
+export const OFFER_STATUS_TO_API = {
+  PENDING: 'sent',
+  ACCEPTED: 'accepted',
+  DECLINED: 'declined',
+  SUPERSEDED: 'superseded',
+  WITHDRAWN: 'revoked',
+  EXPIRED: 'expired',
+};
+export const OFFER_STATUS_TO_DB = invert(OFFER_STATUS_TO_API);
+
+/** Nhóm trạng thái trên bảng ứng viên của NTD (6 số liệu / cột) */
+export const EMPLOYER_APPLICATION_GROUPS = Object.freeze({
+  applied: ['SUBMITTED'],
+  reviewing: ['REVIEWING', 'SHORTLISTED'],
+  interviewing: ['INTERVIEWING'],
+  offered: ['OFFERED'],
+  hired: ['HIRED'],
+  closed: CLOSED_APPLICATION_STATUSES,
+});
+
+/** Trạng thái API → các giá trị CSDL (reviewing gồm cả SHORTLISTED) */
+export const applicationStatusesFromApi = (apiStatus) =>
+  Object.entries(APPLICATION_STATUS_TO_API)
+    .filter(([, api]) => api === apiStatus)
+    .map(([db]) => db);

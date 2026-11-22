@@ -16,32 +16,28 @@ const levels = t.locations.levels;
 const toId = (value) => (value ? Number(value) : null);
 
 /**
- * Tab Khu vực: cây 3 cấp Tỉnh/Thành phố → Quận/Huyện → Phường/Xã.
- * ≥ 992px: 3 cột cạnh nhau. Nhỏ hơn: lần lượt từng cấp, có nút quay lại.
- * Lựa chọn nằm trên URL: ?tab=khu-vuc&tinh=<id>&huyen=<id>
+ * Tab Khu vực: cây 2 cấp Tỉnh/Thành phố → Phường/Xã/Đặc khu (đơn vị hành chính từ 01/07/2025).
+ * ≥ 992px: 2 cột cạnh nhau. Nhỏ hơn: lần lượt từng cấp, có nút quay lại.
+ * Lựa chọn nằm trên URL: ?tab=khu-vuc&tinh=<id>
  */
 export default function LocationsTab() {
   const toast = useToast();
   const isDesktop = useMediaQuery('(min-width: 992px)');
   const [searchParams, setSearchParams] = useSearchParams();
   const provinceId = toId(searchParams.get('tinh'));
-  const districtId = toId(searchParams.get('huyen'));
 
-  const [filters, setFilters] = useState({ province: '', district: '', ward: '' });
+  const [filters, setFilters] = useState({ province: '', ward: '' });
   const fProvince = useDebounce(filters.province.trim(), 300);
-  const fDistrict = useDebounce(filters.district.trim(), 300);
   const fWard = useDebounce(filters.ward.trim(), 300);
 
   const list = (parentId, q) => listCatalog('locations', { parentId: parentId ?? '', q, status: 'all', pageSize: 500 });
   const provinces = useFetch(() => list(null, fProvince), [fProvince]);
-  const districts = useFetch(() => (provinceId ? list(provinceId, fDistrict) : Promise.resolve(null)), [provinceId, fDistrict]);
-  const wards = useFetch(() => (districtId ? list(districtId, fWard) : Promise.resolve(null)), [districtId, fWard]);
+  const wards = useFetch(() => (provinceId ? list(provinceId, fWard) : Promise.resolve(null)), [provinceId, fWard]);
 
   const province = provinces.data?.items.find((x) => x.id === provinceId);
-  const district = districts.data?.items.find((x) => x.id === districtId);
 
   const patch = (updated) => {
-    for (const source of [provinces, districts, wards]) {
+    for (const source of [provinces, wards]) {
       source.setData((prev) =>
         prev ? { ...prev, items: prev.items.map((x) => (x.id === updated.id ? { ...x, ...updated } : x)) } : prev,
       );
@@ -49,7 +45,6 @@ export default function LocationsTab() {
   };
   const reloadAll = () => {
     provinces.reload();
-    districts.reload();
     wards.reload();
   };
 
@@ -88,22 +83,20 @@ export default function LocationsTab() {
         {...common}
       />
     ),
-    district: (
+    ward: (
       <LocationColumn
-        level="district"
+        level="ward"
         subtitle={province?.name}
         enabled={Boolean(provinceId)}
         emptyHint={t.locations.pickProvince}
-        data={districts.data}
-        loading={districts.loading}
-        error={districts.error}
-        onRetry={districts.reload}
-        filter={filters.district}
-        onFilterChange={setFilter('district')}
-        selectedId={districtId}
-        onSelect={(item) => select({ tinh: provinceId, huyen: item.id })}
-        onAdd={() => openAdd('district', province)}
-        onEdit={openEdit('district')}
+        data={wards.data}
+        loading={wards.loading}
+        error={wards.error}
+        onRetry={wards.reload}
+        filter={filters.ward}
+        onFilterChange={setFilter('ward')}
+        onAdd={() => openAdd('ward', province)}
+        onEdit={openEdit('ward')}
         backButton={
           !isDesktop && (
             <button type="button" className="btn btn-sm btn-link px-0" onClick={() => select({})}>
@@ -115,35 +108,7 @@ export default function LocationsTab() {
         {...common}
       />
     ),
-    ward: (
-      <LocationColumn
-        level="ward"
-        subtitle={district ? `${district.name}${province ? `, ${province.name}` : ''}` : undefined}
-        enabled={Boolean(districtId)}
-        emptyHint={t.locations.pickDistrict}
-        data={wards.data}
-        loading={wards.loading}
-        error={wards.error}
-        onRetry={wards.reload}
-        filter={filters.ward}
-        onFilterChange={setFilter('ward')}
-        onAdd={() => openAdd('ward', district)}
-        onEdit={openEdit('ward')}
-        backButton={
-          !isDesktop && (
-            <button type="button" className="btn btn-sm btn-link px-0" onClick={() => select({ tinh: provinceId })}>
-              <i className="bi bi-chevron-left me-1" aria-hidden="true" />
-              {t.locations.back(levels.district)}
-            </button>
-          )
-        }
-        {...common}
-      />
-    ),
   };
-
-  // Điện thoại: chỉ hiện cấp sâu nhất đang xem
-  const mobileLevel = districtId ? 'ward' : provinceId ? 'district' : 'province';
 
   return (
     <div>
@@ -173,12 +138,12 @@ export default function LocationsTab() {
 
       {isDesktop ? (
         <div className="row g-3">
-          <div className="col-lg-4">{columns.province}</div>
-          <div className="col-lg-4">{columns.district}</div>
-          <div className="col-lg-4">{columns.ward}</div>
+          <div className="col-lg-5">{columns.province}</div>
+          <div className="col-lg-7">{columns.ward}</div>
         </div>
       ) : (
-        columns[mobileLevel]
+        // Điện thoại: chỉ hiện cấp sâu nhất đang xem
+        columns[provinceId ? 'ward' : 'province']
       )}
 
       {dialog}

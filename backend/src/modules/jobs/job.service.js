@@ -61,7 +61,7 @@ const parseFilters = (query, lookup) => {
   return {
     q: normalizeText(query.q ?? '').slice(0, 100),
     province: toId(query.province),
-    district: toId(query.district),
+    ward: toId(query.ward),
     industries: expandIndustries(toIdList(query.industries), lookup),
     salaryUnit,
     salaryFrom: salaryUnit ? money(query.salaryFrom) : null,
@@ -76,9 +76,9 @@ const parseFilters = (query, lookup) => {
 /** Tên bộ lọc cho /jobs/count-without?filter= */
 const FILTER_KEYS = {
   q: ['q'],
-  area: ['province', 'district'],
-  province: ['province', 'district'],
-  district: ['district'],
+  area: ['province', 'ward'],
+  province: ['province', 'ward'],
+  ward: ['ward'],
   industries: ['industries'],
   salary: ['salaryUnit', 'salaryFrom', 'salaryTo'],
   slots: ['slots'],
@@ -92,7 +92,7 @@ const buildWhere = (f) => {
   const and = [visibleWhere()];
   // Mỗi từ phải xuất hiện (tiêu đề, ngành, tên NTD — không dấu)
   f.q?.split(' ').filter(Boolean).forEach((word) => and.push({ searchText: { contains: word } }));
-  if (f.district) and.push({ districtId: f.district });
+  if (f.ward) and.push({ locationId: f.ward });
   else if (f.province) and.push({ provinceId: f.province });
   if (f.industries?.length) and.push({ industryId: { in: f.industries } });
   if (f.salaryUnit) {
@@ -128,7 +128,7 @@ const relevance = (title, q) => {
 };
 
 /**
- * GET /jobs?q=&province=&district=&industries=&salaryUnit=&salaryFrom=&salaryTo=&slots=&skills=&verified=&minDaysLeft=&sort=&page=&pageSize=
+ * GET /jobs?q=&province=&ward=&industries=&salaryUnit=&salaryFrom=&salaryTo=&slots=&skills=&verified=&minDaysLeft=&sort=&page=&pageSize=
  * sort: newest (mặc định) | relevance (chỉ có tác dụng khi có q)
  */
 export const search = async (query) => {

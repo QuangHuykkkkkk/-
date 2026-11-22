@@ -37,7 +37,7 @@ export default function EmployerPublicPage() {
   const jobs = useFetch(() => getEmployerPublicJobs(slug, { page, pageSize: PAGE_SIZE }), [slug, page]);
   const employer = profile.data?.employer;
   const verifiedInfo = profile.data?.verifiedInfo;
-  const area = employer ? [employer.districtName, employer.provinceName].filter(Boolean).join(', ') : '';
+  const area = employer ? [employer.area?.ward, employer.area?.province].filter(Boolean).join(', ') : '';
 
   useDocumentTitle(employer?.name ?? (profile.error ? t.notFound : undefined));
   useMetaDescription(employer ? t.metaDescription(employer.name, area, jobs.data?.total ?? 0) : undefined);

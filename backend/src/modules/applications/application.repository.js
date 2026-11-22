@@ -90,8 +90,8 @@ export const findStudentApplication = (id, studentProfileId) =>
       },
       cv: { include: { file: true } },
       histories: { orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] },
-      interviews: true,
-      offers: true,
+      interviews: { include: { rescheduleRequests: { orderBy: { createdAt: 'desc' } } }, orderBy: [{ scheduledAt: 'asc' }, { id: 'asc' }] },
+      offers: { orderBy: { versionNo: 'asc' } },
     },
   });
 

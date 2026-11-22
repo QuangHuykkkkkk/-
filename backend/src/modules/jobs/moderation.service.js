@@ -1,4 +1,5 @@
 import { getCatalogLookup } from '../../services/catalogLookup.js';
+import { createOutbox } from '../../services/notifier.js';
 import ApiError from '../../utils/ApiError.js';
 import { JOB_STATUS_TO_API } from '../../utils/enums.js';
 import { notFound, parsePaging, toId, validationError } from '../../utils/http.js';
@@ -167,6 +168,15 @@ const NOTIFY_TITLE = {
   unhide: 'Tin tuyển dụng được hiển thị lại',
 };
 
+/** Loại thông báo (config/notifications.js) */
+const NOTIFY_TYPE = {
+  approve: 'job.approved',
+  request_changes: 'job.changes_requested',
+  reject: 'job.rejected',
+  hide: 'job.hidden',
+  unhide: 'job.approved',
+};
+
 /**
  * POST /admin/moderation/jobs/:id/decision { action, reason?, revisionId?, sections? }
  *  - approve: áp dụng bản chờ duyệt vào bản công khai (tin mới → Đang tuyển)
@@ -203,6 +213,7 @@ export const decide = async (idParam, body = {}, admin) => {
   const now = new Date();
   const isNew = revision?.kind === 'NEW';
 
+  const outbox = createOutbox();
   const ok = await repo.transaction(async (tx) => {
     let data = {};
     if (REVISION_ACTIONS[action]) {
@@ -239,16 +250,17 @@ export const decide = async (idParam, body = {}, admin) => {
       reason,
       sections: action === 'request_changes' ? sections : undefined,
     });
-    await repo.notify(tx, {
+    await outbox.notify(tx, {
       userId: job.employerProfile.userId,
-      type: 'JOB_POST_REVIEWED',
+      type: NOTIFY_TYPE[action],
       title: NOTIFY_TITLE[action],
-      content: `${(revision ? asContent(revision.data).title : job.title) || 'Tin tuyển dụng'}${reason ? ` — ${reason}` : ''}`.slice(0, 1000),
-      link: `/ntd/tin/${job.id}/sua`,
+      body: `${(revision ? asContent(revision.data).title : job.title) || 'Tin tuyển dụng'}${reason ? ` — ${reason}` : ''}`,
+      linkUrl: `/ntd/tin/${job.id}/sua`,
     });
     return true;
   });
   if (!ok) throw new ApiError(409, 'REVISION_CHANGED', 'Bản chờ duyệt vừa thay đổi, vui lòng tải lại');
+  outbox.flush();
 
   const updated = await repo.findJob(job.id);
   return { id: updated.id, status: JOB_STATUS_TO_API[updated.status], version: updated.version };

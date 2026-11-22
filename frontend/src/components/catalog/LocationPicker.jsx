@@ -2,22 +2,19 @@ import { useId } from 'react';
 import vi from '../../i18n/vi';
 import { useCatalog } from './catalogCache';
 
-const LEVELS = ['province', 'district', 'ward'];
-const KEYS = { province: 'provinceId', district: 'districtId', ward: 'wardId' };
-
 /** Một ô chọn cấp hành chính */
 function LevelSelect({ id, level, parentId, enabled, value, onSelect, required, disabled, error }) {
   const label = vi.catalog.locations.levels[level];
   const params = level === 'province' ? {} : { parentId };
   const { items, loading, error: loadError, retry } = useCatalog('locations', params, enabled);
   const placeholder = !enabled
-    ? vi.pickers.chooseParentFirst(vi.catalog.locations.levels[LEVELS[LEVELS.indexOf(level) - 1]])
+    ? vi.pickers.chooseParentFirst(vi.catalog.locations.levels.province)
     : loading
       ? vi.pickers.loading
       : vi.pickers.choose(label);
 
   return (
-    <div className="col-12 col-md-4">
+    <div className="col-12 col-md-6">
       <label htmlFor={id} className="form-label fw-medium">
         {label}
         {required && <span className="text-danger" aria-hidden="true"> *</span>}
@@ -57,26 +54,19 @@ function LevelSelect({ id, level, parentId, enabled, value, onSelect, required, 
 }
 
 /**
- * Chọn khu vực 3 cấp: Tỉnh/Thành phố → Quận/Huyện → Phường/Xã.
- * Đổi tỉnh thì xoá quận và phường; đổi quận thì xoá phường.
+ * Chọn khu vực 2 cấp (đơn vị hành chính từ 01/07/2025): Tỉnh/Thành phố → Phường/Xã/Đặc khu.
+ * Đổi tỉnh thì xoá phường/xã đã chọn.
  *
  * @param {object} props
- * @param {{ provinceId: number|null, districtId: number|null, wardId: number|null }} props.value
- * @param {(value: { provinceId, districtId, wardId }) => void} props.onChange
- * @param {'province'|'district'|'ward'} [props.requiredLevel='province']  Bắt buộc chọn tới cấp này
+ * @param {{ provinceId: number|null, wardId: number|null }} props.value
+ * @param {(value: { provinceId, wardId }) => void} props.onChange
+ * @param {'province'|'ward'} [props.requiredLevel='province']  Bắt buộc chọn tới cấp này
  * @param {boolean} [props.disabled]
- * @param {{ provinceId?: string, districtId?: string, wardId?: string }} [props.errors]  Lỗi từng ô
+ * @param {{ provinceId?: string, wardId?: string }} [props.errors]  Lỗi từng ô
  */
 export default function LocationPicker({ value, onChange, requiredLevel = 'province', disabled, errors = {} }) {
   const baseId = useId();
-  const current = { provinceId: null, districtId: null, wardId: null, ...value };
-  const requiredIndex = LEVELS.indexOf(requiredLevel);
-
-  const select = (level) => (id) => {
-    if (level === 'province') onChange({ provinceId: id, districtId: null, wardId: null });
-    else if (level === 'district') onChange({ ...current, districtId: id, wardId: null });
-    else onChange({ ...current, wardId: id });
-  };
+  const current = { provinceId: null, wardId: null, ...value };
 
   return (
     <fieldset className="row g-3">
@@ -86,32 +76,21 @@ export default function LocationPicker({ value, onChange, requiredLevel = 'provi
         level="province"
         enabled
         value={current.provinceId}
-        onSelect={select('province')}
-        required={requiredIndex >= 0}
+        onSelect={(id) => onChange({ provinceId: id, wardId: null })}
+        required
         disabled={disabled}
         error={errors.provinceId}
       />
       <LevelSelect
-        id={`${baseId}-district`}
-        level="district"
-        parentId={current.provinceId}
-        enabled={Boolean(current.provinceId)}
-        value={current.districtId}
-        onSelect={select('district')}
-        required={requiredIndex >= 1}
-        disabled={disabled}
-        error={errors[KEYS.district]}
-      />
-      <LevelSelect
         id={`${baseId}-ward`}
         level="ward"
-        parentId={current.districtId}
-        enabled={Boolean(current.districtId)}
+        parentId={current.provinceId}
+        enabled={Boolean(current.provinceId)}
         value={current.wardId}
-        onSelect={select('ward')}
-        required={requiredIndex >= 2}
+        onSelect={(id) => onChange({ provinceId: current.provinceId, wardId: id })}
+        required={requiredLevel === 'ward'}
         disabled={disabled}
-        error={errors[KEYS.ward]}
+        error={errors.wardId}
       />
     </fieldset>
   );

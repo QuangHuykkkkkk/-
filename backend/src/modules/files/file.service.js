@@ -93,11 +93,22 @@ export const upload = async ({ user, file, purpose }) => {
 
 const sign = (id, expires) => hashToken(`file-view:${id}:${expires}`);
 
-/** GET /files/:id/view-url — chủ tệp hoặc Admin; mỗi lượt cấp link được ghi nhật ký */
-export const createViewUrl = async ({ user, id, ip }) => {
+/** NTD được xem CV đính kèm đơn ứng tuyển vào tin của mình (Đợt 3) */
+const employerCanViewCv = async (user, file, applicationId) => {
+  if (user.role !== 'employer' || !applicationId || file.purpose !== 'CV') return false;
+  const application = await fileRepository.findApplicationForEmployer(applicationId, user.id);
+  if (!application) return false;
+  return application.cv?.fileId === file.id || application.profileSnapshot?.cv?.fileId === file.id;
+};
+
+/**
+ * GET /files/:id/view-url[?applicationId=] — chủ tệp, Admin, hoặc NTD xem CV của đơn ứng tuyển vào tin của mình.
+ * Mỗi lượt cấp link được ghi nhật ký.
+ */
+export const createViewUrl = async ({ user, id, ip, applicationId = null }) => {
   const file = await fileRepository.findFileById(id);
   if (!file) throw notFound('Không tìm thấy tệp');
-  if (user.role !== 'admin' && file.ownerId !== user.id) {
+  if (user.role !== 'admin' && file.ownerId !== user.id && !(await employerCanViewCv(user, file, applicationId))) {
     throw new ApiError(403, 'FORBIDDEN', 'Bạn không có quyền xem tệp này');
   }
   await fileRepository.logView({ fileId: file.id, userId: user.id, ip: ip?.slice(0, 64) ?? null });
