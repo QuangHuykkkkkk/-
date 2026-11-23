@@ -66,8 +66,8 @@ const makeJob = async (title, { status = 'PUBLISHED', deadlineIn = 10, schedules
       salaryMin: 25000,
       salaryMax: 30000,
       salaryUnit: 'HOUR',
-      provinceId: ctx.district.parentId,
-      districtId: ctx.district.id,
+      provinceId: ctx.ward.parentId,
+      locationId: ctx.ward.id,
       useEmployerAddress: false,
       workAddress: '1 Lê Lợi',
       applicationDeadline: dateOnlyToDb(isoDatePlus(deadlineIn)),
@@ -80,10 +80,10 @@ const makeJob = async (title, { status = 'PUBLISHED', deadlineIn = 10, schedules
   });
 
 before(async () => {
-  ctx.district = await prisma.location.findFirst({ where: { level: 'DISTRICT', isActive: true } });
+  ctx.ward = await prisma.location.findFirst({ where: { level: 'WARD', isActive: true } });
   ctx.industry = await prisma.industry.findFirst({ where: { parentId: { not: null }, isActive: true } });
   ctx.skills = await prisma.skill.findMany({ where: { isActive: true }, take: 25, orderBy: { id: 'asc' } });
-  if (!ctx.district || !ctx.industry || ctx.skills.length < 21) throw new Error('Chưa có danh mục — chạy `npm run prisma:seed` trước');
+  if (!ctx.ward || !ctx.industry || ctx.skills.length < 21) throw new Error('Chưa có danh mục — chạy `npm run prisma:seed` trước');
 
   ({ token: studentToken, user: ctx.studentUser } = await makeUser('STUDENT', 'sv'));
   ({ token: employerToken, user: ctx.employerUser } = await makeUser('EMPLOYER', 'ntd', { fullName: 'NTD' }));
@@ -278,13 +278,13 @@ test('Ảnh đại diện: chỉ nhận tệp avatar của chính mình', async 
   assert.equal(res.data.profile.avatar.id, avatar.data.id);
 });
 
-test('Khu vực (quận/huyện) và ngành mong muốn; quyền riêng tư', async () => {
-  const province = await call('PUT', '/student/preferences', { token: studentToken, body: { locationIds: [ctx.district.parentId], industryIds: [] } });
+test('Khu vực (phường/xã) và ngành mong muốn; quyền riêng tư', async () => {
+  const province = await call('PUT', '/student/preferences', { token: studentToken, body: { locationIds: [ctx.ward.parentId], industryIds: [] } });
   assert.equal(province.status, 422);
 
-  const res = await call('PUT', '/student/preferences', { token: studentToken, body: { locationIds: [ctx.district.id], industryIds: [ctx.industry.id] } });
+  const res = await call('PUT', '/student/preferences', { token: studentToken, body: { locationIds: [ctx.ward.id], industryIds: [ctx.industry.id] } });
   assert.equal(res.status, 200);
-  assert.equal(res.data.preferredLocations[0].id, ctx.district.id);
+  assert.equal(res.data.preferredLocations[0].id, ctx.ward.id);
 
   const bad = await call('PATCH', '/student/privacy', { token: studentToken, body: { contactSharePolicy: 'always' } });
   assert.equal(bad.status, 422);
@@ -387,7 +387,7 @@ test('Gửi đơn: Idempotency-Key gửi lại không tạo đơn thứ hai; đ�
   assert.equal(elig.data.state, 'already_applied');
   assert.equal(elig.data.applicationStatus, 'applied');
 
-  const notification = await prisma.notification.findFirst({ where: { userId: ctx.employerUser.id, type: 'NEW_APPLICATION' } });
+  const notification = await prisma.notification.findFirst({ where: { userId: ctx.employerUser.id, type: 'application.submitted' } });
   assert.ok(notification, 'NTD nhận thông báo đơn mới');
 });
 
@@ -466,7 +466,7 @@ test('Đơn cần phản hồi lên đầu; chấm "Mới" tắt sau khi mở; t
 
   const detail = await call('GET', `/student/applications/${ctx.applicationId}`, { token: studentToken });
   assert.deepEqual(detail.data.allowedActions, []);
-  assert.equal(detail.data.interview.mode, 'offline');
+  assert.equal(detail.data.interview.mode, 'onsite');
   assert.equal(detail.data.progress.reachedIndex, 2);
 
   const withdraw = await call('POST', `/student/applications/${ctx.applicationId}/withdraw`, { token: studentToken, body: { version: detail.data.application.version } });

@@ -19,7 +19,7 @@ import * as controller from './student.controller.js';
  *       200:
  *         content:
  *           application/json:
- *             example: { success: true, data: { profile: { id: 3, version: 4, fullName: "Nguyễn Minh Anh", dateOfBirth: "2005-03-14", phone: "0912345678", loginEmail: "sv@demo.vn", contactEmail: "sv@demo.vn", onlineProfileUrl: "", avatar: null, schoolName: "Trường Đại học Kinh tế TP. Hồ Chí Minh", major: "Marketing", bio: "", contactSharePolicy: on_interview }, skills: [{ skillId: 2, name: "Giao tiếp", level: 4 }], experiences: [], cvs: [{ id: 1, title: "CV phục vụ", fileId: 20, fileName: "cv.pdf", sizeBytes: 81234, isDefault: true, createdAt: "2026-11-10T02:00:00.000Z", archivedAt: null }], archivedCvs: [], preferredLocations: [{ id: 5, name: "Quận 3", provinceId: 1, provinceName: "TP. Hồ Chí Minh" }], preferredIndustries: [{ id: 2, name: "Phục vụ" }], availability: { slots: [{ dayOfWeek: 1, start: "18:00", end: "22:00" }], updatedAt: "2026-11-01T00:00:00.000Z", summary: { totalMinutes: 240, totalHours: 4, days: 1 }, isStale: false }, completeness: { pct: 70, missing: [{ key: bio, section: bio, label: "Viết vài dòng giới thiệu", benefit: "giúp nhà tuyển dụng hiểu bạn nhanh hơn" }] }, isNew: false, config: { maxSkills: 20, maxActiveCvs: 5, maxPreferredLocations: 5, maxPreferredIndustries: 5, bioMax: 1000 } } }
+ *             example: { success: true, data: { profile: { id: 3, version: 4, fullName: "Nguyễn Minh Anh", dateOfBirth: "2005-03-14", phone: "0912345678", loginEmail: "sv@demo.vn", contactEmail: "sv@demo.vn", onlineProfileUrl: "", avatar: null, schoolName: "Trường Đại học Kinh tế TP. Hồ Chí Minh", major: "Marketing", bio: "", contactSharePolicy: on_interview }, skills: [{ skillId: 2, name: "Giao tiếp", level: 4 }], experiences: [], cvs: [{ id: 1, title: "CV phục vụ", fileId: 20, fileName: "cv.pdf", sizeBytes: 81234, isDefault: true, createdAt: "2026-11-10T02:00:00.000Z", archivedAt: null }], archivedCvs: [], preferredLocations: [{ id: 5, name: "Phường Xuân Hòa", provinceId: 1, provinceName: "TP. Hồ Chí Minh" }], preferredIndustries: [{ id: 2, name: "Phục vụ" }], availability: { slots: [{ dayOfWeek: 1, start: "18:00", end: "22:00" }], updatedAt: "2026-11-01T00:00:00.000Z", summary: { totalMinutes: 240, totalHours: 4, days: 1 }, isStale: false }, completeness: { pct: 70, missing: [{ key: bio, section: bio, label: "Viết vài dòng giới thiệu", benefit: "giúp nhà tuyển dụng hiểu bạn nhanh hơn" }] }, isNew: false, config: { maxSkills: 20, maxActiveCvs: 5, maxPreferredLocations: 5, maxPreferredIndustries: 5, bioMax: 1000 } } }
  *
  * /student/profile/basic:
  *   patch:
@@ -117,7 +117,7 @@ import * as controller from './student.controller.js';
  * /student/preferences:
  *   put:
  *     tags: [Student - Profile]
- *     summary: Khu vực (id quận/huyện) và ngành mong muốn — mỗi loại tối đa 5
+ *     summary: Khu vực (id phường/xã) và ngành mong muốn — mỗi loại tối đa 5
  *     security: [{ bearerAuth: [] }]
  *     requestBody: { content: { application/json: { example: { locationIds: [5, 6], industryIds: [2, 3] } } } }
  *     responses: { 200: { description: Hồ sơ sau khi lưu } }

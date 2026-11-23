@@ -35,42 +35,40 @@ export const invalidateCatalogLookup = () => {
   cachePromise = null;
 };
 
-const EMPTY_CHAIN = Object.freeze({ provinceId: null, districtId: null, wardId: null });
+const EMPTY_CHAIN = Object.freeze({ provinceId: null, wardId: null });
 
 /**
- * Dựng { provinceId, districtId, wardId } từ id sâu nhất (tra cha trong CSDL, không tin dữ liệu client).
+ * Dựng { provinceId, wardId } từ id sâu nhất (tra cha trong CSDL, không tin dữ liệu client).
+ * Khu vực 2 cấp: Tỉnh/Thành phố → Phường/Xã/Đặc khu.
  * @param {Map} locations
  * @param {number|null} id
  */
 export const chainFromId = (locations, id) => {
   const chain = { ...EMPTY_CHAIN };
   let node = id ? locations.get(id) : null;
-  for (let guard = 0; node && guard < 3; guard += 1) {
+  for (let guard = 0; node && guard < 2; guard += 1) {
     if (node.level === 'WARD') chain.wardId = node.id;
-    else if (node.level === 'DISTRICT') chain.districtId = node.id;
     else chain.provinceId = node.id;
     node = node.parentId ? locations.get(node.parentId) : null;
   }
   return chain;
 };
 
-/** Giá trị LocationPicker { provinceId, districtId, wardId } → chuỗi đã kiểm tra trong CSDL (lấy id sâu nhất) */
-export const normalizeChain = (locations, value = {}) =>
-  chainFromId(locations, value?.wardId ?? value?.districtId ?? value?.provinceId ?? null);
+/** Giá trị LocationPicker { provinceId, wardId } → chuỗi đã kiểm tra trong CSDL (lấy id sâu nhất) */
+export const normalizeChain = (locations, value = {}) => chainFromId(locations, value?.wardId ?? value?.provinceId ?? null);
 
-/** { ward, district, province } — tên từng cấp */
+/** { ward, province } — tên từng cấp */
 export const chainNames = (locations, chain = {}) => ({
   province: locations.get(chain.provinceId)?.name ?? null,
-  district: locations.get(chain.districtId)?.name ?? null,
   ward: locations.get(chain.wardId)?.name ?? null,
 });
 
-/** "Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh" */
+/** "Phường Bến Thành, TP. Hồ Chí Minh" */
 export const describeChain = (locations, chain = {}) => {
   const names = chainNames(locations, chain);
-  return [names.ward, names.district, names.province].filter(Boolean).join(', ');
+  return [names.ward, names.province].filter(Boolean).join(', ');
 };
 
-/** Địa chỉ đầy đủ: "12 Lê Lợi, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh" */
+/** Địa chỉ đầy đủ: "12 Lê Lợi, Phường Bến Thành, TP. Hồ Chí Minh" */
 export const fullAddress = (locations, addressLine, chain) =>
   [addressLine, describeChain(locations, chain)].filter(Boolean).join(', ');

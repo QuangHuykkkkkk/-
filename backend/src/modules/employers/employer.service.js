@@ -110,7 +110,7 @@ export const updateProfile = async (userId, body) => {
     logoFileId,
     ...(body.description !== undefined && { description: trimOrNull(body.description) }),
     ...(body.website !== undefined && { website: trimOrNull(body.website) }),
-    locationId: chain.wardId ?? chain.districtId ?? chain.provinceId,
+    locationId: chain.wardId ?? chain.provinceId,
     address,
     ...(body.contactEmail !== undefined && { contactEmail: trimOrNull(body.contactEmail) }),
     ...(body.contactPhone !== undefined && { contactPhone: trimOrNull(String(body.contactPhone).replace(/\s/g, '')) }),

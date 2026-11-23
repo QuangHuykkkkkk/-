@@ -89,7 +89,7 @@ export default function JobDetailPage() {
 
   const goneTitle = goneError?.data?.title;
   const salary = job ? (job.salaryNegotiable ? vi.job.negotiable : formatSalary(job.salaryMin, job.salaryMax, job.salaryUnit)) : '';
-  const area = job ? [job.districtName, job.provinceName].filter(Boolean).join(', ') : '';
+  const area = job ? [job.area?.ward, job.area?.province].filter(Boolean).join(', ') : '';
   useDocumentTitle(job?.title ?? (goneError ? goneTitle || t.goneTitle : undefined));
   useMetaDescription(job ? t.metaDescription(job.title, employer.name, salary, area) : goneError ? t.goneTitle : undefined);
 

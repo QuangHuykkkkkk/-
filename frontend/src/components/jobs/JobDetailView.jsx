@@ -48,7 +48,7 @@ function Section({ id, title, children }) {
  * Chi tiết một tin tuyển dụng — dùng chung cho trang công khai, xem trước khi soạn tin và Admin kiểm duyệt.
  *
  * @param {object} props
- * @param {object} props.job  Nội dung tin (title, salary*, location {provinceId, districtId, wardId}, workAddress,
+ * @param {object} props.job  Nội dung tin (title, salary*, location {provinceId, wardId}, workAddress,
  *                            schedules, skills, description, requirements, benefits, applicationDeadline, publishedAt…)
  * @param {{ id?: number, slug?: string, name: string, verifiedAt?: string|null, logoUrl?: string|null, employerType?: string }} props.employer
  * @param {'public'|'preview'|'moderation'} [props.mode='public']
@@ -68,8 +68,8 @@ export default function JobDetailView({ job, employer, mode = 'public', highligh
   const industries = useCatalog('industries');
   const jobTypes = useCatalog('job-types');
   const location = job.location ?? {};
+  // "Phường/Xã, Tỉnh/Thành phố"
   const fullArea = useLocationLabel(location);
-  const shortArea = useLocationLabel({ provinceId: location.provinceId, districtId: location.districtId });
 
   const industry = industries.items.find((x) => x.id === Number(job.industryId))?.name;
   const jobType = jobTypes.items.find((x) => x.id === Number(job.jobTypeId))?.name;
@@ -136,7 +136,7 @@ export default function JobDetailView({ job, employer, mode = 'public', highligh
               <span className="text-success-emphasis">{salary}</span>
             </SummaryCard>
             <SummaryCard icon="bi-geo-alt" label={t.area}>
-              {shortArea || '—'}
+              {fullArea || '—'}
             </SummaryCard>
             <SummaryCard icon="bi-clock" label={t.time}>
               <span className="d-block">{schedules.length ? summarizeSchedule(schedules, vi.weekGrid.daysShort) : '—'}</span>

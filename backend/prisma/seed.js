@@ -1,11 +1,12 @@
 /**
  * Khởi tạo dữ liệu nền: chạy `npm run prisma:seed` (hoặc `npx prisma db seed`).
  *  - 3 vai trò ADMIN / STUDENT / EMPLOYER — bắt buộc để chức năng đăng ký hoạt động.
- *  - Danh mục Đợt 1: ngành nghề, kỹ năng, loại hình, loại giấy tờ, lý do báo cáo, khu vực 3 cấp.
+ *  - Danh mục Đợt 1: ngành nghề, kỹ năng, loại hình, loại giấy tờ, lý do báo cáo, khu vực 2 cấp (tỉnh → phường/xã).
  * Chạy nhiều lần không bị trùng (upsert theo mã / tên); không ghi đè chỉnh sửa của Admin.
  * Dữ liệu demo (tài khoản, tin tuyển dụng): `npm run seed:demo`.
  */
 import 'dotenv/config';
+import { readFileSync } from 'node:fs';
 import { PrismaClient } from '@prisma/client';
 import { DOCUMENT_TYPES, INDUSTRIES, JOB_TYPES, LOCATIONS, REPORT_REASONS, SKILLS } from './seed-data.js';
 
@@ -28,22 +29,24 @@ const toSlug = (text) =>
     .trim()
     .replace(/[\s-]+/g, '-');
 
+/**
+ * Khu vực 2 cấp theo đơn vị hành chính mới (từ 01/07/2025): 34 tỉnh/thành → 3.321 phường/xã/đặc khu,
+ * từ prisma/data/vn-locations.json ([[mã tỉnh, tên, [[mã phường/xã, tên]]]]).
+ * Ghi theo lô từng cấp, bỏ qua mã đã có (không ghi đè chỉnh sửa của Admin).
+ */
 const seedLocations = async () => {
-  const upsert = (code, data) => prisma.location.upsert({ where: { code }, update: {}, create: { code, ...data } });
-  let count = 0;
-  for (const [code, name, lat, lng, districts] of LOCATIONS) {
-    const province = await upsert(code, { name, level: 'PROVINCE', lat, lng });
-    count += 1;
-    for (const [dCode, dName, wards] of districts) {
-      const district = await upsert(dCode, { name: dName, level: 'DISTRICT', parentId: province.id });
-      count += 1;
-      for (const [wCode, wName] of wards) {
-        await upsert(wCode, { name: wName, level: 'WARD', parentId: district.id });
-        count += 1;
-      }
+  const data = JSON.parse(readFileSync(new URL('./data/vn-locations.json', import.meta.url), 'utf8'));
+  const coords = new Map(LOCATIONS.map(([code, , lat, lng]) => [code, { lat, lng }]));
+  const insert = async (rows) => {
+    for (let i = 0; i < rows.length; i += 1000) {
+      await prisma.location.createMany({ data: rows.slice(i, i + 1000), skipDuplicates: true });
     }
-  }
-  return count;
+  };
+
+  await insert(data.map(([code, name]) => ({ code, name, level: 'PROVINCE', ...coords.get(code) })));
+  const ids = new Map((await prisma.location.findMany({ where: { level: 'PROVINCE' }, select: { id: true, code: true } })).map((x) => [x.code, x.id]));
+  await insert(data.flatMap(([pCode, , wards]) => wards.map(([code, name]) => ({ code, name, level: 'WARD', parentId: ids.get(pCode) }))));
+  return prisma.location.count();
 };
 
 async function main() {

@@ -29,7 +29,7 @@ function Chips({ items, label, onRemove, emptyText }) {
 
 const areaLabel = (a) => [a.name, a.provinceName].filter(Boolean).join(', ');
 
-/** Thẻ "Khu vực và ngành mong muốn": chọn nhiều quận/huyện (tối đa 5) và ngành (tối đa 5), hiện thành chip */
+/** Thẻ "Khu vực và ngành mong muốn": chọn nhiều phường/xã (tối đa 5) và ngành (tối đa 5), hiện thành chip */
 export default function PreferencesCard({ data, editing, onEdit, onCancel, setDirty, save }) {
   const baseId = useId();
   const maxAreas = data.config?.maxPreferredLocations ?? 5;
@@ -37,29 +37,29 @@ export default function PreferencesCard({ data, editing, onEdit, onCancel, setDi
   const provinces = useCatalog('locations');
   const [areas, setAreas] = useState([]);
   const [industries, setIndustries] = useState([]);
-  const [area, setArea] = useState({ province: null, district: null });
+  const [area, setArea] = useState({ province: null, ward: null });
   const [industry, setIndustry] = useState(null);
   const [industryItem, setIndustryItem] = useState(null);
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
-  const districts = useCatalog('locations', { parentId: area.province ?? '' }, Boolean(area.province));
+  const wards = useCatalog('locations', { parentId: area.province ?? '' }, Boolean(area.province));
 
   useEffect(() => {
     if (!editing) return;
     setAreas(data.preferredLocations);
     setIndustries(data.preferredIndustries);
-    setArea({ province: null, district: null });
+    setArea({ province: null, ward: null });
     setIndustry(null);
     setErrors({});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editing]);
 
   const addArea = () => {
-    if (!area.district || areas.some((a) => a.id === area.district)) return;
-    const d = districts.items.find((x) => x.id === area.district);
+    if (!area.ward || areas.some((a) => a.id === area.ward)) return;
+    const w = wards.items.find((x) => x.id === area.ward);
     const prov = provinces.items.find((x) => x.id === area.province);
-    setAreas((list) => [...list, { id: area.district, name: d?.name ?? `#${area.district}`, provinceId: area.province, provinceName: prov?.name }]);
-    setArea({ province: area.province, district: null });
+    setAreas((list) => [...list, { id: area.ward, name: w?.name ?? `#${area.ward}`, provinceId: area.province, provinceName: prov?.name }]);
+    setArea({ province: area.province, ward: null });
     setDirty(true);
   };
 
@@ -98,9 +98,9 @@ export default function PreferencesCard({ data, editing, onEdit, onCancel, setDi
             <p className="small text-body-secondary mb-2">{p.areasHint(maxAreas)}</p>
             <div className="d-flex flex-wrap align-items-end gap-2 mb-2">
               <div className="flex-grow-1" style={{ minWidth: 240 }}>
-                <AreaSelect province={area.province} district={area.district} onChange={setArea} />
+                <AreaSelect province={area.province} ward={area.ward} onChange={setArea} />
               </div>
-              <button type="button" className="btn btn-outline-primary" onClick={addArea} disabled={!area.district || areas.length >= maxAreas}>
+              <button type="button" className="btn btn-outline-primary" onClick={addArea} disabled={!area.ward || areas.length >= maxAreas}>
                 {p.addArea}
               </button>
             </div>

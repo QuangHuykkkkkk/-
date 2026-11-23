@@ -1,4 +1,5 @@
 import prisma from '../../config/prisma.js';
+import { createOutbox } from '../../services/notifier.js';
 import { requestInclude } from '../employers/employer.repository.js';
 
 /**
@@ -36,14 +37,18 @@ export const findAttempt = (employerProfileId, attempt) =>
  * Cập nhật hồ sơ NTD + gửi thông báo trong cùng transaction.
  * @returns {Promise<boolean>} false = yêu cầu đã được xử lý trước đó
  */
-export const decide = ({ requestId, requestData, profileId, profileData, notification }) =>
-  prisma.$transaction(async (tx) => {
+export const decide = async ({ requestId, requestData, profileId, profileData, notification }) => {
+  const outbox = createOutbox();
+  const decided = await prisma.$transaction(async (tx) => {
     const { count } = await tx.employerVerificationRequest.updateMany({
       where: { id: requestId, status: 'PENDING' },
       data: requestData,
     });
     if (!count) return false;
     await tx.employerProfile.update({ where: { id: profileId }, data: { ...profileData, version: { increment: 1 } } });
-    await tx.notification.create({ data: notification });
+    await outbox.notify(tx, notification);
     return true;
   });
+  void outbox.flush();
+  return decided;
+};

@@ -1,6 +1,6 @@
 /**
  * Dữ liệu danh mục mặc định (Đợt 1). Dùng bởi prisma/seed.js.
- * Mã khu vực theo mã đơn vị hành chính (trước sáp nhập 2025), cấu trúc 3 cấp tỉnh → quận → phường.
+ * Mã khu vực theo mã đơn vị hành chính mới (từ 01/07/2025), cấu trúc 2 cấp tỉnh → phường/xã.
  */
 
 /** [tên ngành cha, thứ tự, [ngành con]] */
@@ -50,24 +50,14 @@ export const REPORT_REASONS = [
   ['khac', 'Lý do khác', 1],
 ];
 
-/** [mã, tên, vĩ độ, kinh độ, [[mã quận, tên, [[mã phường, tên]]]]] */
+/**
+ * Toạ độ trung tâm một số tỉnh/thành: [mã, tên, vĩ độ, kinh độ].
+ * Danh sách khu vực đầy đủ (tỉnh → phường/xã, theo đơn vị hành chính từ 01/07/2025) nằm ở prisma/data/vn-locations.json.
+ */
 export const LOCATIONS = [
-  ['79', 'TP. Hồ Chí Minh', 10.7769, 106.7009, [
-    ['760', 'Quận 1', [['26734', 'Phường Bến Nghé'], ['26737', 'Phường Bến Thành'], ['26740', 'Phường Đa Kao']]],
-    ['770', 'Quận 3', [['27142', 'Phường Võ Thị Sáu'], ['27154', 'Phường 9']]],
-    ['769', 'TP. Thủ Đức', [['26794', 'Phường Linh Trung'], ['26800', 'Phường Linh Chiểu']]],
-    ['778', 'Quận 7', [['27475', 'Phường Tân Phong'], ['27478', 'Phường Tân Hưng']]],
-    ['765', 'Quận Bình Thạnh', [['26905', 'Phường 25'], ['26911', 'Phường 22']]],
-  ]],
-  ['01', 'Hà Nội', 21.0285, 105.8542, [
-    ['005', 'Quận Cầu Giấy', [['00157', 'Phường Dịch Vọng'], ['00160', 'Phường Dịch Vọng Hậu'], ['00163', 'Phường Quan Hoa']]],
-    ['001', 'Quận Ba Đình', [['00001', 'Phường Phúc Xá'], ['00004', 'Phường Trúc Bạch']]],
-    ['006', 'Quận Đống Đa', [['00199', 'Phường Láng Thượng'], ['00226', 'Phường Trung Liệt']]],
-  ]],
-  ['48', 'Đà Nẵng', 16.0544, 108.2022, [
-    ['492', 'Quận Hải Châu', [['20227', 'Phường Hải Châu I'], ['20230', 'Phường Hải Châu II']]],
-    ['490', 'Quận Liên Chiểu', [['20194', 'Phường Hòa Khánh Bắc']]],
-  ]],
-  ['92', 'Cần Thơ', 10.0452, 105.7469, [['916', 'Quận Ninh Kiều', [['31117', 'Phường Xuân Khánh']]]]],
-  ['31', 'Hải Phòng', 20.8449, 106.6881, []],
+  ['79', 'TP. Hồ Chí Minh', 10.7769, 106.7009],
+  ['01', 'Hà Nội', 21.0285, 105.8542],
+  ['48', 'Đà Nẵng', 16.0544, 108.2022],
+  ['92', 'Cần Thơ', 10.0452, 105.7469],
+  ['31', 'Hải Phòng', 20.8449, 106.6881],
 ];

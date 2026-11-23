@@ -53,6 +53,11 @@ export const swaggerSpec = swaggerJsdoc({
         { name: 'Student - Profile', description: 'Hồ sơ, CV, kinh nghiệm, khu vực / ngành mong muốn, quyền riêng tư, lịch rảnh (Đợt 2 — Bước 1)' },
         { name: 'Student - Applications', description: 'Ứng tuyển, đơn ứng tuyển, chi tiết đơn, rút hồ sơ (Đợt 2 — Bước 2, 3)' },
         { name: 'Student - Saved jobs', description: 'Việc đã lưu (Đợt 2 — Bước 4)' },
+        { name: 'Employer - Applicants', description: 'Ứng viên theo tin, chi tiết ứng viên, xem xét / từ chối (Đợt 3 — Bước 1)' },
+        { name: 'Interviews', description: 'Lịch phỏng vấn NTD ↔ SV, đổi giờ, kết quả (Đợt 3 — Bước 2)' },
+        { name: 'Offers', description: 'Đề nghị nhận việc có phiên bản, chấp nhận → Đã tuyển (Đợt 3 — Bước 3)' },
+        { name: 'Notifications', description: 'Trung tâm thông báo, cài đặt email, xem trước mẫu email (Đợt 3 — Bước 4)' },
+        { name: 'Dashboard', description: 'Trang của tôi (SV), Tổng quan NTD — khối Cần xử lý (Đợt 3 — Bước 5)' },
       ],
       components: {
         securitySchemes: {

@@ -4,10 +4,10 @@ import vi from '../../../i18n/vi';
 const t = vi.catalog;
 
 /**
- * Một cột trong cây khu vực (tỉnh | quận | phường).
+ * Một cột trong cây khu vực (tỉnh | phường/xã).
  *
  * @param {object} props
- * @param {'province'|'district'|'ward'} props.level
+ * @param {'province'|'ward'} props.level
  * @param {string} [props.subtitle]        Tên cấp cha đang chọn
  * @param {boolean} props.enabled          false = chưa chọn cấp cha
  * @param {string} props.emptyHint         Gợi ý khi chưa chọn cấp cha

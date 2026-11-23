@@ -1,5 +1,6 @@
 import { STUDENT_CONFIG } from '../../config/students.js';
 import { chainNames, getCatalogLookup } from '../../services/catalogLookup.js';
+import { createOutbox } from '../../services/notifier.js';
 import { computeMatch, scheduleOverlap } from '../../services/schedule.js';
 import ApiError from '../../utils/ApiError.js';
 import { CONTACT_POLICY_TO_API, applicationStatusToApi } from '../../utils/enums.js';
@@ -80,7 +81,7 @@ const jobSummary = (job, state, lookup) => {
     salaryMax: card.salaryMax,
     salaryUnit: card.salaryUnit,
     salaryNote: content.salaryNote,
-    area: chainNames(lookup.locations, { provinceId: job.provinceId, districtId: job.districtId, wardId: job.locationId }),
+    area: chainNames(lookup.locations, { provinceId: job.provinceId, wardId: job.locationId }),
     areaText: card.areaText,
     deadline: card.deadline,
     schedules: content.schedules,
@@ -93,7 +94,7 @@ const jobSummary = (job, state, lookup) => {
 const jobMatchInput = (job) => ({
   skills: job.skills.map((s) => ({ id: s.skillId, isRequired: s.isRequired })),
   schedules: rowToContent(job).schedules,
-  districtId: job.districtId,
+  wardId: job.locationId,
   provinceId: job.provinceId,
   industryId: job.industryId,
 });
@@ -218,6 +219,7 @@ export const apply = async (user, body, idempotencyKeyHeader) => {
   const match = computeMatch(matchInput(full, lookup), jobMatchInput(job), lookup.industries);
   const fullName = full.user.fullName;
   const now = new Date();
+  const outbox = createOutbox();
 
   try {
     const created = await repo.transaction(async (tx) => {
@@ -243,17 +245,24 @@ export const apply = async (user, body, idempotencyKeyHeader) => {
       await tx.applicationHistory.create({
         data: { applicationId: application.id, fromStatus: null, toStatus: 'SUBMITTED', changedById: user.id, actorRole: 'student', actorName: fullName, createdAt: now },
       });
-      await tx.notification.create({
-        data: {
-          userId: job.employerProfile.userId,
-          type: 'NEW_APPLICATION',
-          title: `Ứng viên mới: ${fullName}`,
-          content: `${fullName} vừa ứng tuyển "${job.title}".`,
-          link: `/ntd/tin/${job.id}/ung-vien`,
-        },
+      // NTD: đơn mới (email gộp theo ngày) · SV: xác nhận đã gửi đơn
+      await outbox.notify(tx, {
+        userId: job.employerProfile.userId,
+        type: 'application.submitted',
+        title: `Ứng viên mới: ${fullName}`,
+        body: `${job.title}: ${fullName} vừa ứng tuyển.`,
+        linkUrl: `/ntd/ung-vien/${application.id}`,
+      });
+      await outbox.notify(tx, {
+        userId: user.id,
+        type: 'application.submitted',
+        title: 'Đã gửi đơn ứng tuyển',
+        body: `Đơn ứng tuyển "${job.title}" của bạn đã được gửi tới ${job.employerProfile.companyName}.`,
+        linkUrl: `/sinh-vien/don-ung-tuyen/${application.id}`,
       });
       return application;
     });
+    outbox.flush();
     return { applicationId: created.id, status: 'applied', replayed: false };
   } catch (error) {
     if (!isUniqueViolation(error)) throw error;

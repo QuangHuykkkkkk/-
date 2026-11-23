@@ -10,7 +10,7 @@ import { validateFile } from '../../../utils/validators';
 
 const t = vi.catalog.import;
 const HEADER = 'code,name,parent_code,level';
-const LEVELS = ['province', 'district', 'ward'];
+const LEVELS = ['province', 'ward'];
 const PREVIEW_ROWS = 20;
 const MAX_ERRORS_SHOWN = 10;
 

@@ -44,16 +44,14 @@ export const usageCounts = async (type) => {
       return { jobCount: toMap(rows, 'jobTypeId') };
     }
     case 'locations': {
-      const [wards, districts, provinces, employers] = await Promise.all([
+      const [wards, provinces, employers] = await Promise.all([
         prisma.jobPost.groupBy({ by: ['locationId'], _count: { _all: true } }),
-        prisma.jobPost.groupBy({ by: ['districtId'], _count: { _all: true } }),
         prisma.jobPost.groupBy({ by: ['provinceId'], _count: { _all: true } }),
         prisma.employerProfile.groupBy({ by: ['locationId'], _count: { _all: true } }),
       ]);
       const usage = new Map();
       const add = (map) => map.forEach((n, id) => usage.set(id, (usage.get(id) ?? 0) + n));
       add(toMap(wards, 'locationId'));
-      add(toMap(districts, 'districtId'));
       add(toMap(provinces, 'provinceId'));
       add(toMap(employers, 'locationId'));
       return { usageCount: usage };

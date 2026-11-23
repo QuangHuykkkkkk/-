@@ -5,19 +5,19 @@ import { useCatalog } from './catalogCache';
 const t = vi.jobSearch;
 
 /**
- * Chọn khu vực rút gọn cho tìm kiếm: tỉnh/thành → quận/huyện (không bắt buộc).
+ * Chọn khu vực rút gọn cho tìm kiếm: tỉnh/thành → phường/xã (không bắt buộc).
  * @param {object} props
  * @param {number|null} props.province
- * @param {number|null} props.district
- * @param {(value: { province: number|null, district: number|null }) => void} props.onChange
- * @param {boolean} [props.withDistrict=true]
+ * @param {number|null} props.ward
+ * @param {(value: { province: number|null, ward: number|null }) => void} props.onChange
+ * @param {boolean} [props.withWard=true]
  * @param {boolean} [props.hiddenLabels=false]  Ẩn nhãn (vẫn đọc được bằng trình đọc màn hình)
  * @param {string} [props.size]  'lg' → form-select-lg
  */
-export default function AreaSelect({ province, district, onChange, withDistrict = true, hiddenLabels = false, size }) {
+export default function AreaSelect({ province, ward, onChange, withWard = true, hiddenLabels = false, size }) {
   const baseId = useId();
   const provinces = useCatalog('locations');
-  const districts = useCatalog('locations', { parentId: province ?? '' }, Boolean(province && withDistrict));
+  const wards = useCatalog('locations', { parentId: province ?? '' }, Boolean(province && withWard));
   const sizeClass = size === 'lg' ? 'form-select-lg' : '';
   const labelClass = hiddenLabels ? 'visually-hidden' : 'form-label small fw-medium';
 
@@ -31,7 +31,7 @@ export default function AreaSelect({ province, district, onChange, withDistrict 
           id={`${baseId}-p`}
           className={`form-select ${sizeClass}`}
           value={province ?? ''}
-          onChange={(e) => onChange({ province: e.target.value ? Number(e.target.value) : null, district: null })}
+          onChange={(e) => onChange({ province: e.target.value ? Number(e.target.value) : null, ward: null })}
         >
           <option value="">{t.allProvinces}</option>
           {provinces.items.map((p) => (
@@ -41,22 +41,22 @@ export default function AreaSelect({ province, district, onChange, withDistrict 
           ))}
         </select>
       </div>
-      {withDistrict && (
+      {withWard && (
         <div className="flex-fill">
-          <label htmlFor={`${baseId}-d`} className={labelClass}>
-            {t.district}
+          <label htmlFor={`${baseId}-w`} className={labelClass}>
+            {t.ward}
           </label>
           <select
-            id={`${baseId}-d`}
+            id={`${baseId}-w`}
             className={`form-select ${sizeClass}`}
-            value={district ?? ''}
-            disabled={!province || !districts.items.length}
-            onChange={(e) => onChange({ province, district: e.target.value ? Number(e.target.value) : null })}
+            value={ward ?? ''}
+            disabled={!province || !wards.items.length}
+            onChange={(e) => onChange({ province, ward: e.target.value ? Number(e.target.value) : null })}
           >
-            <option value="">{t.allDistricts}</option>
-            {districts.items.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name}
+            <option value="">{t.allWards}</option>
+            {wards.items.map((w) => (
+              <option key={w.id} value={w.id}>
+                {w.name}
               </option>
             ))}
           </select>

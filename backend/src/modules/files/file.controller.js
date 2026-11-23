@@ -9,7 +9,7 @@ export const upload = async (req, res) => {
 export const viewUrl = async (req, res) => {
   const id = toId(req.params.id);
   if (!id) throw notFound('Không tìm thấy tệp');
-  ok(res, await fileService.createViewUrl({ user: req.user, id, ip: req.ip }));
+  ok(res, await fileService.createViewUrl({ user: req.user, id, ip: req.ip, applicationId: toId(req.query.applicationId) }));
 };
 
 export const content = async (req, res) => {

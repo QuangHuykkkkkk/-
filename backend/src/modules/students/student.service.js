@@ -396,7 +396,7 @@ export const restoreCv = async (user, idParam) => {
 
 // ---------------- Khu vực, ngành mong muốn, quyền riêng tư ----------------
 
-/** PUT /student/preferences { locationIds (quận/huyện), industryIds } — mỗi loại tối đa 5 */
+/** PUT /student/preferences { locationIds (phường/xã), industryIds } — mỗi loại tối đa 5 */
 export const updatePreferences = async (user, body) => {
   const profile = await ensureStudentProfile(user.id);
   const { locations, industries } = await getCatalogLookup();
@@ -408,8 +408,8 @@ export const updatePreferences = async (user, body) => {
   const industryIds = toIdList(body.industryIds ?? []);
   const fields = {};
   if (locationIds.length > STUDENT_CONFIG.maxPreferredLocations) fields.locationIds = `Tối đa ${STUDENT_CONFIG.maxPreferredLocations} khu vực`;
-  else if (locationIds.some((id) => locations.get(id)?.level !== 'DISTRICT' || (!locations.get(id).isActive && !currentLocations.has(id)))) {
-    fields.locationIds = 'Khu vực phải là quận/huyện đang dùng';
+  else if (locationIds.some((id) => locations.get(id)?.level !== 'WARD' || (!locations.get(id).isActive && !currentLocations.has(id)))) {
+    fields.locationIds = 'Khu vực phải là phường/xã đang dùng';
   }
   if (industryIds.length > STUDENT_CONFIG.maxPreferredIndustries) fields.industryIds = `Tối đa ${STUDENT_CONFIG.maxPreferredIndustries} ngành`;
   else if (industryIds.some((id) => !industries.has(id) || (!industries.get(id).isActive && !currentIndustries.has(id)))) {
@@ -485,12 +485,12 @@ export const searchSchools = (query = {}) => {
 
 /** Đầu vào tính điểm phù hợp */
 export const matchInput = (full, lookup) => {
-  const preferredDistrictIds = full.preferredAreas.map((a) => a.locationId);
+  const preferredWardIds = full.preferredAreas.map((a) => a.locationId);
   return {
     skillIds: full.skills.map((s) => s.skillId),
     availability: presentSlots(full.availabilities),
-    preferredDistrictIds,
-    preferredProvinceIds: [...new Set(preferredDistrictIds.map((id) => lookup.locations.get(id)?.parentId).filter(Boolean))],
+    preferredWardIds,
+    preferredProvinceIds: [...new Set(preferredWardIds.map((id) => lookup.locations.get(id)?.parentId).filter(Boolean))],
     preferredIndustryIds: full.preferredIndustries.map((i) => i.industryId),
     completenessPct: computeCompleteness(full).pct,
   };

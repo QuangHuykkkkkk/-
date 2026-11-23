@@ -49,7 +49,7 @@ export const rowToContent = (row) => ({
   salaryUnit: salaryUnitToApi(row.salaryUnit),
   salaryNote: row.salaryNote ?? '',
   useEmployerAddress: row.useEmployerAddress,
-  location: { provinceId: row.provinceId, districtId: row.districtId, wardId: row.locationId },
+  location: { provinceId: row.provinceId, wardId: row.locationId },
   workAddress: row.workAddress ?? '',
   schedules: (row.schedules ?? [])
     .map((s) => ({ dayOfWeek: dayToApi(s.dayOfWeek), start: s.startTime, end: s.endTime }))
@@ -63,7 +63,7 @@ export const rowToContent = (row) => ({
 
 /**
  * Nội dung → dữ liệu ghi các cột job_posts (+ danh sách kỹ năng, khung giờ để thay thế).
- * Địa điểm: "Dùng địa chỉ đơn vị" → lấy theo hồ sơ NTD; không thì kiểm tra chuỗi tỉnh/quận/phường trong CSDL.
+ * Địa điểm: "Dùng địa chỉ đơn vị" → lấy theo hồ sơ NTD; không thì kiểm tra chuỗi tỉnh/phường trong CSDL.
  */
 export const contentToColumns = (content, employer, lookup) => {
   const chain = content.useEmployerAddress ? employer.chain : normalizeChain(lookup.locations, content.location);
@@ -85,7 +85,6 @@ export const contentToColumns = (content, employer, lookup) => {
       salaryNote: content.salaryNote || null,
       useEmployerAddress: content.useEmployerAddress,
       provinceId: chain.provinceId,
-      districtId: chain.districtId,
       locationId: chain.wardId,
       workAddress: workAddress || null,
       scheduleNote: content.scheduleNote || null,
@@ -182,7 +181,7 @@ export const scheduleSummary = (schedules = []) => {
 
 /** Bản ghi đang công khai (kèm employerProfile, schedules) → thẻ JobCard */
 export const toJobCard = (row, lookup) => {
-  const chain = { provinceId: row.provinceId, districtId: row.districtId, wardId: row.locationId };
+  const chain = { provinceId: row.provinceId, wardId: row.locationId };
   const names = chainNames(lookup.locations, chain);
   const profile = row.employerProfile;
   return {
@@ -196,8 +195,8 @@ export const toJobCard = (row, lookup) => {
     salaryMax: row.salaryNegotiable ? null : num(row.salaryMax),
     salaryUnit: salaryUnitToApi(row.salaryUnit),
     province: names.province,
-    district: names.district,
-    areaText: describeChain(lookup.locations, { ...chain, wardId: null }),
+    ward: names.ward,
+    areaText: describeChain(lookup.locations, chain),
     scheduleSummary: scheduleSummary(rowToContent({ ...row, skills: [] }).schedules),
     industryId: row.industryId,
     industryName: lookup.industries.get(row.industryId)?.name ?? null,

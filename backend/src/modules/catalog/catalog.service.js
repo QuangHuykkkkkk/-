@@ -82,7 +82,12 @@ const treeOrder = (items) => {
 
 const sortRows = (type, rows) => {
   if (type === 'industries') return treeOrder(rows);
-  if (type === 'locations') return [...rows].sort((a, b) => a.code.localeCompare(b.code));
+  // Tỉnh/thành theo mã (Bắc → Nam); phường/xã theo tên (một tỉnh có tới hơn 100 phường/xã)
+  if (type === 'locations') {
+    return [...rows].sort((a, b) =>
+      a.level === 'PROVINCE' && b.level === 'PROVINCE' ? a.code.localeCompare(b.code) : a.name.localeCompare(b.name, 'vi'),
+    );
+  }
   if (type === 'report-reasons') return [...rows].sort((a, b) => b.severity - a.severity || byName(a, b));
   return [...rows].sort(byName);
 };
@@ -316,7 +321,7 @@ export const importLocations = async ({ file, dryRun }) => {
     else if (known.has(code)) message = `Mã ${code} đã tồn tại`;
     else if (!name) message = 'Thiếu tên';
     else if (name.length > 150) message = 'Tên tối đa 150 ký tự';
-    else if (!LOCATION_LEVELS.includes(lvl)) message = 'Cấp phải là province, district hoặc ward';
+    else if (!LOCATION_LEVELS.includes(lvl)) message = 'Cấp phải là province hoặc ward';
     else if (lvl === 'province' && parentCode) message = 'Tỉnh/thành không có mã cha';
     else if (lvl !== 'province' && !parent) message = `Không tìm thấy mã cha ${parentCode || '(trống)'}`;
     else if (parent && LOCATION_LEVELS.indexOf(parent.level) !== LOCATION_LEVELS.indexOf(lvl) - 1) message = 'Cấp cha không khớp';
@@ -330,7 +335,7 @@ export const importLocations = async ({ file, dryRun }) => {
   });
 
   if (!dryRun && accepted.length) {
-    // Ghi theo cấp: tỉnh → quận → phường (cấp con cần id của cấp cha vừa tạo)
+    // Ghi theo cấp: tỉnh → phường/xã (cấp con cần id của cấp cha vừa tạo)
     for (const level of LOCATION_LEVELS) {
       const batch = accepted.filter((row) => row.level === level);
       if (!batch.length) continue;

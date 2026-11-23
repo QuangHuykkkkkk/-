@@ -74,14 +74,14 @@ const TEMPLATES = [
   ['Lễ tân khách sạn part-time', 'Lễ tân', 26000, 30000, 'HOUR', 'morning', ['Tiếng Anh giao tiếp', 'Giao tiếp']],
 ];
 
-/** NTD: [email, tên, loại, đã xác minh?, [tỉnh, quận, phường], địa chỉ] */
+/** NTD: [email, tên, loại, đã xác minh?, [mã tỉnh, mã phường/xã], địa chỉ] */
 const EMPLOYERS = [
-  ['ntd2@demo.vn', 'Chuỗi Cà Phê Mộc', 'COMPANY', true, ['79', '770', '27142'], '88 Võ Văn Tần'],
-  ['ntd3@demo.vn', 'Trung tâm Giáo dục Ánh Dương', 'COMPANY', true, ['01', '005', '00160'], '12 Trần Thái Tông'],
-  ['ntd4@demo.vn', 'Siêu thị Mini Xanh', 'COMPANY', true, ['79', '769', '26794'], '5 Đường số 9'],
-  ['ntd5@demo.vn', 'Công ty CP Sự Kiện Vui', 'COMPANY', true, ['48', '492', '20227'], '21 Lê Duẩn'],
-  ['ntd6@demo.vn', 'Nhà hàng Biển Xanh', 'STORE', true, ['48', '490', '20194'], '3 Nguyễn Lương Bằng'],
-  ['ntd7@demo.vn', 'Trà Sữa Mây', 'STORE', false, ['01', '006', '00199'], '45 Láng Thượng'],
+  ['ntd2@demo.vn', 'Chuỗi Cà Phê Mộc', 'COMPANY', true, ['79', '27139'], '88 Võ Văn Tần'],
+  ['ntd3@demo.vn', 'Trung tâm Giáo dục Ánh Dương', 'COMPANY', true, ['01', '00166'], '12 Trần Thái Tông'],
+  ['ntd4@demo.vn', 'Siêu thị Mini Xanh', 'COMPANY', true, ['79', '26824'], '5 Đường số 9'],
+  ['ntd5@demo.vn', 'Công ty CP Sự Kiện Vui', 'COMPANY', true, ['48', '20242'], '21 Lê Duẩn'],
+  ['ntd6@demo.vn', 'Nhà hàng Biển Xanh', 'STORE', true, ['48', '20197'], '3 Nguyễn Lương Bằng'],
+  ['ntd7@demo.vn', 'Trà Sữa Mây', 'STORE', false, ['01', '00199'], '45 Láng Thượng'],
 ];
 
 const PNG_1PX = Buffer.from(
@@ -147,7 +147,7 @@ async function main() {
   const skills = Object.fromEntries((await prisma.skill.findMany()).map((x) => [x.name, x.id]));
   const jobTypes = Object.fromEntries((await prisma.jobType.findMany()).map((x) => [x.code, x.id]));
   const locations = Object.fromEntries((await prisma.location.findMany()).map((x) => [x.code, x.id]));
-  const loc = ([p, d, w]) => ({ provinceId: locations[p], districtId: locations[d], locationId: locations[w] });
+  const loc = ([p, w]) => ({ provinceId: locations[p], locationId: locations[w] });
 
   const passwordHash = await bcrypt.hash('Demo1234', 10);
   const createUser = (email, role, extra = {}) =>
@@ -160,7 +160,7 @@ async function main() {
 
   // NTD chính (chưa xác minh)
   const ntdUser = await createUser('ntd@demo.vn', 'EMPLOYER');
-  const mainLoc = loc(['79', '760', '26734']);
+  const mainLoc = loc(['79', '26740']);
   const mainProfile = await prisma.employerProfile.create({
     data: {
       userId: ntdUser.id,
@@ -211,7 +211,7 @@ async function main() {
 
   // Một NTD đang chờ duyệt xác minh (có giấy tờ mẫu)
   const pendingUser = await createUser('ntd-cho@demo.vn', 'EMPLOYER');
-  const pendingLoc = loc(['01', '001', '00001']);
+  const pendingLoc = loc(['01', '00004']);
   const pendingProfile = await prisma.employerProfile.create({
     data: {
       userId: pendingUser.id,
@@ -359,7 +359,7 @@ async function main() {
         salaryUnit: live.salaryUnit.toLowerCase(),
         salaryNote: live.salaryNote,
         useEmployerAddress: true,
-        location: { provinceId: live.provinceId, districtId: live.districtId, wardId: live.locationId },
+        location: { provinceId: live.provinceId, wardId: live.locationId },
         workAddress: live.workAddress,
         schedules: live.schedules.map((s) => ({ dayOfWeek: DAYS.indexOf(s.dayOfWeek) + 1, start: s.startTime, end: s.endTime })),
         scheduleNote: live.scheduleNote,

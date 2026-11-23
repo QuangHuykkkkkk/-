@@ -49,7 +49,7 @@ export default function KitchenSinkPage() {
   const [savedIds, setSavedIds] = useState([102]);
   const [dialog, setDialog] = useState(null); // 'default' | 'danger' | null
   const [filters, setFilters] = useState(k.filters);
-  const [location, setLocation] = useState({ provinceId: null, districtId: null, wardId: null });
+  const [location, setLocation] = useState({ provinceId: null, wardId: null });
   const [industryId, setIndustryId] = useState(null);
   const [skills, setSkills] = useState([]);
   const [skillsSimple, setSkillsSimple] = useState([]);

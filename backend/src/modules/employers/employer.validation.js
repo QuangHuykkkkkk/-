@@ -57,7 +57,7 @@ export const validateSubmission = (data = {}) => {
   if (type !== 'individual' && !taxCode) fields.taxCode = 'Vui lòng nhập mã số thuế';
   else if (taxCode && !/^(\d{10}|\d{13})$/.test(taxCode)) fields.taxCode = 'Mã số thuế gồm 10 hoặc 13 chữ số';
 
-  if (!data.registeredLocation?.wardId) fields.registeredLocation = 'Vui lòng chọn đủ tỉnh, quận, phường';
+  if (!data.registeredLocation?.wardId) fields.registeredLocation = 'Vui lòng chọn đủ tỉnh/thành phố và phường/xã';
   if (!text(data.addressLine)) fields.addressLine = 'Vui lòng nhập số nhà, tên đường';
   else if (text(data.addressLine).length > 255) fields.addressLine = 'Địa chỉ tối đa 255 ký tự';
 

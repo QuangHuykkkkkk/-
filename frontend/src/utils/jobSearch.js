@@ -1,7 +1,7 @@
 /**
  * Bộ lọc trang Tìm việc: chuyển qua lại giữa URL ↔ object bộ lọc ↔ tham số API.
  *
- * URL ví dụ: /viec-lam?q=phuc+vu&tinh=79&quan=760&nganh=3,5&luong-don-vi=hour&luong-tu=25000
+ * URL ví dụ: /viec-lam?q=phuc+vu&tinh=79&phuong=26740&nganh=3,5&luong-don-vi=hour&luong-tu=25000
  *            &khung-gio=toi,cuoi-tuan&ky-nang=12&xac-minh=1&sap-xep=moi&trang=2
  */
 
@@ -30,7 +30,7 @@ const PANEL_GROUPS = ['industries', 'salary', 'slots', 'skills', 'deadline', 've
 export const EMPTY_FILTERS = Object.freeze({
   q: '',
   province: null,
-  district: null,
+  ward: null,
   industries: [],
   salaryUnit: null,
   salaryFrom: null,
@@ -92,7 +92,7 @@ export const parseSearchParams = (params) => {
   return {
     q: (params.get('q') ?? '').trim(),
     province: positive(params.get('tinh')),
-    district: positive(params.get('quan')),
+    ward: positive(params.get('phuong')),
     industries: csvNumbers(params.get('nganh')),
     salaryUnit: SALARY_FILTER_UNITS.includes(unit) ? unit : null,
     salaryFrom: positive(params.get('luong-tu')),
@@ -117,7 +117,7 @@ export const toSearchParams = (filters) => {
   };
   set('q', filters.q?.trim());
   set('tinh', filters.province);
-  set('quan', filters.province ? filters.district : null);
+  set('phuong', filters.province ? filters.ward : null);
   set('nganh', filters.industries?.join(','));
   if (filters.salaryUnit) {
     set('luong-don-vi', filters.salaryUnit);
@@ -146,7 +146,7 @@ export const toApiParams = (filters, pageSize = 12) => {
   const params = {
     q: filters.q || undefined,
     province: filters.province ?? undefined,
-    district: filters.province ? filters.district ?? undefined : undefined,
+    ward: filters.province ? filters.ward ?? undefined : undefined,
     industries: filters.industries.length ? filters.industries.join(',') : undefined,
     salaryUnit: filters.salaryUnit ?? undefined,
     salaryFrom: filters.salaryUnit ? filters.salaryFrom ?? undefined : undefined,
@@ -197,7 +197,7 @@ export const withoutGroup = (filters, group) => {
     next.q = '';
     next.sort = 'moi';
   }
-  if (group === 'location') Object.assign(next, { province: null, district: null });
+  if (group === 'location') Object.assign(next, { province: null, ward: null });
   if (group === 'industries') next.industries = [];
   if (group === 'salary') Object.assign(next, { salaryUnit: null, salaryFrom: null, salaryTo: null });
   if (group === 'slots') Object.assign(next, { slots: [], calendar: [] });

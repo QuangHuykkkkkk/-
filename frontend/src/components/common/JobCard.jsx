@@ -16,14 +16,14 @@ const deadlineText = (days) => {
 
 /**
  * Thẻ tin tuyển dụng.
- * Thứ tự thông tin: tiêu đề → lương → quận, tỉnh → khung giờ → NTD + xác minh → hạn còn lại.
+ * Thứ tự thông tin: tiêu đề → lương → phường/xã, tỉnh → khung giờ → NTD + xác minh → hạn còn lại.
  *
  * @param {object} props
  * @param {{
  *   id: number|string, slug: string, title: string,
  *   salaryMin?: number|null, salaryMax?: number|null,
  *   salaryUnit: 'hour'|'shift'|'day'|'week'|'month'|'task',
- *   district?: string, province?: string, scheduleSummary?: string,
+ *   ward?: string, province?: string, scheduleSummary?: string,
  *   employerName: string, employerVerifiedAt?: string|null,
  *   deadline?: string|null, status: string
  * }} props.job
@@ -37,7 +37,7 @@ export default function JobCard({ job, matchScore, saved = false, applied = fals
   const days = daysUntil(job.deadline);
   const expired = days !== null && days < 0;
   const inactive = expired || INACTIVE_STATUSES.includes(job.status);
-  const location = [job.district, job.province].filter(Boolean).join(', ');
+  const location = [job.ward, job.province].filter(Boolean).join(', ');
 
   return (
     <article className={`card h-100 job-card ${inactive ? 'opacity-50' : ''}`}>

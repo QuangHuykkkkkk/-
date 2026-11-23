@@ -16,6 +16,11 @@ import publicJobRoutes from './modules/jobs/job.routes.js';
 import moderationRoutes from './modules/jobs/moderation.routes.js';
 import studentRoutes from './modules/students/student.routes.js';
 import verificationRoutes from './modules/verifications/verification.routes.js';
+import employerApplicationRoutes from './modules/applications/employerApplication.routes.js';
+import dashboardRoutes from './modules/dashboard/dashboard.routes.js';
+import interviewRoutes from './modules/interviews/interview.routes.js';
+import notificationRoutes, { devEmailRouter } from './modules/notifications/notification.routes.js';
+import offerRoutes from './modules/offers/offer.routes.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -63,6 +68,15 @@ app.use(
 );
 
 app.use('/api/v1/auth', authRoutes);
+
+// Đợt 3 — quy trình tuyển dụng: ứng viên, phỏng vấn, đề nghị, thông báo, tổng quan (đặt trước router /employer, /student)
+app.use('/api/v1', employerApplicationRoutes);
+app.use('/api/v1', interviewRoutes);
+app.use('/api/v1', offerRoutes);
+app.use('/api/v1', dashboardRoutes);
+app.use('/api/v1', notificationRoutes);
+// Xem trước mẫu email (trang /kitchen-sink/email của frontend) — chỉ ngoài production
+if (process.env.NODE_ENV !== 'production') app.use('/api/v1/dev', devEmailRouter);
 
 // Đợt 1
 app.use('/api/v1/files', fileRoutes);

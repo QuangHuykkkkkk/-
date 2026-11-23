@@ -13,11 +13,29 @@ import {
   latestInterview,
   latestOffer,
   needsActionOf,
-  presentInterview,
-  presentOffer,
   progressOf,
 } from './application.presenter.js';
 import * as repo from './application.repository.js';
+import { presentOffer, presentStudentInterview } from './hiring.js';
+import { createOutbox } from '../../services/notifier.js';
+
+/** Thẻ tóm tắt đề nghị trong chi tiết đơn (thay khối giữ chỗ OfferSummary của Đợt 2) */
+const offerSummary = (offer) => {
+  const o = presentOffer(offer);
+  if (!o) return null;
+  return {
+    ...o,
+    // Tên trường cũ của Đợt 2 (giữ để không vỡ giao diện đang dùng)
+    salary: o.salaryAmount,
+    respondBy: o.expiresAt,
+    linkUrl: `/sinh-vien/de-nghi/${o.id}`,
+    actionLabel: o.status === 'sent' ? 'Xem và phản hồi' : 'Xem đề nghị',
+  };
+};
+
+/** Lịch hiển thị trên chi tiết đơn: lịch còn hiệu lực gần nhất, không có thì lịch huỷ gần nhất */
+const summaryInterviewOf = (interviews) =>
+  latestInterview(interviews) ?? [...interviews].sort((a, b) => b.createdAt - a.createdAt)[0] ?? null;
 
 /**
  * Đơn ứng tuyển phía sinh viên (Đợt 2 — Bước 3): danh sách, chi tiết, đánh dấu đã xem, rút hồ sơ.
@@ -115,9 +133,10 @@ export const detail = async (user, idParam) => {
   const current = resolveContent(rowToContent(job), employerCtx, lookup);
   const changedFields = hasSnapshot ? changedFieldsOf(snapshot, current) : [];
 
-  const interview = latestInterview(a.interviews);
+  const interview = summaryInterviewOf(a.interviews);
   const offer = latestOffer(a.offers);
   const hired = a.status === 'HIRED';
+  const acceptedOffer = a.offers.find((o) => o.status === 'ACCEPTED') ?? null;
   const contactVisibleToEmployer = a.contactSharePolicy === 'ON_APPLY' || progress.reachedIndex >= 2;
 
   return {
@@ -165,8 +184,21 @@ export const detail = async (user, idParam) => {
     },
     history: a.histories.map(presentHistory),
     progress,
-    interview: presentInterview(interview),
-    offer: presentOffer(offer),
+    /** Thẻ lịch rút gọn (thay khối giữ chỗ InterviewSummary của Đợt 2) — cùng định dạng GET /student/interviews */
+    interview: interview ? presentStudentInterview(interview) : null,
+    interviews: a.interviews.map((i) => presentStudentInterview(i)),
+    /** Thẻ tóm tắt đề nghị mới nhất + linkUrl "Xem và phản hồi" */
+    offer: offerSummary(offer),
+    /** Khối chúc mừng khi đã tuyển — điểm kết thúc của hệ thống */
+    hired: hired
+      ? {
+          title: 'Chúc mừng! Bạn đã được tuyển',
+          hiredAt: a.hiredAt,
+          positionTitle: acceptedOffer?.positionTitle ?? job.title,
+          startDate: presentOffer(acceptedOffer)?.startDate ?? null,
+          message: 'Các bước tiếp theo bạn trao đổi trực tiếp với nhà tuyển dụng.',
+        }
+      : null,
     needsActionReason: needsActionOf(a),
     contactVisibleToEmployer,
     allowedActions: allowedActionsOf(a, {
@@ -209,6 +241,7 @@ export const withdraw = async (user, idParam, body) => {
   const reasonText = [reasonCode ? WITHDRAW_REASONS[reasonCode] : null, note].filter(Boolean).join(' — ') || null;
   const now = new Date();
   const fullName = a.profileSnapshot?.fullName || 'Sinh viên';
+  const outbox = createOutbox();
 
   await repo.transaction(async (tx) => {
     const { count } = await tx.application.updateMany({
@@ -232,16 +265,15 @@ export const withdraw = async (user, idParam, body) => {
     await tx.applicationHistory.create({
       data: { applicationId: a.id, fromStatus: a.status, toStatus: 'WITHDRAWN', note: reasonText, changedById: user.id, actorRole: 'student', actorName: fullName, createdAt: now },
     });
-    await tx.notification.create({
-      data: {
-        userId: a.jobPost.employerProfile.userId,
-        type: 'APPLICATION_STATUS_CHANGED',
-        title: `${fullName} đã rút hồ sơ`,
-        content: `Ứng viên ${fullName} đã rút đơn ứng tuyển "${a.jobPost.title}".`,
-        link: `/ntd/tin/${a.jobPostId}/ung-vien`,
-      },
+    await outbox.notify(tx, {
+      userId: a.jobPost.employerProfile.userId,
+      type: 'application.withdrawn',
+      title: `${fullName} đã rút hồ sơ`,
+      body: `Ứng viên ${fullName} đã rút đơn ứng tuyển "${a.jobPost.title}".`,
+      linkUrl: `/ntd/ung-vien/${a.id}`,
     });
   });
+  outbox.flush();
   return detail(user, a.id);
 };
 

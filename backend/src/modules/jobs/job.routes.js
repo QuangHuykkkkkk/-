@@ -17,7 +17,7 @@ import * as controller from './job.controller.js';
  *     parameters:
  *       - { in: query, name: q, schema: { type: string } }
  *       - { in: query, name: province, description: id tỉnh, schema: { type: integer } }
- *       - { in: query, name: district, description: id quận, schema: { type: integer } }
+ *       - { in: query, name: ward, description: id phường/xã, schema: { type: integer } }
  *       - { in: query, name: industries, description: "id ngành, ngăn cách dấu phẩy (ngành cha gồm cả ngành con)", schema: { type: string, example: "3,5" } }
  *       - { in: query, name: salaryUnit, schema: { type: string, enum: [hour, shift, day, week, month, task] } }
  *       - { in: query, name: salaryFrom, schema: { type: integer } }
@@ -33,14 +33,14 @@ import * as controller from './job.controller.js';
  *       200:
  *         content:
  *           application/json:
- *             example: { success: true, data: { items: [{ id: 1024, slug: phuc-vu-quan-ca-phe, title: "Phục vụ quán cà phê", salaryMin: 25000, salaryMax: 30000, salaryUnit: hour, salaryNegotiable: false, district: "Quận 3", province: "TP. Hồ Chí Minh", scheduleSummary: "Tối T2, T4, T7", employerName: "Cà Phê Sáng", employerSlug: ca-phe-sang-1, employerVerifiedAt: "2026-11-01T00:00:00.000Z", deadline: "2026-12-01", status: open }], total: 128, page: 1, pageSize: 12 } }
+ *             example: { success: true, data: { items: [{ id: 1024, slug: phuc-vu-quan-ca-phe, title: "Phục vụ quán cà phê", salaryMin: 25000, salaryMax: 30000, salaryUnit: hour, salaryNegotiable: false, ward: "Phường Xuân Hòa", province: "TP. Hồ Chí Minh", scheduleSummary: "Tối T2, T4, T7", employerName: "Cà Phê Sáng", employerSlug: ca-phe-sang-1, employerVerifiedAt: "2026-11-01T00:00:00.000Z", deadline: "2026-12-01", status: open }], total: 128, page: 1, pageSize: 12 } }
  *
  * /jobs/count-without:
  *   get:
  *     tags: [Public]
  *     summary: Số việc nếu bỏ một bộ lọc (gợi ý khi không có kết quả)
  *     parameters:
- *       - { in: query, name: filter, required: true, schema: { type: string, enum: [q, area, district, industries, salary, slots, skills, verified, deadline] } }
+ *       - { in: query, name: filter, required: true, schema: { type: string, enum: [q, area, ward, industries, salary, slots, skills, verified, deadline] } }
  *     responses:
  *       200: { content: { application/json: { example: { success: true, data: { filter: salary, total: 12 } } } } }
  *

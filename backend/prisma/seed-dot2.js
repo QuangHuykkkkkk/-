@@ -118,9 +118,9 @@ async function main() {
     ].map(([d, startTime, endTime]) => ({ studentProfileId: profile.id, dayOfWeek: DAYS[d - 1], startTime, endTime })),
   });
 
-  // Khu vực: Quận 1, Quận 3 (TP.HCM); ngành: Phục vụ, Pha chế, Bán hàng
-  const districtIds = ['770', '760', '769'].map((c) => locations[c]).filter(Boolean).slice(0, 3);
-  await prisma.studentPreferredArea.createMany({ data: districtIds.map((locationId) => ({ studentProfileId: profile.id, locationId })), skipDuplicates: true });
+  // Khu vực: Phường Xuân Hòa, Phường Sài Gòn, Phường Thủ Đức (TP.HCM); ngành: Phục vụ, Pha chế, Bán hàng
+  const wardIds = ['27139', '26740', '26824'].map((c) => locations[c]).filter(Boolean);
+  await prisma.studentPreferredArea.createMany({ data: wardIds.map((locationId) => ({ studentProfileId: profile.id, locationId })), skipDuplicates: true });
   await prisma.studentPreferredIndustry.createMany({
     data: ['Phục vụ', 'Pha chế', 'Bán hàng'].filter((n) => industries[n]).map((n) => ({ studentProfileId: profile.id, industryId: industries[n] })),
     skipDuplicates: true,
@@ -164,7 +164,7 @@ async function main() {
     const match = computeMatch(matchInput(full, lookup), {
       skills: job.skills.map((s) => ({ id: s.skillId, isRequired: s.isRequired })),
       schedules: job.schedules.map((s) => ({ dayOfWeek: DAYS.indexOf(s.dayOfWeek) + 1, start: s.startTime, end: s.endTime })),
-      districtId: job.districtId,
+      wardId: job.locationId,
       provinceId: job.provinceId,
       industryId: job.industryId,
     }, lookup.industries);

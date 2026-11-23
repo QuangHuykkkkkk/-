@@ -33,9 +33,12 @@ import * as fileController from './file.controller.js';
  * /files/{id}/view-url:
  *   get:
  *     tags: [Files]
- *     summary: Lấy link xem tài liệu (có hạn, ghi nhật ký) — chủ tệp hoặc Admin
+ *     summary: Lấy link xem tài liệu (có hạn, ghi nhật ký) — chủ tệp, Admin, hoặc NTD xem CV của đơn ứng tuyển
+ *     description: "NTD xem CV ứng viên: truyền applicationId của đơn ứng tuyển vào tin của mình (Đợt 3)."
  *     security: [{ bearerAuth: [] }]
- *     parameters: [{ in: path, name: id, required: true, schema: { type: integer } }]
+ *     parameters:
+ *       - { in: path, name: id, required: true, schema: { type: integer } }
+ *       - { in: query, name: applicationId, schema: { type: integer } }
  *     responses:
  *       200:
  *         content:

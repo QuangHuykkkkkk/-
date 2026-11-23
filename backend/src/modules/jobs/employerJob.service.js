@@ -136,7 +136,7 @@ export const list = async (userId, query) => {
         status,
         industryId: content.industryId,
         industryName: content.industryName,
-        districtName: content.area.district,
+        wardName: content.area.ward,
         provinceName: content.area.province,
         applicationDeadline: deadlineOf({ job, content }),
         updatedAt: job.updatedAt,

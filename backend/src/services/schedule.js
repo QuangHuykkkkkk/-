@@ -116,8 +116,8 @@ export const scheduleOverlap = (availability = [], jobSchedules = []) => {
  * Trả null khi hồ sơ thiếu dữ liệu (chưa có lịch rảnh hoặc chưa có kỹ năng).
  * Tiêu chí không áp dụng (tin không ghi kỹ năng, SV chưa chọn khu vực…) = null và không tính vào tổng.
  *
- * @param {object} student { skillIds: number[], availability: slots, preferredDistrictIds, preferredProvinceIds, preferredIndustryIds, completenessPct }
- * @param {object} job     { skills: [{ id, isRequired }], schedules, districtId, provinceId, industryId, industryParentId }
+ * @param {object} student { skillIds: number[], availability: slots, preferredWardIds, preferredProvinceIds, preferredIndustryIds, completenessPct }
+ * @param {object} job     { skills: [{ id, isRequired }], schedules, wardId, provinceId, industryId, industryParentId }
  * @param {Map}    industries lookup.industries (để so ngành cha / anh em)
  */
 export const computeMatch = (student, job, industries) => {
@@ -141,8 +141,9 @@ export const computeMatch = (student, job, industries) => {
     scores.schedule = overlap.totalMinutes ? (overlap.matchedMinutes / overlap.totalMinutes) * 100 : null;
   } else scores.schedule = null;
 
-  if (student.preferredDistrictIds?.length && (job.districtId || job.provinceId)) {
-    if (job.districtId && student.preferredDistrictIds.includes(job.districtId)) scores.location = 100;
+  // Cùng phường/xã mong muốn = 100, cùng tỉnh/thành = 50
+  if (student.preferredWardIds?.length && (job.wardId || job.provinceId)) {
+    if (job.wardId && student.preferredWardIds.includes(job.wardId)) scores.location = 100;
     else if (job.provinceId && student.preferredProvinceIds?.includes(job.provinceId)) scores.location = 50;
     else scores.location = 0;
   } else scores.location = null;

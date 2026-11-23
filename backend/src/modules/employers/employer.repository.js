@@ -35,10 +35,10 @@ export const updateProfileWithVersion = async (id, version, data) => {
 export const updateProfile = (id, data) => prisma.employerProfile.update({ where: { id }, data, include: profileInclude });
 
 /** Tin bật "Dùng địa chỉ đơn vị" → đồng bộ địa điểm theo hồ sơ mới */
-export const syncJobAddresses = (employerProfileId, { provinceId, districtId, wardId, address }) =>
+export const syncJobAddresses = (employerProfileId, { provinceId, wardId, address }) =>
   prisma.jobPost.updateMany({
     where: { employerProfileId, useEmployerAddress: true },
-    data: { provinceId, districtId, locationId: wardId, workAddress: address },
+    data: { provinceId, locationId: wardId, workAddress: address },
   });
 
 /** Số tin theo trạng thái + đã từng công khai tin nào chưa (trang Tổng quan) */

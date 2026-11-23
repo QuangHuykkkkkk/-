@@ -19,7 +19,7 @@ import * as controller from './employerJob.controller.js';
  *       - { in: query, name: page, schema: { type: integer } }
  *       - { in: query, name: pageSize, schema: { type: integer, maximum: 50 } }
  *     responses:
- *       200: { description: "{ items: [{ id, title, status, industryName, districtName, applicationDeadline, updatedAt, hasPendingRevision, reason, lastModeration, newApplications: null, totalApplications: null }], total, counts: { all, draft, open, … } }" }
+ *       200: { description: "{ items: [{ id, title, status, industryName, wardName, applicationDeadline, updatedAt, hasPendingRevision, reason, lastModeration, newApplications: null, totalApplications: null }], total, counts: { all, draft, open, … } }" }
  *   post:
  *     tags: [Employer - Jobs]
  *     summary: Tạo tin nháp

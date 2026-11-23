@@ -29,7 +29,7 @@ const emptyData = {
   employerType: '',
   legalName: '',
   taxCode: '',
-  registeredLocation: { provinceId: null, districtId: null, wardId: null },
+  registeredLocation: { provinceId: null, wardId: null },
   addressLine: '',
   representativeName: '',
   representativeTitle: '',
