@@ -1,0 +1,25 @@
+/* ---------- Đề nghị nhận việc phía NTD (Đợt 3 — Bước 3) ---------- */
+@media (min-width: 992px) {
+  .offer-form-aside {
+    position: sticky;
+    top: calc(var(--app-topbar-h, 56px) + 1rem);
+  }
+}
+
+/* So sánh phiên bản: dòng khác nhau tô màu (cũ: đỏ nhạt gạch, mới: xanh nhạt) */
+.offer-compare tr.is-changed th {
+  background: var(--bs-warning-bg-subtle);
+}
+
+.offer-compare .offer-compare-old {
+  background: var(--bs-danger-bg-subtle);
+  color: var(--bs-danger-text-emphasis);
+  text-decoration: line-through;
+  text-decoration-color: rgba(var(--bs-danger-rgb), 0.5);
+}
+
+.offer-compare .offer-compare-new {
+  background: var(--bs-success-bg-subtle);
+  color: var(--bs-success-text-emphasis);
+  font-weight: 600;
+}

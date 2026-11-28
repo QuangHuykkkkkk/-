@@ -38,24 +38,108 @@ export const formatSalary = (min, max, unit) => {
   return vi.job.negotiable;
 };
 
-/** → "dd/MM/yyyy" */
+/** Mọi ngày giờ hiển thị theo giờ Việt Nam, dù máy người dùng đặt múi giờ khác */
+export const VN_TIME_ZONE = 'Asia/Ho_Chi_Minh';
+const vnParts = new Intl.DateTimeFormat('vi-VN', {
+  timeZone: VN_TIME_ZONE,
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+const partsOf = (date) => Object.fromEntries(vnParts.formatToParts(date).map((p) => [p.type, p.value]));
+const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** → "dd/MM/yyyy" (ngày thuần "yyyy-MM-dd" giữ nguyên, không đổi múi giờ) */
 export const formatDate = (value) => {
+  const plain = typeof value === 'string' && value.match(DATE_ONLY);
+  if (plain) return `${plain[3]}/${plain[2]}/${plain[1]}`;
   const date = toDate(value);
   if (!date) return '';
-  return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()}`;
+  const p = partsOf(date);
+  return `${p.day}/${p.month}/${p.year}`;
 };
 
-/** → "HH:mm" (24 giờ) */
+/** → "HH:mm" (24 giờ, giờ Việt Nam) */
 export const formatTime = (value) => {
   const date = toDate(value);
   if (!date) return '';
-  return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  const p = partsOf(date);
+  return `${pad(Number(p.hour) % 24)}:${p.minute}`;
 };
 
 /** → "dd/MM/yyyy HH:mm" */
 export const formatDateTime = (value) => {
   const date = toDate(value);
   return date ? `${formatDate(date)} ${formatTime(date)}` : '';
+};
+
+// ---------- Ngày giờ theo giờ Việt Nam cho form / lịch (Đợt 3 — lịch phỏng vấn) ----------
+
+const WEEKDAY_LONG = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+const WEEKDAY_SHORT = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+
+/** "yyyy-MM-dd" theo giờ VN của một thời điểm */
+export const vnDateKey = (value) => {
+  const date = toDate(value);
+  if (!date) return '';
+  const p = partsOf(date);
+  return `${p.year}-${p.month}-${p.day}`;
+};
+
+/** Ghép ngày "yyyy-MM-dd" + giờ "HH:mm" (giờ VN) → ISO có múi giờ "+07:00" để gửi API */
+export const vnIso = (dateKey, hhmm) => (dateKey && hhmm ? `${dateKey}T${hhmm}:00+07:00` : null);
+
+/** Cộng ngày cho khoá ngày "yyyy-MM-dd" (không phụ thuộc múi giờ máy) */
+export const addDaysKey = (dateKey, days) => {
+  const [y, m, d] = dateKey.split('-').map(Number);
+  const date = new Date(Date.UTC(y, m - 1, d + days));
+  return date.toISOString().slice(0, 10);
+};
+
+/** 0 = Chủ Nhật … 6 = Thứ Bảy, của khoá ngày */
+export const weekdayOfKey = (dateKey) => {
+  const [y, m, d] = dateKey.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+};
+
+/** Thứ Hai đầu tuần của khoá ngày */
+export const startOfWeekKey = (dateKey) => addDaysKey(dateKey, -((weekdayOfKey(dateKey) + 6) % 7));
+
+/** "Thứ Tư, 19/11" (hoặc dạng ngắn "T4 19/11") */
+export const formatWeekdayDate = (value, short = false) => {
+  const key = typeof value === 'string' && DATE_ONLY.test(value) ? value : vnDateKey(value);
+  if (!key) return '';
+  const names = short ? WEEKDAY_SHORT : WEEKDAY_LONG;
+  return `${names[weekdayOfKey(key)]}${short ? ' ' : ', '}${key.slice(8, 10)}/${key.slice(5, 7)}`;
+};
+
+/** "Thứ Tư, 19/11 · 18:00–18:30" */
+export const formatTimeRange = (start, end) => `${formatWeekdayDate(start)} · ${formatTime(start)}–${formatTime(end)}`;
+
+/** Phút từ 0h (giờ VN) của một thời điểm */
+export const vnMinutes = (value) => {
+  const date = toDate(value);
+  if (!date) return 0;
+  const p = partsOf(date);
+  return (Number(p.hour) % 24) * 60 + Number(p.minute);
+};
+
+/** Thời gian còn lại tới hạn → "2 ngày 5 giờ" / "5 giờ 12 phút" / "12 phút" (null nếu đã qua) */
+export const formatRemaining = (value, now = new Date()) => {
+  const date = toDate(value);
+  if (!date) return null;
+  const ms = date.getTime() - now.getTime();
+  if (ms <= 0) return null;
+  const totalMinutes = Math.floor(ms / 60_000);
+  const d = Math.floor(totalMinutes / 1440);
+  const h = Math.floor((totalMinutes % 1440) / 60);
+  const m = totalMinutes % 60;
+  if (d > 0) return `${d} ngày ${h} giờ`;
+  if (h > 0) return `${h} giờ ${m} phút`;
+  return `${Math.max(m, 1)} phút`;
 };
 
 const RELATIVE_STEPS = [

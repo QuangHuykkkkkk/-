@@ -5,24 +5,6 @@ import useLogout from '../hooks/useLogout';
 import vi from '../i18n/vi';
 import { getInitials } from '../utils/format';
 
-/** Nút chuông thông báo kèm badge số chưa đọc. */
-export function NotificationBell({ className = '' }) {
-  const { user } = useAuth();
-  const count = user?.unreadNotifications ?? 0;
-  const label = count > 0 ? `${vi.common.notifications}, ${vi.common.unreadNotifications(count)}` : vi.common.notifications;
-
-  return (
-    <Link to="/thong-bao" className={`btn btn-link text-body icon-btn ${className}`} aria-label={label}>
-      <i className="bi bi-bell fs-5" aria-hidden="true" />
-      {count > 0 && (
-        <span className="badge rounded-pill bg-danger" aria-hidden="true">
-          {count > 99 ? '99+' : count}
-        </span>
-      )}
-    </Link>
-  );
-}
-
 /**
  * Dropdown avatar: tên, vai trò, các mục menu, Đăng xuất.
  * @param {object} props

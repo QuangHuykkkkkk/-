@@ -1,0 +1,132 @@
+/* ---------- Lịch phỏng vấn NTD (Đợt 3 — Bước 2) ---------- */
+
+.interview-row-time {
+  min-width: 4.5rem;
+  text-align: center;
+  line-height: 1.2;
+}
+
+.interview-form-sheet.offcanvas-end {
+  --bs-offcanvas-width: 480px;
+}
+
+/* Lưới tuần: cột giờ + 7 cột ngày, 07:00–22:00 */
+.interview-week {
+  overflow-x: auto;
+}
+
+.interview-week-head,
+.interview-week-body {
+  display: grid;
+  grid-template-columns: 3.5rem repeat(7, minmax(6.5rem, 1fr));
+  min-width: 52rem;
+}
+
+.interview-week-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--bs-body-bg);
+  border-bottom: 1px solid var(--bs-border-color);
+}
+
+.interview-week-day {
+  padding: 0.5rem 0.25rem;
+  text-align: center;
+  font-size: 0.875rem;
+  font-weight: 600;
+  border-left: 1px solid var(--bs-border-color-translucent);
+}
+
+.interview-week-day.is-today {
+  color: var(--bs-primary);
+  background: var(--bs-primary-bg-subtle);
+}
+
+.interview-week-body {
+  position: relative;
+  /* đường kẻ mỗi giờ */
+  background-image: linear-gradient(to bottom, var(--bs-border-color-translucent) 1px, transparent 1px);
+  background-size: 100% 48px;
+}
+
+.interview-week-hours {
+  position: relative;
+}
+
+.interview-week-hours span {
+  position: absolute;
+  right: 0.4rem;
+  transform: translateY(-50%);
+  font-size: 0.75rem;
+  color: var(--bs-secondary-color);
+}
+
+.interview-week-hours span:first-child {
+  transform: none;
+}
+
+.interview-week-col {
+  position: relative;
+  border-left: 1px solid var(--bs-border-color-translucent);
+}
+
+.interview-week-col.is-today {
+  background: rgba(var(--bs-primary-rgb), 0.04);
+}
+
+.interview-block {
+  position: absolute;
+  padding: 0.15rem 0.35rem;
+  border: 0;
+  border-left: 3px solid var(--block-accent, var(--bs-primary));
+  border-radius: 0.375rem;
+  background: var(--block-bg, var(--bs-primary-bg-subtle));
+  color: var(--bs-body-color);
+  font-size: 0.75rem;
+  line-height: 1.25;
+  text-align: left;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  box-shadow: 0 0 0 1px var(--bs-body-bg);
+}
+
+.interview-block:hover,
+.interview-block:focus-visible {
+  z-index: 1;
+  white-space: normal;
+  box-shadow: 0 0.25rem 0.75rem rgba(0, 0, 0, 0.15);
+}
+
+.interview-block.status-scheduled {
+  --block-accent: var(--bs-info);
+  --block-bg: var(--bs-info-bg-subtle);
+}
+
+.interview-block.status-confirmed {
+  --block-accent: var(--bs-success);
+  --block-bg: var(--bs-success-bg-subtle);
+}
+
+.interview-block.status-reschedule_requested {
+  --block-accent: var(--bs-warning);
+  --block-bg: var(--bs-warning-bg-subtle);
+}
+
+.interview-block.status-cancelled {
+  --block-accent: var(--bs-secondary);
+  --block-bg: var(--bs-secondary-bg);
+  text-decoration: line-through;
+  opacity: 0.7;
+}
+
+.interview-block.status-completed {
+  --block-accent: var(--bs-primary);
+  --block-bg: var(--bs-primary-bg-subtle);
+}
+
+.interview-block.status-no_show {
+  --block-accent: var(--bs-danger);
+  --block-bg: var(--bs-danger-bg-subtle);
+}

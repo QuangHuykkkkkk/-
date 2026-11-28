@@ -34,11 +34,12 @@ export const STATUS_TABLE = {
     needs_more_info: { tone: 'warning', icon: 'bi-exclamation-triangle' },
   },
   interview: {
-    scheduled: { tone: 'progress', icon: 'bi-calendar-event' },
+    scheduled: { tone: 'info', icon: 'bi-hourglass-split' },
     confirmed: { tone: 'success', icon: 'bi-calendar-check' },
     reschedule_requested: { tone: 'warning', icon: 'bi-calendar2-week' },
     cancelled: { tone: 'neutral', icon: 'bi-calendar-x' },
-    completed: { tone: 'success', icon: 'bi-check2-all' },
+    completed: { tone: 'progress', icon: 'bi-check2-all' },
+    no_show: { tone: 'danger', icon: 'bi-person-x' },
   },
   offer: {
     pending: { tone: 'warning', icon: 'bi-envelope-paper' },
@@ -46,6 +47,10 @@ export const STATUS_TABLE = {
     declined: { tone: 'neutral', icon: 'bi-x-circle' },
     expired: { tone: 'neutral', icon: 'bi-clock-history' },
     withdrawn: { tone: 'neutral', icon: 'bi-arrow-counterclockwise' },
+    // Tên trạng thái theo API Đợt 3
+    sent: { tone: 'warning', icon: 'bi-envelope-paper' },
+    superseded: { tone: 'neutral', icon: 'bi-files' },
+    revoked: { tone: 'danger', icon: 'bi-arrow-counterclockwise' },
   },
   report: {
     pending: { tone: 'info', icon: 'bi-flag' },

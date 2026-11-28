@@ -420,7 +420,7 @@ function SlotChips({ items, variant = '', onRemove }) {
   );
 }
 
-function ListView({ mode, slots, compareSlots, onChange, step, label, allowOvernight, onMerged, addInSheet }) {
+function ListView({ mode, slots, compareSlots, onChange, step, label, allowOvernight, onMerged, addInSheet, legends }) {
   const [addingDay, setAddingDay] = useState(null);
   const editable = mode === 'edit';
   const both = useMemo(() => (mode === 'compare' ? intersectSlots(slots, compareSlots) : []), [mode, slots, compareSlots]);
@@ -461,7 +461,7 @@ function ListView({ mode, slots, compareSlots, onChange, step, label, allowOvern
             {mode === 'compare' && (
               <dl className="small mb-0 d-grid gap-2">
                 <div>
-                  <dt className="fw-normal text-body-secondary mb-1">{vi.weekGrid.legendBoth}</dt>
+                  <dt className="fw-normal text-body-secondary mb-1">{legends.both}</dt>
                   <dd className="mb-0">
                     {slotsOfDay(both, day).length ? (
                       <SlotChips items={slotsOfDay(both, day)} variant="is-both" />
@@ -471,13 +471,13 @@ function ListView({ mode, slots, compareSlots, onChange, step, label, allowOvern
                   </dd>
                 </div>
                 <div>
-                  <dt className="fw-normal text-body-secondary mb-1">{vi.weekGrid.legendMine}</dt>
+                  <dt className="fw-normal text-body-secondary mb-1">{legends.mine}</dt>
                   <dd className="mb-0">
                     {mine.length ? <SlotChips items={mine} /> : <span className="text-body-secondary">—</span>}
                   </dd>
                 </div>
                 <div>
-                  <dt className="fw-normal text-body-secondary mb-1">{vi.weekGrid.legendOther}</dt>
+                  <dt className="fw-normal text-body-secondary mb-1">{legends.other}</dt>
                   <dd className="mb-0">
                     {slotsOfDay(compareSlots, day).length ? (
                       <SlotChips items={slotsOfDay(compareSlots, day)} variant="is-other" />
@@ -552,22 +552,22 @@ function AddSlotSheet({ day, step, onAdd, onClose, allowOvernight }) {
 /* Chú thích màu                                                        */
 /* ------------------------------------------------------------------ */
 
-function Legend({ mode, isGrid }) {
+function Legend({ mode, isGrid, legends }) {
   return (
     <div className="mt-2">
       {isGrid && mode === 'compare' && (
         <div className="wg-legend">
           <span>
             <span className="wg-swatch is-both" aria-hidden="true" />
-            {vi.weekGrid.legendBoth}
+            {legends.both}
           </span>
           <span>
             <span className="wg-swatch is-mine" aria-hidden="true" />
-            {vi.weekGrid.legendMine}
+            {legends.mine}
           </span>
           <span>
             <span className="wg-swatch is-other" aria-hidden="true" />
-            {vi.weekGrid.legendOther}
+            {legends.other}
           </span>
         </div>
       )}
@@ -605,6 +605,7 @@ function Legend({ mode, isGrid }) {
  * @param {boolean} [props.addInSheet=false]  Dạng danh sách: "+ Thêm khung giờ" mở Offcanvas từ dưới lên
  * @param {{ label: string, apply: (slots) => object[] }[]} [props.presets]  Thay các mẫu nhanh mặc định
  * @param {() => void} [props.onClearRequest]  Có thì nút "Xoá tất cả" gọi hàm này (để hỏi lại) thay vì xoá ngay
+ * @param {{ mine?: string, other?: string, both?: string }} [props.legends]  Đổi chữ chú thích (mode="compare"), ví dụ phía NTD
  */
 export default function WeekGrid({
   mode = 'view',
@@ -621,7 +622,9 @@ export default function WeekGrid({
   addInSheet = false,
   presets,
   onClearRequest,
+  legends,
 }) {
+  const legendText = { both: vi.weekGrid.legendBoth, mine: vi.weekGrid.legendMine, other: vi.weekGrid.legendOther, ...legends };
   const isWide = useMediaQuery('(min-width: 768px)');
   const isGrid = layout === 'grid' || (layout === 'auto' && isWide);
   const slots = useMemo(() => normalizeSlots(value), [value]);
@@ -635,8 +638,8 @@ export default function WeekGrid({
       {mode === 'edit' && (
         <Toolbar slots={slots} onChange={emit} minHour={minHour} maxHour={maxHour} presets={presets} onClearRequest={onClearRequest} />
       )}
-      {isGrid ? <GridView {...shared} /> : <ListView {...shared} allowOvernight={allowOvernight} onMerged={onMerged} addInSheet={addInSheet} />}
-      <Legend mode={mode} isGrid={isGrid} />
+      {isGrid ? <GridView {...shared} /> : <ListView {...shared} allowOvernight={allowOvernight} onMerged={onMerged} addInSheet={addInSheet} legends={legendText} />}
+      <Legend mode={mode} isGrid={isGrid} legends={legendText} />
     </div>
   );
 }

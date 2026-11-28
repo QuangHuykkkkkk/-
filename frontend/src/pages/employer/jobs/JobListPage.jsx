@@ -38,9 +38,9 @@ const ACTIONS_BY_STATUS = {
   pending_review: ['view', 'withdraw'],
   changes_requested: ['viewReason', 'editResubmit'],
   rejected: ['viewReason', 'editResubmit', 'duplicate'],
-  open: ['viewPublic', 'edit', 'pause', 'close', 'duplicate'],
-  paused: ['reopen', 'edit', 'close', 'duplicate'],
-  closed: ['view', 'duplicate'],
+  open: ['applicants', 'viewPublic', 'edit', 'pause', 'close', 'duplicate'],
+  paused: ['applicants', 'reopen', 'edit', 'close', 'duplicate'],
+  closed: ['applicants', 'view', 'duplicate'],
   hidden: ['viewReason', 'duplicate'],
 };
 
@@ -53,6 +53,7 @@ const ACTION_ICONS = {
   withdraw: 'bi-arrow-counterclockwise',
   viewReason: 'bi-chat-left-text',
   viewPublic: 'bi-box-arrow-up-right',
+  applicants: 'bi-people',
   pause: 'bi-pause-circle',
   reopen: 'bi-play-circle',
   close: 'bi-x-circle',
@@ -61,6 +62,8 @@ const ACTION_ICONS = {
 
 const editPath = (id) => `/ntd/tin/${id}/sua`;
 const publicPath = (job) => `/viec-lam/${job.slug}-${job.id}`;
+const applicantsPath = (id) => `/ntd/tin/${id}/ung-vien`;
+const HAS_APPLICANTS = ['open', 'paused', 'closed'];
 
 /** Menu ⋯ của một tin */
 function ActionsMenu({ job, onAction }) {
@@ -90,10 +93,10 @@ function ActionsMenu({ job, onAction }) {
               </li>
             );
           }
-          if (action === 'viewPublic') {
+          if (action === 'viewPublic' || action === 'applicants') {
             return (
               <li key={action}>
-                <Link className="dropdown-item" to={publicPath(job)}>
+                <Link className="dropdown-item" to={action === 'applicants' ? applicantsPath(job.id) : publicPath(job)}>
                   {icon}
                   {t.actions[action]}
                 </Link>
@@ -380,7 +383,15 @@ export default function JobListPage() {
                   <Deadline value={job.applicationDeadline} />
                 </td>
                 <td className="text-center text-body-secondary">
-                  {job.newApplications ?? '—'} / {job.totalApplications ?? '—'}
+                  {HAS_APPLICANTS.includes(job.status) ? (
+                    <Link to={applicantsPath(job.id)} className="text-decoration-none" aria-label={`${t.actions.applicants}: ${job.title}`}>
+                      {job.newApplications ?? '—'} / {job.totalApplications ?? '—'}
+                    </Link>
+                  ) : (
+                    <>
+                      {job.newApplications ?? '—'} / {job.totalApplications ?? '—'}
+                    </>
+                  )}
                 </td>
                 <td className="small text-body-secondary">
                   <span title={formatDateTime(job.updatedAt)}>{timeAgo(job.updatedAt)}</span>

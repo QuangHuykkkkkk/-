@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { getStudentProfile } from '../../../api/studentApi';
 import ConfirmDialog from '../../../components/common/ConfirmDialog';
 import PageHeader from '../../../components/common/PageHeader';
@@ -124,6 +125,27 @@ export default function ProfilePage() {
     scrollToSection(section);
     if (EDITABLE.includes(section)) requestEdit(section);
   };
+
+  // Liên kết sâu ?muc=<mục> (ví dụ từ "Hoàn thiện hồ sơ" ở Trang của tôi): cuộn tới và mở mục đó một lần
+  const [searchParams, setSearchParams] = useSearchParams();
+  const deepSection = searchParams.get('muc');
+  const deepHandled = useRef(false);
+  useEffect(() => {
+    if (!data || deepHandled.current || !SECTIONS.includes(deepSection)) return;
+    deepHandled.current = true;
+    setTimeout(() => {
+      scrollToSection(deepSection);
+      if (EDITABLE.includes(deepSection)) setEditing(deepSection);
+    }, 150);
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete('muc');
+        return next;
+      },
+      { replace: true },
+    );
+  }, [data, deepSection, setSearchParams]);
 
   // Mục lục: scrollspy (≥ 992px)
   const ready = Boolean(data) && isDesktop;

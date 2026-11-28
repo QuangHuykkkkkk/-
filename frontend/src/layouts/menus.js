@@ -13,8 +13,10 @@ export const STUDENT_ACCOUNT_MENU = [
   { to: '/sinh-vien/don-ung-tuyen', label: vi.studentMenu.applications, icon: 'bi-file-earmark-text', badgeKey: 'unseenApplications' },
   { to: '/sinh-vien/viec-da-luu', label: vi.studentMenu.savedJobs, icon: 'bi-heart' },
   { to: '/sinh-vien/ho-so', label: vi.studentMenu.profile, icon: 'bi-person-vcard' },
+  { to: '/sinh-vien/lich-phong-van', label: vi.studentMenu.interviews, icon: 'bi-calendar-event' },
   { to: '/sinh-vien/lich-ranh', label: vi.studentMenu.availability, icon: 'bi-calendar-week' },
-  { to: '/sinh-vien/tai-khoan', label: vi.studentMenu.account, icon: 'bi-gear' },
+  { to: '/sinh-vien/tai-khoan/thong-bao', label: vi.notificationSettings.title, icon: 'bi-bell' },
+  { to: '/sinh-vien/tai-khoan', label: vi.studentMenu.account, icon: 'bi-gear', end: true },
 ];
 
 export const EMPLOYER_MENU = [

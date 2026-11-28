@@ -4,70 +4,17 @@ import { listApplications } from '../../api/applicationsApi';
 import EmptyState from '../../components/common/EmptyState';
 import PageHeader from '../../components/common/PageHeader';
 import Pagination from '../../components/common/Pagination';
-import StatusBadge from '../../components/common/StatusBadge';
-import VerifiedBadge from '../../components/common/VerifiedBadge';
-import { ProgressDots } from '../../components/student/ApplicationProgress';
+import ApplicationCard from '../../components/student/ApplicationCard';
 import useDebounce from '../../hooks/useDebounce';
 import useDocumentTitle from '../../hooks/useDocumentTitle';
 import useFetch from '../../hooks/useFetch';
 import useMediaQuery from '../../hooks/useMediaQuery';
 import vi from '../../i18n/vi';
-import { formatDate, formatDateTime, getInitials, timeAgo } from '../../utils/format';
 import './Student.css';
 
 const t = vi.applications;
 const TABS = ['active', 'hired', 'closed'];
 const PAGE_SIZE = 10;
-
-function ApplicationCard({ item }) {
-  return (
-    <article className={`card app-card ${item.needsAction ? 'needs-action' : ''}`}>
-      <div className="card-body d-flex gap-3">
-        {item.employer.logoUrl ? (
-          <img src={item.employer.logoUrl} alt="" className="app-logo" />
-        ) : (
-          <span className="app-logo" aria-hidden="true">
-            {getInitials(item.employer.name)}
-          </span>
-        )}
-        <div className="flex-grow-1 min-w-0">
-          <div className="d-flex flex-wrap align-items-center gap-2 mb-1">
-            {item.needsAction && (
-              <span className="badge rounded-pill badge-soft badge-soft-warning">
-                <i className="bi bi-bell" aria-hidden="true" />
-                {t.needsAction}
-              </span>
-            )}
-            {item.hasUnseenUpdate && (
-              <span className="d-inline-flex align-items-center gap-1 small text-success-emphasis fw-semibold">
-                <span className="unseen-dot" aria-hidden="true" />
-                {t.unseen}
-              </span>
-            )}
-          </div>
-          <h2 className="h6 fw-bold mb-1">
-            <Link to={`/sinh-vien/don-ung-tuyen/${item.id}`} className="stretched-link text-decoration-none text-body">
-              {item.job.title}
-            </Link>
-          </h2>
-          <div className="small d-flex flex-wrap align-items-center gap-1 mb-2">
-            <span className="text-body-secondary">{item.employer.name}</span>
-            <VerifiedBadge verifiedAt={item.employer.verifiedAt} />
-          </div>
-          <div className="d-flex flex-wrap align-items-center gap-2 mb-2">
-            <StatusBadge domain="application" status={item.status} audience="student" />
-            <span className="small text-body-secondary">
-              {t.appliedOn(formatDate(item.appliedAt))} · <span title={formatDateTime(item.statusChangedAt)}>{t.updated(timeAgo(item.statusChangedAt))}</span>
-            </span>
-          </div>
-          <div style={{ maxWidth: 260 }}>
-            <ProgressDots progress={item.progress} />
-          </div>
-        </div>
-      </div>
-    </article>
-  );
-}
 
 /** Đơn ứng tuyển của tôi: /sinh-vien/don-ung-tuyen */
 export default function ApplicationsPage() {

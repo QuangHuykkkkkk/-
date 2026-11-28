@@ -1,0 +1,69 @@
+/* ---------- Tổng quan NTD (Đợt 3 — Bước 5) ---------- */
+.todo-icon {
+  flex-shrink: 0;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+
+.todo-count {
+  min-width: 1.75rem;
+  text-align: center;
+  font-size: 1.15rem;
+}
+
+.schedule-time {
+  min-width: 6.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Phễu: thanh ngang, độ rộng theo % so với số đơn ứng tuyển */
+.funnel {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.funnel-track {
+  height: 1.5rem;
+  border-radius: 0.375rem;
+  background: var(--bs-tertiary-bg);
+  overflow: hidden;
+}
+
+.funnel-bar {
+  height: 100%;
+  border-radius: 0.375rem;
+  transition: width 0.4s ease;
+}
+
+.funnel-bar-0 {
+  background: var(--bs-primary);
+}
+
+.funnel-bar-1 {
+  background: rgba(var(--bs-primary-rgb), 0.8);
+}
+
+.funnel-bar-2 {
+  background: rgba(var(--bs-primary-rgb), 0.65);
+}
+
+.funnel-bar-3 {
+  background: var(--bs-warning);
+}
+
+.funnel-bar-4 {
+  background: var(--bs-success);
+}
+
+.funnel-conv {
+  padding: 0.1rem 0 0.25rem 0.25rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .funnel-bar {
+    transition: none;
+  }
+}
