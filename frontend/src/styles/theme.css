@@ -349,15 +349,53 @@ body {
   }
 }
 
+/* Tiện ích: cho phần tử con của flex/grid co lại để text-truncate hoạt động (Bootstrap không có sẵn) */
+.min-w-0 {
+  min-width: 0 !important;
+}
+
 /* Toast: < 992px hiện ở trên cùng, không che các thanh dính đáy (Lưu lịch, Gửi đơn ứng tuyển, Ứng tuyển ngay…) */
+/* Vùng chứa toast không chặn thao tác; chỉ chính ô toast nhận bấm */
+.app-toast-region {
+  pointer-events: none;
+}
+
+.app-toast-region .toast {
+  pointer-events: auto;
+}
+
 @media (max-width: 991.98px) {
+  /* Ngay dưới thanh header để không che chuông thông báo / nút menu */
   .app-toast-region {
-    top: 0;
+    top: var(--app-topbar-h, 60px);
     bottom: auto !important;
     left: 0;
     right: 0;
     display: flex;
     flex-direction: column;
     align-items: center;
+  }
+}
+
+/* Điện thoại đang mở bảng thông báo toàn màn hình: toast xuống dưới, nằm ngay trên chân bảng
+   — không che "Đánh dấu tất cả đã đọc" ở đầu, cũng không che "Xem tất cả" ở chân */
+@media (max-width: 991.98px) {
+  body:has(.notification-sheet.show) .app-toast-region {
+    top: auto;
+    bottom: calc(3rem + env(safe-area-inset-bottom)) !important;
+  }
+}
+
+/* ≥ 992px: khi trang có thanh dính đáy (thao tác hàng loạt…), đẩy toast lên trên thanh để không che nút */
+@media (min-width: 992px) {
+  body:has(.student-sticky-bar) .app-toast-region {
+    margin-bottom: 4.5rem;
+  }
+
+  /* Đang mở Offcanvas bên phải (form hẹn phỏng vấn…): toast sang góc trái để không che nút ở chân form */
+  body:has(.offcanvas-end.show) .app-toast-region {
+    right: auto !important;
+    left: 0 !important;
+    margin-bottom: 0;
   }
 }

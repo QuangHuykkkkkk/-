@@ -17,7 +17,12 @@ import VerifyEmailPage from '../pages/auth/VerifyEmailPage';
 import CatalogPage from '../pages/admin/catalog/CatalogPage';
 import ModerationQueuePage from '../pages/admin/moderation/ModerationQueuePage';
 import VerificationQueuePage from '../pages/admin/verifications/VerificationQueuePage';
+import ApplicantDetailPage from '../pages/employer/applicants/ApplicantDetailPage';
+import JobApplicantsPage from '../pages/employer/applicants/JobApplicantsPage';
 import EmployerOverviewPage from '../pages/employer/EmployerOverviewPage';
+import EmployerInterviewsPage from '../pages/employer/interviews/EmployerInterviewsPage';
+import EmployerOffersPage from '../pages/employer/offers/EmployerOffersPage';
+import OfferFormPage from '../pages/employer/offers/OfferFormPage';
 import EmployerProfilePage from '../pages/employer/EmployerProfilePage';
 import JobEditorPage from '../pages/employer/jobs/JobEditorPage';
 import JobListPage from '../pages/employer/jobs/JobListPage';
@@ -36,12 +41,19 @@ import ApplicationDetailPage from '../pages/student/ApplicationDetailPage';
 import ApplicationsPage from '../pages/student/ApplicationsPage';
 import ApplyPage from '../pages/student/ApplyPage';
 import AvailabilityPage from '../pages/student/AvailabilityPage';
+import StudentInterviewsPage from '../pages/student/InterviewsPage';
+import StudentOfferPage from '../pages/student/OfferPage';
 import SavedJobsPage from '../pages/student/SavedJobsPage';
+import StudentHomePage from '../pages/student/StudentHomePage';
 import ProfilePage from '../pages/student/profile/ProfilePage';
+import NotificationSettingsPage from '../pages/NotificationSettingsPage';
+import NotificationsPage from '../pages/NotificationsPage';
 import WelcomePage from '../pages/WelcomePage';
+import NotificationsRoot from '../context/NotificationsContext';
 
 // Chỉ có ở môi trường dev — bị loại khỏi bản build production
 const KitchenSinkPage = import.meta.env.DEV ? lazy(() => import('../pages/KitchenSinkPage')) : null;
+const EmailPreviewPage = import.meta.env.DEV ? lazy(() => import('../pages/EmailPreviewPage')) : null;
 
 /** Các trang công khai chưa xây dựng (ngoài phạm vi Đợt 0) → ComingSoonPage */
 const PUBLIC_COMING_SOON = [
@@ -57,12 +69,15 @@ const PUBLIC_COMING_SOON = [
 
 /** Khu sinh viên (Đợt 2) */
 const studentChildren = [
-  { index: true, element: <WelcomePage /> },
+  { index: true, element: <StudentHomePage /> },
   { path: 'ho-so', element: <ProfilePage /> },
   { path: 'lich-ranh', element: <AvailabilityPage /> },
   { path: 'don-ung-tuyen', element: <ApplicationsPage /> },
   { path: 'don-ung-tuyen/:id', element: <ApplicationDetailPage /> },
   { path: 'viec-da-luu', element: <SavedJobsPage /> },
+  { path: 'lich-phong-van', element: <StudentInterviewsPage /> },
+  { path: 'tai-khoan/thong-bao', element: <NotificationSettingsPage /> },
+  { path: 'de-nghi/:offerId', element: <StudentOfferPage /> },
   { path: '*', element: <ComingSoonPage /> },
 ];
 
@@ -83,11 +98,19 @@ const employerChildren = [
   { path: 'tin', element: <JobListPage /> },
   { path: 'tin/moi', element: <JobEditorPage /> },
   { path: 'tin/:id/sua', element: <JobEditorPage /> },
+  { path: 'tin/:id/ung-vien', element: <JobApplicantsPage /> },
+  { path: 'ung-vien/:applicationId', element: <ApplicantDetailPage /> },
+  { path: 'ung-vien/:applicationId/de-nghi', element: <OfferFormPage /> },
+  { path: 'de-nghi', element: <EmployerOffersPage /> },
+  { path: 'lich-phong-van', element: <EmployerInterviewsPage /> },
+  { path: 'cai-dat/thong-bao', element: <NotificationSettingsPage /> },
   { path: '*', element: <ComingSoonPage /> },
 ];
 
 export const routes = [
   {
+    // Gốc: trạng thái thông báo (chuông, Toast thông báo quan trọng) dùng chung cho mọi layout
+    element: <NotificationsRoot />,
     errorElement: (
       <ErrorLayout>
         <ServerErrorPage />
@@ -106,7 +129,7 @@ export const routes = [
             path: 'thong-bao',
             element: (
               <RequireAuth>
-                <ComingSoonPage />
+                <NotificationsPage />
               </RequireAuth>
             ),
           },
@@ -117,6 +140,14 @@ export const routes = [
                   element: (
                     <Suspense fallback={null}>
                       <KitchenSinkPage />
+                    </Suspense>
+                  ),
+                },
+                {
+                  path: 'kitchen-sink/email',
+                  element: (
+                    <Suspense fallback={null}>
+                      <EmailPreviewPage />
                     </Suspense>
                   ),
                 },

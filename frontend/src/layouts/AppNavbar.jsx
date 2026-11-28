@@ -9,7 +9,8 @@ import { getInitials } from '../utils/format';
 import Brand from './Brand';
 import { STUDENT_ACCOUNT_MENU } from './menus';
 import useLogout from '../hooks/useLogout';
-import UserMenu, { NotificationBell } from './UserMenu';
+import NotificationBell from '../components/notifications/NotificationBell';
+import UserMenu from './UserMenu';
 
 const NAV_LINKS = [
   { to: '/viec-lam', label: vi.nav.findJobs },

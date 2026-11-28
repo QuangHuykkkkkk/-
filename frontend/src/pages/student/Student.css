@@ -388,3 +388,88 @@
     width: auto !important;
   }
 }
+
+/* ---------- Lịch phỏng vấn của sinh viên (Đợt 3 — Bước 2) ---------- */
+.student-page-narrow {
+  max-width: 52rem;
+}
+
+.interview-card.is-cancelled {
+  opacity: 0.7;
+  background: var(--bs-tertiary-bg);
+}
+
+/* ---------- Đề nghị nhận việc / đã tuyển (Đợt 3 — Bước 3) ---------- */
+.hired-card {
+  background: linear-gradient(180deg, var(--bs-success-bg-subtle), var(--bs-body-bg) 60%);
+}
+
+.offer-countdown {
+  position: sticky;
+  top: calc(var(--app-topbar-h, 56px) + 0.5rem);
+  z-index: 5;
+}
+
+/* ---------- Trang của tôi (Đợt 3 — Bước 5) ---------- */
+/* Điện thoại: một cột theo thứ tự DOM (việc cần làm → đơn → lịch → hồ sơ → việc mới).
+   ≥ 992px: hai cột; cột phải là lịch 7 ngày + hoàn thiện hồ sơ. */
+.home-grid {
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 992px) {
+  .home-grid {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    grid-template-areas:
+      'actions upcoming'
+      'apps profile'
+      'jobs jobs';
+    align-items: start;
+  }
+
+  .home-area-actions {
+    grid-area: actions;
+  }
+
+  .home-area-apps {
+    grid-area: apps;
+  }
+
+  .home-area-upcoming {
+    grid-area: upcoming;
+  }
+
+  .home-area-profile {
+    grid-area: profile;
+  }
+
+  .home-area-jobs {
+    grid-area: jobs;
+  }
+}
+
+.home-action.is-urgent {
+  border-color: var(--bs-warning);
+  box-shadow: inset 4px 0 0 var(--bs-warning);
+}
+
+.home-action-icon {
+  flex-shrink: 0;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 1.15rem;
+}
+
+.home-upcoming-date {
+  min-width: 3.75rem;
+  line-height: 1.2;
+}
+
+.home-ring {
+  width: 88px;
+}

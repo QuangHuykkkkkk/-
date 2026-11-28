@@ -6,7 +6,8 @@ import useTooltip from '../hooks/useTooltip';
 import vi from '../i18n/vi';
 import { disposeOverlay, Offcanvas } from '../utils/bootstrap';
 import Brand from './Brand';
-import UserMenu, { NotificationBell } from './UserMenu';
+import NotificationBell from '../components/notifications/NotificationBell';
+import UserMenu from './UserMenu';
 import './DashboardLayout.css';
 
 const readCollapsed = () => {
@@ -158,7 +159,12 @@ export default function DashboardLayout({ menu, areaTitle, homePath }) {
           </nav>
 
           <NotificationBell />
-          <UserMenu items={[{ to: `${homePath}/tai-khoan`, label: vi.dashboard.account, icon: 'bi-person-gear' }]} />
+          <UserMenu
+            items={[
+              { to: `${homePath}/tai-khoan`, label: vi.dashboard.account, icon: 'bi-person-gear' },
+              ...(homePath === '/ntd' ? [{ to: '/ntd/cai-dat/thong-bao', label: vi.notificationSettings.title, icon: 'bi-bell' }] : []),
+            ]}
+          />
         </header>
 
         <main id="main" className="flex-grow-1 p-3 p-lg-4" tabIndex={-1}>

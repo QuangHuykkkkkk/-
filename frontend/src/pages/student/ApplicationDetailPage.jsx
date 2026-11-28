@@ -9,9 +9,10 @@ import WeekGrid from '../../components/common/WeekGrid';
 import ConnectedJobCard from '../../components/jobs/ConnectedJobCard';
 import JobDetailView from '../../components/jobs/JobDetailView';
 import { ProgressTracker } from '../../components/student/ApplicationProgress';
-import InterviewSummary from '../../components/student/InterviewSummary';
+import InterviewCard from '../../components/student/InterviewCard';
 import OfferSummary from '../../components/student/OfferSummary';
 import useCvViewer from '../../components/student/useCvViewer';
+import RescheduleRequestModal from '../../components/student/RescheduleRequestModal';
 import WithdrawDialog from '../../components/student/WithdrawDialog';
 import useDocumentTitle from '../../hooks/useDocumentTitle';
 import useFetch from '../../hooks/useFetch';
@@ -28,7 +29,7 @@ const t = vi.applicationDetail;
 const monthText = (ym) => (ym ? `${ym.slice(5, 7)}/${ym.slice(0, 4)}` : '');
 
 /** Khối "Bước tiếp theo" theo trạng thái đơn */
-function NextStep({ detail, onWithdraw }) {
+function NextStep({ detail, onWithdraw, onChanged, onReschedule }) {
   const { application: app, interview, offer, allowedActions, employer, job } = detail;
   const status = app.status;
   let content;
@@ -36,7 +37,10 @@ function NextStep({ detail, onWithdraw }) {
     content = (
       <>
         <p className="mb-2">{t.next.interviewing}</p>
-        <InterviewSummary interview={interview} />
+        {interview && <InterviewCard interview={interview} job={job} employer={employer} compact onChanged={onChanged} onReschedule={onReschedule} />}
+        <Link to="/sinh-vien/lich-phong-van" className="small d-inline-block mt-2">
+          {vi.studentInterviews.title} <i className="bi bi-arrow-right" aria-hidden="true" />
+        </Link>
       </>
     );
   } else if (status === 'offered') {
@@ -47,15 +51,36 @@ function NextStep({ detail, onWithdraw }) {
       </>
     );
   } else if (status === 'hired') {
+    const h = detail.hired;
+    const hb = vi.hiredBlock;
     content = (
-      <>
-        <p className="fw-semibold mb-2">
-          <i className="bi bi-trophy me-2 text-warning" aria-hidden="true" />
-          {t.next.hired}
-        </p>
+      <div className="hired-block text-center text-md-start">
+        <div className="d-flex flex-column flex-md-row align-items-center gap-3 mb-3">
+          <i className="bi bi-trophy-fill display-5 text-warning" aria-hidden="true" />
+          <div>
+            <h3 className="h4 fw-bold mb-1">{h?.title ?? hb.title}</h3>
+            <p className="mb-0 text-body-secondary">{h?.message ?? hb.next}</p>
+          </div>
+        </div>
+        <dl className="row small text-start mb-3">
+          <dt className="col-sm-4 fw-normal text-body-secondary">{hb.position}</dt>
+          <dd className="col-sm-8 fw-semibold">{h?.positionTitle ?? job.title}</dd>
+          {h?.startDate && (
+            <>
+              <dt className="col-sm-4 fw-normal text-body-secondary">{hb.startDate}</dt>
+              <dd className="col-sm-8 fw-semibold text-success-emphasis">{formatDate(h.startDate)}</dd>
+            </>
+          )}
+          {h?.hiredAt && (
+            <>
+              <dt className="col-sm-4 fw-normal text-body-secondary">{hb.hiredAt}</dt>
+              <dd className="col-sm-8">{formatDateTime(h.hiredAt)}</dd>
+            </>
+          )}
+        </dl>
         {employer.contact && (
-          <div className="border rounded-3 p-3 bg-body-tertiary small">
-            <div className="fw-semibold mb-1">{t.employerContact}</div>
+          <div className="border rounded-3 p-3 bg-body small text-start">
+            <div className="fw-semibold mb-1">{hb.contact}</div>
             {employer.contact.name && <div>{employer.contact.name}</div>}
             {employer.contact.phone && (
               <div>
@@ -71,7 +96,12 @@ function NextStep({ detail, onWithdraw }) {
             )}
           </div>
         )}
-      </>
+        {offer && (
+          <Link to={`/sinh-vien/de-nghi/${offer.id}`} className="btn btn-sm btn-outline-success mt-3">
+            {vi.offerSummary.view}
+          </Link>
+        )}
+      </div>
     );
   } else if (status === 'rejected') {
     content = (
@@ -98,9 +128,9 @@ function NextStep({ detail, onWithdraw }) {
   const canWithdraw = allowedActions.includes('withdraw');
   const pastInterview = ['interviewing', 'offered'].includes(status);
   return (
-    <section className="card border-primary-subtle mb-3" aria-labelledby="next-step-title">
+    <section className={`card mb-3 ${status === 'hired' ? 'border-success border-2 hired-card' : 'border-primary-subtle'}`} aria-labelledby="next-step-title">
       <div className="card-body">
-        <h2 id="next-step-title" className="h6 fw-bold text-primary-emphasis">
+        <h2 id="next-step-title" className={`h6 fw-bold ${status === 'hired' ? 'text-success-emphasis' : 'text-primary-emphasis'}`}>
           <i className="bi bi-signpost-split me-2" aria-hidden="true" />
           {t.nextTitle}
         </h2>
@@ -118,13 +148,19 @@ function NextStep({ detail, onWithdraw }) {
             </button>
           </div>
         )}
-        {!canWithdraw && pastInterview && <p className="text-body-secondary small mt-3 mb-0">{t.cannotWithdraw}</p>}
+        {!canWithdraw && pastInterview && <p className="text-body-secondary small mt-3 mb-0">{t.cannotWithdraw[status]}</p>}
       </div>
     </section>
   );
 }
 
-function Timeline({ history, studentName }) {
+/**
+ * Lý do NTD từ chối chỉ hiện khi NTD bật "Chia sẻ lý do" (rejectionReasonShared).
+ * Phòng khi API lịch sử vẫn trả lý do nội bộ: ẩn ở đây.
+ */
+const visibleReason = (h, reasonShared) => (h.toStatus === 'rejected' && h.actor !== 'student' && !reasonShared ? null : h.reason);
+
+function Timeline({ history, studentName, reasonShared = false }) {
   if (!history.length) return <p className="text-body-secondary">{t.historyEmpty}</p>;
   return (
     <ol className="app-timeline">
@@ -139,7 +175,7 @@ function Timeline({ history, studentName }) {
             <div className="small text-body-secondary">
               {formatDateTime(h.createdAt)} · {h.actor === 'student' ? t.you : h.actorName || studentName}
             </div>
-            {h.reason && <div className="small mt-1">{h.reason}</div>}
+            {visibleReason(h, reasonShared) && <div className="small mt-1">{visibleReason(h, reasonShared)}</div>}
           </li>
         );
       })}
@@ -233,6 +269,7 @@ export default function ApplicationDetailPage() {
   const [tab, setTab] = useState('history');
   const [celebrate, setCelebrate] = useState(searchParams.get('moi') === '1');
   const [withdrawOpen, setWithdrawOpen] = useState(false);
+  const [rescheduling, setRescheduling] = useState(null);
   const seenFor = useRef(null);
   const similar = useFetch(() => (celebrate && data ? getSimilarJobs(data.job.id, 3) : Promise.resolve([])), [celebrate, data?.job.id]);
   const { open: viewCv, viewer } = useCvViewer();
@@ -247,6 +284,21 @@ export default function ApplicationDetailPage() {
       .then(() => refreshOverview())
       .catch(() => {});
   }, [data, refreshOverview]);
+
+  // Vừa chấp nhận đề nghị (?tuyen=1): cập nhật badge menu, đưa khối "Đã tuyển" lên tầm nhìn, xoá tham số
+  useEffect(() => {
+    if (!data || searchParams.get('tuyen') !== '1') return;
+    refreshOverview();
+    document.getElementById('next-step-title')?.scrollIntoView({ block: 'center' });
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete('tuyen');
+        return next;
+      },
+      { replace: true },
+    );
+  }, [data, searchParams, setSearchParams, refreshOverview]);
 
   // Khối chúc mừng chỉ hiện một lần: xoá ?moi=1 khỏi URL
   useEffect(() => {
@@ -374,7 +426,7 @@ export default function ApplicationDetailPage() {
         </div>
       </div>
 
-      <NextStep detail={data} onWithdraw={() => setWithdrawOpen(true)} />
+      <NextStep detail={data} onWithdraw={() => setWithdrawOpen(true)} onChanged={detail.reload} onReschedule={setRescheduling} />
 
       <p className="small text-body-secondary d-flex gap-2">
         <i className="bi bi-shield-lock" aria-hidden="true" />
@@ -399,7 +451,7 @@ export default function ApplicationDetailPage() {
         ))}
       </ul>
       <div id={`${tabsId}-${tab}`} role="tabpanel" aria-labelledby={`${tabsId}-${tab}-tab`} className="mb-4">
-        {tab === 'history' && <Timeline history={data.history} studentName={data.snapshot.fullName} />}
+        {tab === 'history' && <Timeline history={data.history} studentName={data.snapshot.fullName} reasonShared={Boolean(app.rejectionReasonShared)} />}
         {tab === 'snapshot' && <SnapshotTab detail={data} onViewCv={viewCv} />}
         {tab === 'job' && (
           <>
@@ -435,6 +487,14 @@ export default function ApplicationDetailPage() {
       )}
 
       <WithdrawDialog show={withdrawOpen} onConfirm={withdraw} onCancel={() => setWithdrawOpen(false)} />
+      <RescheduleRequestModal
+        interview={rescheduling}
+        onHide={() => setRescheduling(null)}
+        onSent={() => {
+          setRescheduling(null);
+          detail.reload();
+        }}
+      />
       {viewer}
     </>
   );
