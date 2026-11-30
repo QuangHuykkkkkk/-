@@ -700,6 +700,9 @@ model EmployerVerificationRequest {
   /// Số nhà, tên đường của địa chỉ đăng ký
   address             String?      @db.VarChar(255)
   note                String?      @db.VarChar(500)
+  /// Kết quả bước "Xác thực CCCD" (eKYC) đã được server kiểm tra lại: thông tin đọc từ CCCD (chỉ 4 số cuối),
+  /// nguồn (QR/OCR), trường sửa tay, liveness + khoảng cách khuôn mặt, danh sách kiểm tra. Null với lần gửi cũ.
+  ekyc                Json?
 
   // ---- Kết quả duyệt ----
   status         VerificationRequestStatus @default(PENDING)
@@ -727,7 +730,7 @@ model EmployerVerificationRequest {
 model EmployerVerificationDocument {
   id          Int      @id @default(autoincrement())
   requestId   Int      @map("request_id")
-  /// Khoá giấy tờ theo loại hình, ví dụ business_license, representative_id, id_front
+  /// Khoá giấy tờ theo loại hình, ví dụ business_license, id_front, id_back, face_photo (representative_id: lần gửi cũ)
   documentKey String   @map("document_key") @db.VarChar(50)
   fileId      Int      @map("file_id")
   createdAt   DateTime @default(now()) @map("created_at")

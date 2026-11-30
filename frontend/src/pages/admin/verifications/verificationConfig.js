@@ -21,9 +21,23 @@ export const DETAIL_FIELDS = [
   { key: 'idNumber', label: f.idNumber, value: (d) => (d.idNumberLast4 ? `••••••••${d.idNumberLast4}` : '—') },
 ];
 
+/** Thông tin đọc từ CCCD (request.ekyc) hiển thị cho Admin */
+export const EKYC_FIELDS = [
+  ['idNumberLast4', (v) => (v ? `••••••••${v}` : '—'), 'idNumber'],
+  ['fullName'],
+  ['dateOfBirth'],
+  ['gender'],
+  ['placeOfResidence'],
+  ['placeOfOrigin'],
+  ['expiryDate'],
+  ['issueDate'],
+  ['issuedBy'],
+];
+
 /** Danh sách lựa chọn "Trường / giấy tờ cần sửa" cho một hồ sơ */
 export const flagOptions = (detail) => [
   ...DETAIL_FIELDS.map((field) => ({ key: field.key, label: field.label })),
+  { key: 'ekyc', label: f.ekyc },
   ...detail.documents.map((doc) => ({ key: `documents.${doc.key}`, label: doc.label })),
 ];
 

@@ -1,4 +1,4 @@
-import { FLAGGABLE_FIELDS, VERIFICATION_REQUIREMENTS } from '../../config/verification.js';
+import { FLAGGABLE_FIELDS, LEGACY_DOCUMENT_LABELS, VERIFICATION_REQUIREMENTS } from '../../config/verification.js';
 import { fullAddress, getCatalogLookup } from '../../services/catalogLookup.js';
 import ApiError from '../../utils/ApiError.js';
 import { EMPLOYER_TYPE_TO_API, REQUEST_STATUS_TO_API, REQUEST_STATUS_TO_DB } from '../../utils/enums.js';
@@ -44,7 +44,7 @@ const documentsList = (request) => {
   const byKey = new Map(request.documents.map((d) => [d.documentKey, d.file]));
   const extra = request.documents
     .filter((d) => !required.some((r) => r.key === d.documentKey))
-    .map((d) => ({ key: d.documentKey, label: d.documentKey }));
+    .map((d) => ({ key: d.documentKey, label: LEGACY_DOCUMENT_LABELS[d.documentKey] ?? d.documentKey }));
   return [...required, ...extra].map(({ key, label }) => ({ key, label, file: presentFile(byKey.get(key) ?? null) }));
 };
 
