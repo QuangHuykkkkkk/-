@@ -15,6 +15,7 @@ const t = vi.auth.login;
 /** Câu ngữ cảnh phía trên form, dựa vào trang người dùng định vào. */
 const contextMessage = (next) => {
   if (!next) return '';
+  if (next.includes('bao-cao=')) return vi.reports.loginContext;
   if (next.startsWith('/sinh-vien')) return t.context.student;
   if (next.startsWith('/ntd')) return t.context.employer;
   if (next.startsWith('/admin')) return t.context.admin;

@@ -1,16 +1,15 @@
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import vi from '../../i18n/vi';
 import { daysUntil, formatDate, formatSalary } from '../../utils/format';
 import { summarizeSchedule } from '../../utils/jobText';
 import { useCatalog } from '../catalog/catalogCache';
 import useLocationLabel from '../catalog/useLocationLabel';
-import AppModal from '../common/AppModal';
 import VerifiedBadge from '../common/VerifiedBadge';
 import WeekGrid from '../common/WeekGrid';
 import { getApplyEligibility } from '../../api/applicationsApi';
 import useFetch from '../../hooks/useFetch';
 import useStudent from '../../hooks/useStudent';
+import ReportButton from '../reports/ReportButton';
 import JobActions from './JobActions';
 import RichText, { Highlighted } from './RichText';
 import './JobDetailView.css';
@@ -56,7 +55,6 @@ function Section({ id, title, children }) {
  * @param {string[]} [props.highlight]   Từ khoá cần tô vàng (Admin)
  */
 export default function JobDetailView({ job, employer, mode = 'public', highlight = [] }) {
-  const [reportOpen, setReportOpen] = useState(false);
   const isPublic = mode === 'public';
   // Sinh viên xem trang công khai: kiểm tra điều kiện ứng tuyển MỘT lần (dùng cho thẻ phải và thanh đáy)
   const { isStudent } = useStudent();
@@ -283,31 +281,17 @@ export default function JobDetailView({ job, employer, mode = 'public', highligh
             </div>
 
             {isPublic && (
-              <button type="button" className="btn btn-link btn-sm text-danger px-0" onClick={() => setReportOpen(true)}>
-                <i className="bi bi-flag me-1" aria-hidden="true" />
-                {t.report}
-              </button>
+              <ReportButton
+                target={{ type: 'job_post', id: job.id, title: job.title, employerName: employer?.name }}
+                employerId={employer?.id}
+                label={t.report}
+              />
             )}
           </div>
         </aside>
       </div>
 
       {isPublic && <JobActions job={job} variant="bar" eligibility={eligibility} />}
-
-      {isPublic && (
-        <AppModal
-          show={reportOpen}
-          title={t.reportTitle}
-          onHide={() => setReportOpen(false)}
-          footer={
-            <button type="button" className="btn btn-secondary" onClick={() => setReportOpen(false)}>
-              {vi.common.close}
-            </button>
-          }
-        >
-          <p className="mb-0">{t.reportSoon}</p>
-        </AppModal>
-      )}
     </article>
   );
 }

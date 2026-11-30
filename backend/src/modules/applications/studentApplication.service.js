@@ -16,7 +16,7 @@ import {
   progressOf,
 } from './application.presenter.js';
 import * as repo from './application.repository.js';
-import { presentOffer, presentStudentInterview } from './hiring.js';
+import { auditApplication, presentOffer, presentStudentInterview } from './hiring.js';
 import { createOutbox } from '../../services/notifier.js';
 
 /** Thẻ tóm tắt đề nghị trong chi tiết đơn (thay khối giữ chỗ OfferSummary của Đợt 2) */
@@ -105,14 +105,15 @@ const loadApplication = async (profile, idParam) => {
   return application;
 };
 
-const presentHistory = (h) => ({
+/** Lý do từ chối chỉ trả về khi NTD đồng ý chia sẻ */
+const presentHistory = (application) => (h) => ({
   id: h.id,
   fromStatus: h.fromStatus ? applicationStatusToApi(h.fromStatus) : null,
   toStatus: applicationStatusToApi(h.toStatus),
   /** student | employer | system — frontend hiển thị "Bạn" khi actor = student */
   actor: h.actorRole,
   actorName: h.actorName,
-  reason: h.note,
+  reason: h.toStatus === 'REJECTED' && !application.rejectionReasonShared ? null : h.note,
   createdAt: h.createdAt,
 });
 
@@ -146,8 +147,8 @@ export const detail = async (user, idParam) => {
       appliedAt: a.appliedAt,
       statusChangedAt: a.statusChangedAt,
       coverMessage: a.coverLetter ?? '',
-      matchScore: a.matchScore === null ? null : Number(a.matchScore),
-      matchDetail: a.matchDetail ?? null,
+      matchScore: !profile.isDiscoverable || a.matchScore === null ? null : Number(a.matchScore),
+      matchDetail: profile.isDiscoverable ? (a.matchDetail ?? null) : null,
       withdrawnAt: a.withdrawnAt,
       withdrawReason: a.withdrawReason,
       rejectionReasonShared: a.rejectionReasonShared,
@@ -182,7 +183,7 @@ export const detail = async (user, idParam) => {
       ...(a.profileSnapshot ?? {}),
       cv: a.profileSnapshot?.cv ?? (a.cv ? { id: a.cv.id, title: a.cv.title, fileId: a.cv.fileId } : null),
     },
-    history: a.histories.map(presentHistory),
+    history: a.histories.map(presentHistory(a)),
     progress,
     /** Thẻ lịch rút gọn (thay khối giữ chỗ InterviewSummary của Đợt 2) — cùng định dạng GET /student/interviews */
     interview: interview ? presentStudentInterview(interview) : null,
@@ -265,6 +266,7 @@ export const withdraw = async (user, idParam, body) => {
     await tx.applicationHistory.create({
       data: { applicationId: a.id, fromStatus: a.status, toStatus: 'WITHDRAWN', note: reasonText, changedById: user.id, actorRole: 'student', actorName: fullName, createdAt: now },
     });
+    await auditApplication(tx, a, 'application.withdrawn', { from: a.status, to: 'WITHDRAWN', metadata: { reason: reasonText } });
     await outbox.notify(tx, {
       userId: a.jobPost.employerProfile.userId,
       type: 'application.withdrawn',

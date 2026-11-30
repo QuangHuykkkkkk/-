@@ -5,6 +5,7 @@ import swaggerUi from 'swagger-ui-express';
 import { swaggerSpec } from './config/swagger.js';
 import path from 'node:path';
 import { PUBLIC_DIR, UPLOAD_ROOT } from './config/uploads.js';
+import { requestContext } from './services/requestContext.js';
 import { errorHandler, notFound } from './middlewares/error.middleware.js';
 import { applyRouter, studentApplicationRouter } from './modules/applications/application.routes.js';
 import authRoutes from './modules/auth/auth.routes.js';
@@ -21,6 +22,10 @@ import dashboardRoutes from './modules/dashboard/dashboard.routes.js';
 import interviewRoutes from './modules/interviews/interview.routes.js';
 import notificationRoutes, { devEmailRouter } from './modules/notifications/notification.routes.js';
 import offerRoutes from './modules/offers/offer.routes.js';
+import auditRoutes from './modules/audit/audit.routes.js';
+import reportRoutes from './modules/reports/report.routes.js';
+import statsRoutes from './modules/stats/stats.routes.js';
+import userRoutes from './modules/users/user.routes.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -35,6 +40,8 @@ app.use(cors({ origin: allowedOrigins, credentials: true }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
+// IP, trình duyệt, người dùng của request (nhật ký hoạt động, phiên đăng nhập)
+app.use(requestContext);
 
 // Kiểm tra server đang hoạt động
 app.get('/api/v1/health', (req, res) => {
@@ -75,6 +82,13 @@ app.use('/api/v1', interviewRoutes);
 app.use('/api/v1', offerRoutes);
 app.use('/api/v1', dashboardRoutes);
 app.use('/api/v1', notificationRoutes);
+
+// Đợt 4 + 5 — báo cáo vi phạm, người dùng, nhật ký, tổng quan Admin, thống kê, tài khoản của tôi
+app.use('/api/v1', reportRoutes);
+app.use('/api/v1', userRoutes);
+app.use('/api/v1', statsRoutes);
+app.use('/api/v1/admin/audit-logs', auditRoutes);
+
 // Xem trước mẫu email (trang /kitchen-sink/email của frontend) — chỉ ngoài production
 if (process.env.NODE_ENV !== 'production') app.use('/api/v1/dev', devEmailRouter);
 

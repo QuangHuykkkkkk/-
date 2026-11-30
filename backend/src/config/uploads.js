@@ -17,6 +17,7 @@ export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 /**
  * purpose (API) → quy tắc. roles: vai trò được tải loại tệp này (không khai báo = mọi người dùng đã đăng nhập).
  *  - avatar (Đợt 2): ảnh đại diện sinh viên, công khai
+ *  - report_evidence (Đợt 4): bằng chứng báo cáo vi phạm, riêng tư (chỉ người gửi và Admin xem)
  *  - cv (Đợt 2): CV sinh viên, chỉ PDF, riêng tư
  */
 export const UPLOAD_RULES = Object.freeze({
@@ -27,6 +28,12 @@ export const UPLOAD_RULES = Object.freeze({
     mimeTypes: ['application/pdf', 'image/jpeg', 'image/png'],
   },
   avatar: { db: 'AVATAR', visibility: PUBLIC_DIR, mimeTypes: ['image/jpeg', 'image/png', 'image/webp'], roles: ['student'] },
+  report_evidence: {
+    db: 'REPORT_EVIDENCE',
+    visibility: PRIVATE_DIR,
+    mimeTypes: ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'],
+    roles: ['student', 'employer'],
+  },
   cv: { db: 'CV', visibility: PRIVATE_DIR, mimeTypes: ['application/pdf'], roles: ['student'] },
 });
 

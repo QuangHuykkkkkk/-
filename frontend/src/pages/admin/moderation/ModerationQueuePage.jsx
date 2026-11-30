@@ -10,6 +10,7 @@ import useFetch from '../../../hooks/useFetch';
 import useMediaQuery from '../../../hooks/useMediaQuery';
 import useToast from '../../../hooks/useToast';
 import vi from '../../../i18n/vi';
+import { refreshQueueCounts } from '../../../utils/queueCounts';
 import ModerationDecisionPanel from './ModerationDecisionPanel';
 import ModerationDetail from './ModerationDetail';
 import ModerationList from './ModerationList';
@@ -104,6 +105,7 @@ export default function ModerationQueuePage() {
         await decideModerationJob(current.id, payload);
         setHiddenIds((ids) => ids.filter((hid) => hid !== current.id));
         list.reload();
+        refreshQueueCounts();
       },
       (error) => {
         setHiddenIds((ids) => ids.filter((hid) => hid !== current.id));

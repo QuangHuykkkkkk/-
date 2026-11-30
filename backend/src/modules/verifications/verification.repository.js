@@ -1,4 +1,5 @@
 import prisma from '../../config/prisma.js';
+import { statusChange, writeAudit } from '../../services/audit.js';
 import { createOutbox } from '../../services/notifier.js';
 import { requestInclude } from '../employers/employer.repository.js';
 
@@ -46,6 +47,16 @@ export const decide = async ({ requestId, requestData, profileId, profileData, n
     });
     if (!count) return false;
     await tx.employerProfile.update({ where: { id: profileId }, data: { ...profileData, version: { increment: 1 } } });
+    const request = await tx.employerVerificationRequest.findUnique({
+      where: { id: requestId },
+      select: { companyName: true, status: true, decisionReason: true, attempt: true },
+    });
+    await writeAudit(tx, {
+      action: notification.type,
+      entity: { type: 'verification', id: requestId, label: request.companyName },
+      changes: [statusChange('verification', 'PENDING', request.status)],
+      metadata: { reason: request.decisionReason, attempt: request.attempt },
+    });
     await outbox.notify(tx, notification);
     return true;
   });

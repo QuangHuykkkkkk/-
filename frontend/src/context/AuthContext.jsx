@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import * as authApi from '../api/authApi';
-import { setAccessToken, setSessionExpiredHandler } from '../api/client';
+import { setAccessToken, setAccountLockedHandler, setSessionExpiredHandler } from '../api/client';
 import SplashScreen from '../components/common/SplashScreen';
 import { AuthContext } from './auth-context';
 
@@ -41,6 +41,8 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     // Refresh thất bại → xoá phiên; RequireAuth sẽ chuyển trang cần quyền về /dang-nhap
     setSessionExpiredHandler(clearSession);
+    // Bị khoá khi đang dùng → RequireAuth chuyển sang trang "Tài khoản bị khoá" kèm lý do
+    setAccountLockedHandler((lockReason) => setUser((current) => current && { ...current, status: 'locked', lockReason }));
 
     let cancelled = false;
     authApi
@@ -57,6 +59,7 @@ export function AuthProvider({ children }) {
     return () => {
       cancelled = true;
       setSessionExpiredHandler(null);
+      setAccountLockedHandler(null);
     };
   }, [clearSession]);
 

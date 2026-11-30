@@ -123,12 +123,28 @@ import * as controller from './student.controller.js';
  *     responses: { 200: { description: Hồ sơ sau khi lưu } }
  *
  * /student/privacy:
+ *   get:
+ *     tags: [Student - Profile]
+ *     summary: Cài đặt quyền riêng tư
+ *     security: [{ bearerAuth: [] }]
+ *     responses:
+ *       200: { content: { application/json: { example: { success: true, data: { contactSharePolicy: on_interview, isDiscoverable: true, changeNotice: "Các NTD đã nhận đơn của bạn trước đó có thể đã thấy liên hệ. Thay đổi áp dụng cho đơn mới và đơn chưa được NTD mở." } } } } }
  *   patch:
  *     tags: [Student - Profile]
- *     summary: Khi nào NTD thấy SĐT/email — áp dụng cho đơn nộp sau này
+ *     summary: Đổi cài đặt quyền riêng tư (gửi một hoặc cả hai trường)
+ *     description: "contactSharePolicy áp dụng cho đơn mới và đơn NTD chưa mở. isDiscoverable=false → không hiện điểm phù hợp ở mọi nơi. Trả về hồ sơ đầy đủ kèm các trường quyền riêng tư."
  *     security: [{ bearerAuth: [] }]
- *     requestBody: { content: { application/json: { example: { contactSharePolicy: on_apply } } } }
- *     responses: { 200: { description: Hồ sơ sau khi lưu } }
+ *     requestBody: { content: { application/json: { example: { contactSharePolicy: on_interview, isDiscoverable: false } } } }
+ *     responses: { 200: { description: Hồ sơ + quyền riêng tư sau khi lưu }, 422: { description: VALIDATION_ERROR } }
+ *
+ * /student/profile-views:
+ *   get:
+ *     tags: [Student - Profile]
+ *     summary: Ai xem hồ sơ của tôi (NTD mở hồ sơ hoặc CV)
+ *     security: [{ bearerAuth: [] }]
+ *     parameters: [{ in: query, name: page, schema: { type: integer } }]
+ *     responses:
+ *       200: { content: { application/json: { example: { success: true, data: { items: [{ id: 3, employer: { name: "Trà Sữa Mây", slug: tra-sua-may-4 }, job: { title: "Phục vụ ca tối" }, applicationId: 15, viewedAt: "2026-11-30T01:45:00.000Z", what: cv }], total: 1, page: 1, pageSize: 20 } } } } }
  *
  * /student/availability:
  *   get:
@@ -226,7 +242,9 @@ router.post('/cvs/:id/archive', controller.archiveCv);
 router.post('/cvs/:id/restore', controller.restoreCv);
 
 router.put('/preferences', controller.updatePreferences);
+router.get('/privacy', controller.getPrivacy);
 router.patch('/privacy', controller.updatePrivacy);
+router.get('/profile-views', controller.listProfileViews);
 
 router.get('/availability', controller.getAvailability);
 router.put('/availability', controller.replaceAvailability);

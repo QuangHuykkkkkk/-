@@ -19,6 +19,8 @@ const HISTORY_ICONS = {
   hide: 'bi-eye-slash text-danger',
   unhide: 'bi-eye text-success',
   withdraw: 'bi-arrow-counterclockwise',
+  lock_hide: 'bi-lock text-danger',
+  unlock_resubmit: 'bi-unlock',
 };
 
 /**

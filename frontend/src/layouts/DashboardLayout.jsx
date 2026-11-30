@@ -2,13 +2,18 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { STORAGE_KEYS } from '../config';
 import useMediaQuery from '../hooks/useMediaQuery';
+import usePolling from '../hooks/usePolling';
 import useTooltip from '../hooks/useTooltip';
 import vi from '../i18n/vi';
 import { disposeOverlay, Offcanvas } from '../utils/bootstrap';
+import { refreshQueueCounts, useQueueCounts } from '../utils/queueCounts';
 import Brand from './Brand';
 import NotificationBell from '../components/notifications/NotificationBell';
 import UserMenu from './UserMenu';
 import './DashboardLayout.css';
+
+/** Badge Admin tự cập nhật mỗi phút khi tab đang hiển thị */
+const COUNTS_MS = 60_000;
 
 const readCollapsed = () => {
   try {
@@ -42,11 +47,22 @@ function SidebarItem({ item, showTooltip }) {
  * < 992px: sidebar ẩn, mở bằng nút ☰ dạng Offcanvas (offcanvas-lg).
  *
  * @param {object} props
- * @param {{ to: string, label: string, icon: string, end?: boolean, badge?: number }[]} props.menu
+ * @param {{ to: string, label: string, icon: string, end?: boolean, badgeKey?: string }[]} props.menu
  * @param {string} props.areaTitle  Tên khu vực (mục đầu breadcrumb)
  * @param {string} props.homePath   Trang chủ khu vực
  */
-export default function DashboardLayout({ menu, areaTitle, homePath }) {
+export default function DashboardLayout({ menu: baseMenu, areaTitle, homePath }) {
+  const isAdmin = homePath === '/admin';
+  const counts = useQueueCounts();
+  useEffect(() => {
+    if (isAdmin) refreshQueueCounts();
+  }, [isAdmin]);
+  usePolling(refreshQueueCounts, COUNTS_MS, isAdmin);
+  const menu = useMemo(
+    () => baseMenu.map((item) => (item.badgeKey ? { ...item, badge: counts?.[item.badgeKey] ?? 0 } : item)),
+    [baseMenu, counts],
+  );
+
   const location = useLocation();
   const isDesktop = useMediaQuery('(min-width: 992px)');
   const [collapsed, setCollapsed] = useState(readCollapsed);
@@ -161,8 +177,8 @@ export default function DashboardLayout({ menu, areaTitle, homePath }) {
           <NotificationBell />
           <UserMenu
             items={[
-              { to: `${homePath}/tai-khoan`, label: vi.dashboard.account, icon: 'bi-person-gear' },
-              ...(homePath === '/ntd' ? [{ to: '/ntd/cai-dat/thong-bao', label: vi.notificationSettings.title, icon: 'bi-bell' }] : []),
+              { to: isAdmin ? '/admin/tai-khoan' : '/ntd/cai-dat', label: vi.dashboard.account, icon: 'bi-person-gear' },
+              ...(isAdmin ? [] : [{ to: '/ntd/cai-dat/thong-bao', label: vi.notificationSettings.title, icon: 'bi-bell' }]),
             ]}
           />
         </header>

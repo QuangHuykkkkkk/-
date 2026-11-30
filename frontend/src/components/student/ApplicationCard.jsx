@@ -1,8 +1,10 @@
 import { Link } from 'react-router-dom';
 import vi from '../../i18n/vi';
 import { formatDate, formatDateTime, getInitials, timeAgo } from '../../utils/format';
+import MoreMenu from '../common/MoreMenu';
 import StatusBadge from '../common/StatusBadge';
 import VerifiedBadge from '../common/VerifiedBadge';
+import ReportButton from '../reports/ReportButton';
 import { ProgressDots } from './ApplicationProgress';
 import '../../pages/student/Student.css';
 
@@ -58,6 +60,14 @@ export default function ApplicationCard({ item, headingLevel = 'h2' }) {
             <ProgressDots progress={item.progress} />
           </div>
         </div>
+        <MoreMenu label={vi.reports.moreActions(item.job.title)} className="z-2">
+          <ReportButton
+            target={{ type: 'job_post', id: item.job.id, title: item.job.title, employerName: item.employer.name }}
+            employerId={item.employer.id}
+            label={vi.reports.report}
+            className="dropdown-item"
+          />
+        </MoreMenu>
       </div>
     </article>
   );

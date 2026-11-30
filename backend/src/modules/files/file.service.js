@@ -93,12 +93,12 @@ export const upload = async ({ user, file, purpose }) => {
 
 const sign = (id, expires) => hashToken(`file-view:${id}:${expires}`);
 
-/** NTD được xem CV đính kèm đơn ứng tuyển vào tin của mình (Đợt 3) */
-const employerCanViewCv = async (user, file, applicationId) => {
-  if (user.role !== 'employer' || !applicationId || file.purpose !== 'CV') return false;
+/** Đơn ứng tuyển cho phép NTD xem CV này (CV đính kèm đơn vào tin của mình — Đợt 3); null = không được xem */
+const cvApplicationOf = async (user, file, applicationId) => {
+  if (user.role !== 'employer' || !applicationId || file.purpose !== 'CV') return null;
   const application = await fileRepository.findApplicationForEmployer(applicationId, user.id);
-  if (!application) return false;
-  return application.cv?.fileId === file.id || application.profileSnapshot?.cv?.fileId === file.id;
+  if (!application) return null;
+  return application.cv?.fileId === file.id || application.profileSnapshot?.cv?.fileId === file.id ? application : null;
 };
 
 /**
@@ -108,8 +108,10 @@ const employerCanViewCv = async (user, file, applicationId) => {
 export const createViewUrl = async ({ user, id, ip, applicationId = null }) => {
   const file = await fileRepository.findFileById(id);
   if (!file) throw notFound('Không tìm thấy tệp');
-  if (user.role !== 'admin' && file.ownerId !== user.id && !(await employerCanViewCv(user, file, applicationId))) {
-    throw new ApiError(403, 'FORBIDDEN', 'Bạn không có quyền xem tệp này');
+  if (user.role !== 'admin' && file.ownerId !== user.id) {
+    const application = await cvApplicationOf(user, file, applicationId);
+    if (!application) throw new ApiError(403, 'FORBIDDEN', 'Bạn không có quyền xem tệp này');
+    await fileRepository.logCvView(application);
   }
   await fileRepository.logView({ fileId: file.id, userId: user.id, ip: ip?.slice(0, 64) ?? null });
 

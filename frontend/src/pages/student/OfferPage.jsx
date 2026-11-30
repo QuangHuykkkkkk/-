@@ -3,7 +3,9 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { acceptOffer, declineOffer, getStudentOffer } from '../../api/offersApi';
 import AppModal from '../../components/common/AppModal';
 import EmptyState from '../../components/common/EmptyState';
+import MoreMenu from '../../components/common/MoreMenu';
 import OfferLetter from '../../components/offers/OfferLetter';
+import ReportButton from '../../components/reports/ReportButton';
 import useDocumentTitle from '../../hooks/useDocumentTitle';
 import useFetch from '../../hooks/useFetch';
 import useNow from '../../hooks/useNow';
@@ -157,12 +159,22 @@ export default function OfferPage() {
 
   return (
     <div className={`student-page-narrow offer-page ${open ? 'student-sticky-bar-page' : ''}`}>
-      <nav aria-label={vi.common.breadcrumb} className="mb-3">
-        <Link to={`/sinh-vien/don-ung-tuyen/${letter.applicationId}`} className="small">
-          <i className="bi bi-arrow-left me-1" aria-hidden="true" />
-          {t.backToApplication}
-        </Link>
-      </nav>
+      <div className="d-flex align-items-center mb-3">
+        <nav aria-label={vi.common.breadcrumb} className="me-auto">
+          <Link to={`/sinh-vien/don-ung-tuyen/${letter.applicationId}`} className="small">
+            <i className="bi bi-arrow-left me-1" aria-hidden="true" />
+            {t.backToApplication}
+          </Link>
+        </nav>
+        <MoreMenu label={vi.reports.moreActions(letter.job.title)}>
+          <ReportButton
+            target={{ type: 'job_post', id: letter.job.id, title: letter.job.title, employerName: letter.employer.name }}
+            employerId={letter.employer.id}
+            label={vi.reports.report}
+            className="dropdown-item"
+          />
+        </MoreMenu>
+      </div>
 
       {open && (
         <div className={`alert ${soon ? 'alert-warning' : 'alert-primary'} d-flex flex-wrap align-items-center gap-2 offer-countdown`} role="status" aria-live="polite">

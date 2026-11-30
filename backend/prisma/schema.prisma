@@ -121,6 +121,8 @@ enum FilePurpose {
   AVATAR
   /// CV sinh viên (PDF, riêng tư)
   CV
+  /// Bằng chứng kèm báo cáo vi phạm (riêng tư, chỉ người gửi và Admin xem)
+  REPORT_EVIDENCE
 }
 
 /// Khi nào NTD thấy SĐT/email của sinh viên. API: on_apply | on_interview
@@ -205,11 +207,27 @@ enum ReportReason {
   OTHER
 }
 
+/// API: pending | reviewing | resolved (REJECTED: giá trị cũ, hiển thị như resolved + no_violation)
 enum ReportStatus {
   PENDING
   REVIEWING
   RESOLVED
   REJECTED
+}
+
+/// Kết luận báo cáo. API: no_violation | warning | request_changes | job_hidden | account_locked
+enum ReportResolution {
+  NO_VIOLATION
+  WARNING
+  REQUEST_CHANGES
+  JOB_HIDDEN
+  ACCOUNT_LOCKED
+}
+
+/// Loại lượt xem hồ sơ sinh viên của NTD. API: profile | cv
+enum ProfileViewKind {
+  PROFILE
+  CV
 }
 
 // ======================= USERS & ROLES =======================
@@ -261,6 +279,10 @@ model User {
   applicationChanges           ApplicationHistory[]          @relation("ApplicationHistoryActor")
   submittedReports             Report[]                      @relation("ReportReporter")
   handledReports               Report[]                      @relation("ReportHandler")
+  reportActions                ReportAction[]
+  statusHistory                AccountStatusHistory[]        @relation("StatusHistoryUser")
+  statusChangesMade            AccountStatusHistory[]        @relation("StatusHistoryActor")
+  auditLogs                    AuditLog[]
 
   @@index([roleId])
   @@index([status])
@@ -292,18 +314,25 @@ model EmailVerificationOtp {
 
 /// Refresh token (lưu dạng băm) — đặt trong cookie httpOnly, xoay vòng mỗi lần làm mới
 model RefreshToken {
-  id        Int       @id @default(autoincrement())
-  userId    Int       @map("user_id")
-  tokenHash String    @unique @map("token_hash") @db.Char(64)
+  id               Int       @id @default(autoincrement())
+  userId           Int       @map("user_id")
+  tokenHash        String    @unique @map("token_hash") @db.Char(64)
+  /// Mã phiên đăng nhập (UUID), GIỮ NGUYÊN khi xoay vòng token; access token mang cùng mã (claim sid)
+  sessionId        String?   @map("session_id") @db.Char(36)
+  /// Thời điểm đăng nhập của phiên (created_at = lần làm mới gần nhất)
+  sessionStartedAt DateTime? @map("session_started_at")
+  userAgent        String?   @map("user_agent") @db.VarChar(255)
+  ip               String?   @db.VarChar(64)
   /// true = "Ghi nhớ đăng nhập" (cookie lưu lâu dài)
-  remember  Boolean   @default(false)
-  expiresAt DateTime  @map("expires_at")
-  revokedAt DateTime? @map("revoked_at")
-  createdAt DateTime  @default(now()) @map("created_at")
+  remember         Boolean   @default(false)
+  expiresAt        DateTime  @map("expires_at")
+  revokedAt        DateTime? @map("revoked_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+  @@index([sessionId])
   @@index([expiresAt])
   @@map("refresh_tokens")
 }
@@ -434,6 +463,8 @@ model ReportReasonType {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
+  reports Report[]
+
   @@map("report_reasons")
 }
 
@@ -458,6 +489,7 @@ model FileUpload {
   verificationDocuments EmployerVerificationDocument[]
   studentAvatars        StudentProfile[]
   studentCvs            StudentCv[]
+  reportEvidences       ReportEvidence[]
 
   @@index([ownerId, purpose])
   @@map("files")
@@ -499,6 +531,8 @@ model StudentProfile {
   /// LinkedIn, portfolio…
   onlineProfileUrl      String?            @map("online_profile_url") @db.VarChar(500)
   contactSharePolicy    ContactSharePolicy @default(ON_INTERVIEW) @map("contact_share_policy")
+  /// Cho phép dùng hồ sơ để tính điểm phù hợp (tắt: không hiện điểm ở mọi nơi)
+  isDiscoverable        Boolean            @default(true) @map("is_discoverable")
   /// Lần cuối lưu lịch rảnh (nhắc kiểm tra lại theo học kỳ)
   availabilityUpdatedAt DateTime?          @map("availability_updated_at")
   version               Int                @default(1)
@@ -516,6 +550,7 @@ model StudentProfile {
   savedJobs           SavedJob[]
   applications        Application[]
   matchScores         JobMatchScore[]
+  profileViews        ProfileView[]
 
   @@index([school])
   @@map("student_profiles")
@@ -669,6 +704,7 @@ model EmployerProfile {
   verificationRequests EmployerVerificationRequest[]
   jobPosts             JobPost[]
   reports              Report[]
+  profileViews         ProfileView[]
 
   @@index([verificationStatus])
   @@index([industryId])
@@ -840,6 +876,7 @@ model JobPostRevision {
 
 /// Lịch sử kiểm duyệt / thao tác trên tin.
 /// action: submit | submit_revision | withdraw | approve | request_changes | reject | hide | unhide
+///         | lock_hide (ẩn do khoá tài khoản NTD) | unlock_resubmit (mở khoá, NTD cần gửi duyệt lại)
 model JobModerationLog {
   id        Int      @id @default(autoincrement())
   jobPostId Int      @map("job_post_id")
@@ -978,6 +1015,7 @@ model Application {
   histories      ApplicationHistory[]
   interviews     Interview[]
   offers         JobOffer[]
+  profileViews   ProfileView[]
 
   @@unique([jobPostId, studentProfileId, activeSlot])
   @@unique([studentProfileId, idempotencyKey])
@@ -1186,32 +1224,163 @@ model IdempotencyRecord {
 
 // ======================= REPORTS =======================
 
+/// Báo cáo vi phạm (Đợt 4). handled_by = Admin nhận xử lý (và kết luận).
 model Report {
-  id                Int              @id @default(autoincrement())
-  reporterId        Int              @map("reporter_id")
-  targetType        ReportTargetType @map("target_type")
-  jobPostId         Int?             @map("job_post_id")
-  employerProfileId Int?             @map("employer_profile_id")
-  reason            ReportReason
-  description       String?          @db.Text
-  evidenceUrl       String?          @map("evidence_url") @db.VarChar(500)
-  status            ReportStatus     @default(PENDING)
-  handledById       Int?             @map("handled_by_id")
-  handledAt         DateTime?        @map("handled_at")
-  resolutionNote    String?          @map("resolution_note") @db.VarChar(1000)
-  createdAt         DateTime         @default(now()) @map("created_at")
-  updatedAt         DateTime         @updatedAt @map("updated_at")
+  id                Int               @id @default(autoincrement())
+  reporterId        Int               @map("reporter_id")
+  targetType        ReportTargetType  @map("target_type")
+  jobPostId         Int?              @map("job_post_id")
+  /// NTD bị báo cáo (báo cáo tin: chủ của tin)
+  employerProfileId Int?              @map("employer_profile_id")
+  /// Tên đối tượng tại lúc báo cáo
+  targetLabel       String            @default("") @map("target_label") @db.VarChar(300)
+  /// Lý do trong danh mục report_reasons
+  reasonId          Int?              @map("reason_id")
+  /// Mức nghiêm trọng 1–3 tại lúc báo cáo (sắp xếp hàng đợi)
+  severity          Int               @default(1) @db.TinyInt
+  /// (cũ, không dùng) thay bằng reason_id
+  reason            ReportReason?
+  description       String?           @db.Text
+  /// (cũ, không dùng) thay bằng report_evidences
+  evidenceUrl       String?           @map("evidence_url") @db.VarChar(500)
+  status            ReportStatus      @default(PENDING)
+  /// '<người báo cáo>:<loại>:<id>' khi báo cáo còn mở, NULL khi đã kết luận (mỗi người chỉ có 1 báo cáo mở / đối tượng)
+  openKey           String?           @unique @map("open_key") @db.VarChar(60)
+  handledById       Int?              @map("handled_by_id")
+  assignedAt        DateTime?         @map("assigned_at")
+  resolution        ReportResolution?
+  /// Thời điểm kết luận
+  handledAt         DateTime?         @map("handled_at")
+  resolutionNote    String?           @map("resolution_note") @db.VarChar(1000)
+  createdAt         DateTime          @default(now()) @map("created_at")
+  updatedAt         DateTime          @updatedAt @map("updated_at")
 
-  reporter        User             @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
-  handledBy       User?            @relation("ReportHandler", fields: [handledById], references: [id], onDelete: SetNull)
-  jobPost         JobPost?         @relation(fields: [jobPostId], references: [id], onDelete: SetNull)
-  employerProfile EmployerProfile? @relation(fields: [employerProfileId], references: [id], onDelete: SetNull)
+  reporter        User                   @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  handledBy       User?                  @relation("ReportHandler", fields: [handledById], references: [id], onDelete: SetNull)
+  jobPost         JobPost?               @relation(fields: [jobPostId], references: [id], onDelete: SetNull)
+  employerProfile EmployerProfile?       @relation(fields: [employerProfileId], references: [id], onDelete: SetNull)
+  reasonType      ReportReasonType?      @relation(fields: [reasonId], references: [id], onDelete: Restrict)
+  evidences       ReportEvidence[]
+  actions         ReportAction[]
+  statusChanges   AccountStatusHistory[]
 
   @@index([status, createdAt])
+  @@index([status, severity, createdAt])
   @@index([targetType])
   @@index([jobPostId])
   @@index([employerProfileId])
-  @@index([reporterId])
+  @@index([reporterId, createdAt])
   @@index([handledById])
+  @@index([reasonId])
   @@map("reports")
+}
+
+model ReportEvidence {
+  reportId Int @map("report_id")
+  fileId   Int @map("file_id")
+
+  report Report     @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  file   FileUpload @relation(fields: [fileId], references: [id], onDelete: Restrict)
+
+  @@id([reportId, fileId])
+  @@index([fileId])
+  @@map("report_evidences")
+}
+
+/// Lịch sử xử lý báo cáo. action_type: submitted | assigned | note | resolved
+model ReportAction {
+  id         Int               @id @default(autoincrement())
+  reportId   Int               @map("report_id")
+  actionType String            @map("action_type") @db.VarChar(30)
+  actorId    Int?              @map("actor_id")
+  actorName  String            @map("actor_name") @db.VarChar(200)
+  note       String?           @db.VarChar(1000)
+  resolution ReportResolution?
+  createdAt  DateTime          @default(now()) @map("created_at")
+
+  report Report @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  actor  User?  @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([reportId, createdAt])
+  @@index([actorId])
+  @@map("report_actions")
+}
+
+// ======================= ACCOUNT STATUS & AUDIT =======================
+
+/// Lịch sử trạng thái tài khoản (ai, khi nào, vì sao). actor trống = hệ thống (xác thực OTP)
+model AccountStatusHistory {
+  id            Int         @id @default(autoincrement())
+  userId        Int         @map("user_id")
+  fromStatus    UserStatus? @map("from_status")
+  toStatus      UserStatus  @map("to_status")
+  /// Lý do nội bộ
+  reason        String?     @db.VarChar(1000)
+  /// Nội dung hiển thị cho người dùng
+  publicMessage String?     @map("public_message") @db.VarChar(255)
+  actorId       Int?        @map("actor_id")
+  actorName     String?     @map("actor_name") @db.VarChar(200)
+  reportId      Int?        @map("report_id")
+  createdAt     DateTime    @default(now()) @map("created_at")
+
+  user   User    @relation("StatusHistoryUser", fields: [userId], references: [id], onDelete: Cascade)
+  actor  User?   @relation("StatusHistoryActor", fields: [actorId], references: [id], onDelete: SetNull)
+  report Report? @relation(fields: [reportId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([toStatus, createdAt])
+  @@index([actorId])
+  @@index([reportId])
+  @@map("account_status_histories")
+}
+
+/// Nhật ký hoạt động: CHỈ GHI THÊM (không có API sửa / xoá).
+/// action dạng 'nhom.su_kien', xem config/audit.js. actor_role: admin | employer | student | system
+model AuditLog {
+  id          Int      @id @default(autoincrement())
+  occurredAt  DateTime @default(now()) @map("occurred_at")
+  actorId     Int?     @map("actor_id")
+  actorRole   String   @default("system") @map("actor_role") @db.VarChar(20)
+  actorName   String?  @map("actor_name") @db.VarChar(200)
+  action      String   @db.VarChar(60)
+  /// jobs | applications | interviews | offers | verifications | reports | accounts
+  groupKey    String   @map("group_key") @db.VarChar(30)
+  entityType  String   @map("entity_type") @db.VarChar(30)
+  entityId    Int      @map("entity_id")
+  entityLabel String   @default("") @map("entity_label") @db.VarChar(300)
+  /// Tóm tắt thay đổi, ví dụ "Trạng thái: Đang xem xét → Mời phỏng vấn"
+  summary     String   @default("") @db.VarChar(500)
+  /// [{ field, label, before, after }]
+  changes     Json?
+  /// Lý do, báo cáo liên quan…
+  metadata    Json?
+  ip          String?  @db.VarChar(64)
+  userAgent   String?  @map("user_agent") @db.VarChar(255)
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([occurredAt])
+  @@index([actorId, occurredAt])
+  @@index([groupKey, occurredAt])
+  @@index([entityType, entityId])
+  @@map("audit_logs")
+}
+
+/// Lượt NTD mở hồ sơ / CV của sinh viên ("Ai xem hồ sơ của tôi")
+model ProfileView {
+  id                Int             @id @default(autoincrement())
+  studentProfileId  Int             @map("student_profile_id")
+  employerProfileId Int             @map("employer_profile_id")
+  applicationId     Int             @map("application_id")
+  kind              ProfileViewKind
+  viewedAt          DateTime        @default(now()) @map("viewed_at")
+
+  studentProfile  StudentProfile  @relation(fields: [studentProfileId], references: [id], onDelete: Cascade)
+  employerProfile EmployerProfile @relation(fields: [employerProfileId], references: [id], onDelete: Cascade)
+  application     Application     @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([studentProfileId, viewedAt])
+  @@index([applicationId, kind, viewedAt])
+  @@index([employerProfileId])
+  @@map("profile_views")
 }

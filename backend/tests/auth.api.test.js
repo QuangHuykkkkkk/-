@@ -117,7 +117,7 @@ test('verify-email: sai → 400 OTP_INVALID {attemptsLeft}; đúng → 200 { acc
   assert.equal(ok.status, 200);
   assert.ok(ok.body.data.accessToken);
   assert.deepEqual(Object.keys(ok.body.data.user).sort(), [
-    'displayName', 'email', 'emailVerifiedAt', 'id', 'lockReason', 'role', 'status', 'unreadNotifications',
+    'displayName', 'email', 'emailVerifiedAt', 'employerProfileId', 'id', 'lockReason', 'role', 'status', 'unreadNotifications',
   ]);
   assert.equal(ok.body.data.user.role, 'student');
   assert.equal(ok.body.data.user.status, 'active');

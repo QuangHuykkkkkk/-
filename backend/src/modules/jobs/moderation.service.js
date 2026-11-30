@@ -1,4 +1,5 @@
 import { getCatalogLookup } from '../../services/catalogLookup.js';
+import { change } from '../../services/audit.js';
 import { createOutbox } from '../../services/notifier.js';
 import ApiError from '../../utils/ApiError.js';
 import { JOB_STATUS_TO_API } from '../../utils/enums.js';
@@ -6,6 +7,7 @@ import { notFound, parsePaging, toId, validationError } from '../../utils/http.j
 import { toSlug, trimOrNull } from '../../utils/text.js';
 import {
   changedFieldsOf,
+  changedValuesOf,
   contentToColumns,
   employerContext,
   isEmployerVerified,
@@ -15,6 +17,7 @@ import {
   rowToContent,
 } from './job.presenter.js';
 import * as repo from './job.repository.js';
+import { hideJob } from './takedown.js';
 import { blankContent, findSensitiveKeywords, isAbnormalSalary } from './job.validation.js';
 
 /**
@@ -158,6 +161,25 @@ export const detail = async (idParam) => {
 };
 
 const REVISION_ACTIONS = { approve: 'APPROVED', request_changes: 'CHANGES_REQUESTED', reject: 'REJECTED' };
+/** Nhãn trường nội dung tin trong nhật ký */
+const CONTENT_LABELS = {
+  title: 'Tiêu đề',
+  description: 'Mô tả',
+  requirements: 'Yêu cầu',
+  benefits: 'Quyền lợi',
+  industryId: 'Ngành',
+  jobTypeId: 'Loại hình',
+  salaryMin: 'Lương từ',
+  salaryMax: 'Lương đến',
+  salaryUnit: 'Đơn vị lương',
+  headcount: 'Số lượng cần tuyển',
+  applicationDeadline: 'Hạn nộp hồ sơ',
+  schedules: 'Khung giờ làm',
+  skills: 'Kỹ năng',
+  addressText: 'Địa điểm làm việc',
+  location: 'Khu vực',
+};
+
 const NEEDS_REASON = ['request_changes', 'reject', 'hide'];
 
 const NOTIFY_TITLE = {
@@ -204,6 +226,9 @@ export const decide = async (idParam, body = {}, admin) => {
   if (action === 'hide' && !['PUBLISHED', 'PAUSED'].includes(job.status)) {
     throw new ApiError(409, 'INVALID_STATUS', 'Chỉ ẩn được tin đang công khai');
   }
+  if (['approve', 'unhide'].includes(action) && job.employerProfile.user?.status === 'LOCKED') {
+    throw new ApiError(409, 'EMPLOYER_LOCKED', 'Tài khoản nhà tuyển dụng đang bị khoá, không thể hiển thị tin');
+  }
   if (action === 'unhide' && job.status !== 'HIDDEN') throw new ApiError(409, 'INVALID_STATUS', 'Tin không ở trạng thái bị ẩn');
 
   const lookup = await getCatalogLookup();
@@ -212,9 +237,20 @@ export const decide = async (idParam, body = {}, admin) => {
   const actorName = adminUser?.fullName || 'Quản trị viên';
   const now = new Date();
   const isNew = revision?.kind === 'NEW';
+  // Duyệt bản sửa: ghi trước / sau của từng mục thay đổi vào nhật ký
+  let changes = [];
+  if (action === 'approve' && !isNew) {
+    const before = resolveContent(rowToContent(job), employer, lookup);
+    const after = resolveContent(asContent(revision.data), employer, lookup);
+    changes = changedValuesOf(before, after).map((c) => change(c.field, CONTENT_LABELS[c.field] ?? c.field, c.before, c.after));
+  }
 
   const outbox = createOutbox();
   const ok = await repo.transaction(async (tx) => {
+    if (action === 'hide') {
+      await hideJob(tx, job, { admin: { id: admin.id, name: actorName }, reason, outbox, now });
+      return true;
+    }
     let data = {};
     if (REVISION_ACTIONS[action]) {
       const settled = await repo.settleRevision(tx, revision.id, {
@@ -231,12 +267,6 @@ export const decide = async (idParam, body = {}, admin) => {
       await repo.replaceSkillsAndSchedules(tx, job.id, { skills, schedules });
     } else if (action === 'request_changes' || action === 'reject') {
       data = isNew ? { status: action === 'reject' ? 'REJECTED' : 'CHANGES_REQUESTED' } : { workingCopy: revision.data };
-    } else if (action === 'hide') {
-      data = { status: 'HIDDEN' };
-      // Bản sửa đang chờ của tin bị ẩn → trả lại cho NTD dưới dạng bản làm việc
-      if (revision && (await repo.settleRevision(tx, revision.id, { status: 'WITHDRAWN', decidedAt: now, decidedById: admin.id }))) {
-        data.workingCopy = revision.data;
-      }
     } else {
       data = { status: 'PUBLISHED' };
     }
@@ -249,7 +279,7 @@ export const decide = async (idParam, body = {}, admin) => {
       actorName,
       reason,
       sections: action === 'request_changes' ? sections : undefined,
-    });
+    }, { from: job.status, changes });
     await outbox.notify(tx, {
       userId: job.employerProfile.userId,
       type: NOTIFY_TYPE[action],

@@ -32,6 +32,13 @@ export const setSessionExpiredHandler = (handler) => {
   sessionExpiredHandler = handler;
 };
 
+let accountLockedHandler = null;
+
+/** AuthContext đăng ký hàm xử lý khi tài khoản bị khoá trong lúc đang dùng (403 ACCOUNT_LOCKED). */
+export const setAccountLockedHandler = (handler) => {
+  accountLockedHandler = handler;
+};
+
 /** Các request không cần (hoặc không được) tự refresh khi gặp 401 */
 const SKIP_REFRESH = [
   '/auth/login',
@@ -89,7 +96,11 @@ client.interceptors.response.use(
       !original._retry &&
       !SKIP_REFRESH.some((path) => original.url?.startsWith(path));
 
-    if (!shouldRefresh) return Promise.reject(normalizeError(error));
+    if (!shouldRefresh) {
+      const normalized = normalizeError(error);
+      if (normalized.code === 'ACCOUNT_LOCKED') accountLockedHandler?.(normalized.data?.lockReason ?? null);
+      return Promise.reject(normalized);
+    }
 
     original._retry = true;
     try {
@@ -103,6 +114,8 @@ client.interceptors.response.use(
       original.headers.Authorization = `Bearer ${token}`;
       return client(original);
     } catch (refreshError) {
+      // Tài khoản bị khoá: accountLockedHandler đã xử lý ở request refresh, giữ lại lý do để hiển thị
+      if (refreshError?.code === 'ACCOUNT_LOCKED') return Promise.reject(refreshError);
       setAccessToken(null);
       sessionExpiredHandler?.();
       return Promise.reject(normalizeError(refreshError));

@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import prisma from '../../config/prisma.js';
+import { statusChange, writeAudit } from '../../services/audit.js';
 import { JOB_CARD_INCLUDE } from './job.presenter.js';
 
 /**
@@ -10,7 +11,7 @@ import { JOB_CARD_INCLUDE } from './job.presenter.js';
 export const JSON_NULL = Prisma.DbNull;
 
 /** Hành động của Admin (dùng để lấy "lần kiểm duyệt gần nhất") */
-export const ADMIN_ACTIONS = ['approve', 'request_changes', 'reject', 'hide', 'unhide'];
+export const ADMIN_ACTIONS = ['approve', 'request_changes', 'reject', 'hide', 'unhide', 'lock_hide', 'unlock_resubmit'];
 
 export const jobInclude = {
   skills: { include: { skill: { select: { id: true, name: true } } }, orderBy: { skillId: 'asc' } },
@@ -20,7 +21,7 @@ export const jobInclude = {
 };
 
 const employerInclude = {
-  employerProfile: { include: { logoFile: true } },
+  employerProfile: { include: { logoFile: true, user: { select: { status: true } } } },
 };
 
 export const transaction = (fn) => prisma.$transaction(fn);
@@ -46,7 +47,12 @@ export const findUserName = (id) => prisma.user.findUnique({ where: { id }, sele
 
 // ---------------- Ghi (dùng trong transaction) ----------------
 
-export const createJob = (data) => prisma.jobPost.create({ data, include: { ...jobInclude, ...employerInclude } });
+export const createJob = (data) =>
+  prisma.$transaction(async (tx) => {
+    const job = await tx.jobPost.create({ data, include: { ...jobInclude, ...employerInclude } });
+    await auditJob(tx, job.id, 'job_post.created');
+    return job;
+  });
 
 /**
  * Cập nhật tin + tăng version. expectedVersion = null → không kiểm tra version.
@@ -75,11 +81,47 @@ export const settleRevision = async (tx, id, data) => (await tx.jobPostRevision.
 
 export const updateRevisionData = (tx, id, data) => tx.jobPostRevision.update({ where: { id }, data: { data } });
 
-export const addLog = (tx, data) => tx.jobModerationLog.create({ data });
+const LOG_TO_AUDIT = {
+  submit: 'job_post.submitted',
+  submit_revision: 'job_post.revision_submitted',
+  withdraw: 'job_post.revision_withdrawn',
+  approve: 'job_post.approved',
+  request_changes: 'job_post.changes_requested',
+  reject: 'job_post.rejected',
+  hide: 'job_post.hidden',
+  unhide: 'job_post.unhidden',
+  lock_hide: 'job_post.hidden_by_lock',
+  unlock_resubmit: 'job_post.reopened_by_unlock',
+};
+
+/**
+ * Ghi nhật ký hoạt động cho tin. Gọi SAU khi cập nhật tin (đọc trạng thái mới từ CSDL).
+ * @param {{ from?: string, changes?: object[], metadata?: object }} options  from = trạng thái trước thao tác
+ */
+export const auditJob = async (tx, jobPostId, action, { from, changes = [], metadata, actor } = {}) => {
+  const job = await tx.jobPost.findUnique({ where: { id: jobPostId }, select: { title: true, status: true } });
+  await writeAudit(tx, {
+    action,
+    entity: { type: 'job_post', id: jobPostId, label: job?.title || `Tin #${jobPostId}` },
+    changes: [from && job ? statusChange('job', from, job.status) : null, ...changes],
+    metadata,
+    actor,
+  });
+};
+
+/** Lịch sử kiểm duyệt của tin + nhật ký hoạt động (cùng transaction) */
+export const addLog = async (tx, data, audit = {}) => {
+  const log = await tx.jobModerationLog.create({ data });
+  await auditJob(tx, data.jobPostId, LOG_TO_AUDIT[data.action], {
+    ...audit,
+    metadata: { reason: data.reason, sections: data.sections?.length ? data.sections : null, ...audit.metadata },
+  });
+  return log;
+};
 
 export const notify = (tx, data) => tx.notification.create({ data });
 
-export const deleteJob = (id) => prisma.jobPost.delete({ where: { id } });
+export const deleteJob = (tx, id) => tx.jobPost.delete({ where: { id } });
 
 // ---------------- Admin kiểm duyệt ----------------
 
@@ -115,19 +157,13 @@ export const findModerationHistory = (jobPostId) =>
 /** Số báo cáo vi phạm liên quan tới từng NTD (báo cáo NTD + báo cáo tin của NTD) */
 export const reportCountsByEmployer = async (employerIds) => {
   if (!employerIds.length) return new Map();
-  const [direct, viaJobs] = await Promise.all([
-    prisma.report.groupBy({ by: ['employerProfileId'], where: { employerProfileId: { in: employerIds } }, _count: { _all: true } }),
-    prisma.report.findMany({
-      where: { jobPost: { employerProfileId: { in: employerIds } } },
-      select: { jobPost: { select: { employerProfileId: true } } },
-    }),
-  ]);
-  const counts = new Map(direct.map((r) => [r.employerProfileId, r._count._all]));
-  viaJobs.forEach((r) => {
-    const id = r.jobPost.employerProfileId;
-    counts.set(id, (counts.get(id) ?? 0) + 1);
+  // Báo cáo tin cũng lưu employer_profile_id (chủ của tin)
+  const rows = await prisma.report.groupBy({
+    by: ['employerProfileId'],
+    where: { employerProfileId: { in: employerIds } },
+    _count: { _all: true },
   });
-  return counts;
+  return new Map(rows.map((r) => [r.employerProfileId, r._count._all]));
 };
 
 /** Tiêu đề các tin của từng NTD (phát hiện tin trùng lặp) */

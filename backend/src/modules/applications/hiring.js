@@ -1,4 +1,5 @@
 import { HIRING_CONFIG } from '../../config/hiring.js';
+import { statusChange, writeAudit } from '../../services/audit.js';
 import { dbToDateOnly } from '../../utils/date.js';
 import ApiError from '../../utils/ApiError.js';
 import {
@@ -89,9 +90,42 @@ export const presentContact = (application) => {
         visible: false,
         phoneMasked: snapshot.phone ? maskMiddle(snapshot.phone, 3, 2) : null,
         emailMasked: snapshot.contactEmail ? maskEmail(snapshot.contactEmail) : null,
-        hint: 'Hiển thị khi bạn mời ứng viên phỏng vấn',
+        hint: 'Ứng viên chọn hiển thị liên hệ khi được mời phỏng vấn',
       };
 };
+
+// ---------------- Nhật ký hoạt động ----------------
+
+/** "Nguyễn Minh Anh — Phục vụ quán cà phê" */
+export const applicationLabel = (a) => [a?.profileSnapshot?.fullName, a?.jobPost?.title].filter(Boolean).join(' — ') || `Đơn #${a?.id}`;
+
+export const auditApplication = (tx, application, action, { from, to, metadata, actor } = {}) =>
+  writeAudit(tx, {
+    action,
+    entity: { type: 'application', id: application.id, label: applicationLabel(application) },
+    changes: [to ? statusChange('application', from ?? null, to) : null],
+    metadata,
+    actor,
+  });
+
+/** interview: { id, roundNo, applicationId }, application: đơn kèm jobPost + profileSnapshot */
+export const auditInterview = (tx, interview, application, action, { from, to, changes = [], metadata, actor } = {}) =>
+  writeAudit(tx, {
+    action,
+    entity: { type: 'interview', id: interview.id, label: `Vòng ${interview.roundNo}: ${applicationLabel(application)}` },
+    changes: [to ? statusChange('interview', from ?? null, to) : null, ...changes],
+    metadata: { applicationId: application?.id ?? interview.applicationId, ...metadata },
+    actor,
+  });
+
+export const auditOffer = (tx, offer, application, action, { from, to, metadata, actor } = {}) =>
+  writeAudit(tx, {
+    action,
+    entity: { type: 'offer', id: offer.id, label: `Đề nghị v${offer.versionNo}: ${applicationLabel(application)}` },
+    changes: [to ? statusChange('offer', from ?? null, to) : null],
+    metadata: { applicationId: application?.id ?? offer.applicationId, ...metadata },
+    actor,
+  });
 
 /**
  * Đổi trạng thái đơn có kiểm tra đồng thời (status + version) và ghi lịch sử.
@@ -121,6 +155,12 @@ export const changeApplicationStatus = async (tx, application, to, { actor, note
       createdAt: now,
     },
   });
+  await auditApplication(tx, application, 'application.status_changed', {
+    from: application.status,
+    to,
+    metadata: { reason: note },
+    actor: actor?.id ? actor : undefined,
+  });
   return true;
 };
 
@@ -133,7 +173,10 @@ export const concurrentChangeError = async (tx, applicationId, allowedFrom) => {
 
 /** Huỷ các lịch còn hiệu lực + yêu cầu đổi giờ đang chờ khi đơn kết thúc */
 export const closeOpenInterviews = async (tx, applicationId, reason, now = new Date()) => {
-  const open = await tx.interview.findMany({ where: { applicationId, status: { in: OPEN_INTERVIEW_STATUSES } }, select: { id: true } });
+  const open = await tx.interview.findMany({
+    where: { applicationId, status: { in: OPEN_INTERVIEW_STATUSES } },
+    include: { application: { include: { jobPost: { select: { title: true } } } } },
+  });
   if (!open.length) return 0;
   const ids = open.map((i) => i.id);
   await tx.interviewRescheduleRequest.updateMany({
@@ -144,6 +187,9 @@ export const closeOpenInterviews = async (tx, applicationId, reason, now = new D
     where: { id: { in: ids }, scheduledAt: { gt: now } },
     data: { status: 'CANCELLED', cancelReason: reason, cancelledAt: now, version: { increment: 1 } },
   });
+  for (const interview of open.filter((i) => i.scheduledAt > now)) {
+    await auditInterview(tx, interview, interview.application, 'interview.cancelled', { from: interview.status, to: 'CANCELLED', metadata: { reason } });
+  }
   return ids.length;
 };
 

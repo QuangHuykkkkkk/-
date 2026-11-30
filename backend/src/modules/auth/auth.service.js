@@ -1,6 +1,8 @@
+import { randomUUID } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { OTP_CONFIG, PASSWORD_SALT_ROUNDS, TOKEN_CONFIG } from '../../config/auth.js';
 import { sendOtpEmail, sendPasswordResetEmail } from '../../services/emailService.js';
+import { currentContext } from '../../services/requestContext.js';
 import ApiError from '../../utils/ApiError.js';
 import { generateOtp, hashToken, randomToken, safeEqual } from '../../utils/crypto.js';
 import { signAccessToken } from '../../utils/jwt.js';
@@ -18,7 +20,7 @@ const clientUrl = () => (process.env.CLIENT_URL || 'http://localhost:5173').spli
 
 /**
  * Đối tượng user trả về client:
- * { id, email, role, status, emailVerifiedAt, lockReason, displayName, unreadNotifications }
+ * { id, email, role, status, emailVerifiedAt, lockReason, displayName, employerProfileId, unreadNotifications }
  * role/status dùng chữ thường: 'student'|'employer'|'admin', 'unverified'|'active'|'locked'
  */
 export const toPublicUser = (user) => ({
@@ -29,6 +31,8 @@ export const toPublicUser = (user) => ({
   emailVerifiedAt: user.emailVerifiedAt,
   lockReason: user.lockedReason ?? null,
   displayName: user.fullName || user.employerProfile?.companyName || user.email.split('@')[0],
+  /** NTD: id hồ sơ đơn vị (nhận biết tin của chính mình); vai trò khác: null */
+  employerProfileId: user.employerProfile?.id ?? null,
   unreadNotifications: user._count?.notifications ?? 0,
 });
 
@@ -59,13 +63,19 @@ const deliverOtp = async (email, otp) => {
 const createSession = async (user, remember = false) => {
   const refreshToken = randomToken();
   const ttlDays = remember ? TOKEN_CONFIG.refreshRememberTtlDays : TOKEN_CONFIG.refreshTtlDays;
+  const sessionId = randomUUID();
+  const { ip, userAgent } = currentContext();
   await authRepository.createRefreshToken({
     userId: user.id,
     tokenHash: hashToken(refreshToken),
+    sessionId,
+    sessionStartedAt: new Date(),
+    ip,
+    userAgent,
     remember,
     expiresAt: new Date(Date.now() + ttlDays * DAY),
   });
-  const accessToken = signAccessToken({ sub: user.id, role: user.role.code.toLowerCase() });
+  const accessToken = signAccessToken({ sub: user.id, role: user.role.code.toLowerCase(), sid: sessionId });
   return { accessToken, refreshToken, remember, refreshTtlDays: ttlDays };
 };
 
@@ -203,25 +213,35 @@ export const refresh = async (rawToken) => {
   if (!rawToken) throw invalid();
 
   const record = await authRepository.findRefreshToken(hashToken(rawToken));
-  if (!record || record.revokedAt || record.expiresAt < new Date()) throw invalid();
+  if (!record || record.expiresAt < new Date()) throw invalid();
 
+  // Kiểm tra khoá trước: khoá tài khoản thu hồi mọi phiên, nhưng người dùng vẫn cần thấy lý do bị khoá
   const { user } = record;
   if (user.status === 'LOCKED') {
     await authRepository.revokeAllRefreshTokens(user.id);
     throw new ApiError(403, 'ACCOUNT_LOCKED', 'Tài khoản đã bị khoá', { lockReason: user.lockedReason ?? null });
   }
 
+  if (record.revokedAt) throw invalid();
+
   const refreshToken = randomToken();
   const ttlDays = record.remember ? TOKEN_CONFIG.refreshRememberTtlDays : TOKEN_CONFIG.refreshTtlDays;
-  await authRepository.rotateRefreshToken(record.id, {
+  const sessionId = record.sessionId ?? randomUUID();
+  const ctx = currentContext();
+  const rotated = await authRepository.rotateRefreshToken(record.id, {
     userId: user.id,
     tokenHash: hashToken(refreshToken),
+    sessionId,
+    sessionStartedAt: record.sessionStartedAt ?? record.createdAt,
+    ip: ctx.ip,
+    userAgent: ctx.userAgent,
     remember: record.remember,
     expiresAt: new Date(Date.now() + ttlDays * DAY),
   });
+  if (!rotated) throw invalid();
 
   return {
-    accessToken: signAccessToken({ sub: user.id, role: user.role.code.toLowerCase() }),
+    accessToken: signAccessToken({ sub: user.id, role: user.role.code.toLowerCase(), sid: sessionId }),
     refreshToken,
     remember: record.remember,
     refreshTtlDays: ttlDays,

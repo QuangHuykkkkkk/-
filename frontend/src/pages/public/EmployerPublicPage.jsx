@@ -6,6 +6,7 @@ import ConnectedJobCard from '../../components/jobs/ConnectedJobCard';
 import usePendingSave from '../../hooks/usePendingSave';
 import Pagination from '../../components/common/Pagination';
 import VerifiedBadge from '../../components/common/VerifiedBadge';
+import ReportButton from '../../components/reports/ReportButton';
 import RichText from '../../components/jobs/RichText';
 import useDocumentTitle from '../../hooks/useDocumentTitle';
 import useFetch from '../../hooks/useFetch';
@@ -165,6 +166,12 @@ export default function EmployerPublicPage() {
                   </InfoRow>
                   <InfoRow label={t.address}>{employer.addressText}</InfoRow>
                 </dl>
+                <ReportButton
+                  target={{ type: 'employer', id: employer.id, title: employer.name }}
+                  employerId={employer.id}
+                  label={vi.reports.reportEmployer}
+                  className="btn btn-link btn-sm text-danger-emphasis px-0 mt-2"
+                />
               </div>
             </section>
           </div>

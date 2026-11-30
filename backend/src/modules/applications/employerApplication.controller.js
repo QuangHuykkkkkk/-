@@ -5,7 +5,7 @@ const replayMessage = (result, message) => (result?.replayed ? { message: 'Thao 
 
 export const listForJob = async (req, res) => ok(res, await service.listForJob(req.user, req.params.id, req.query));
 
-export const detail = async (req, res) => ok(res, await service.detail(req.user, req.params.id, req.query));
+export const detail = async (req, res) => ok(res, await service.view(req.user, req.params.id, req.query));
 
 export const markSeen = async (req, res) => {
   await service.markSeen(req.user, req.params.id);

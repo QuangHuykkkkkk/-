@@ -76,6 +76,7 @@ export const swaggerSpec = swaggerJsdoc({
               lockReason: { type: 'string', nullable: true },
               displayName: { type: 'string', example: 'ban' },
               unreadNotifications: { type: 'integer', example: 0 },
+              employerProfileId: { type: 'integer', nullable: true, description: 'NTD: id hồ sơ đơn vị; vai trò khác: null' },
             },
           },
           AuthResult: {

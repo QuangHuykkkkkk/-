@@ -3,6 +3,7 @@ import { getCatalogLookup } from '../../services/catalogLookup.js';
 import { idempotent } from '../../services/idempotency.js';
 import { createOutbox } from '../../services/notifier.js';
 import { scheduleOverlap, toMinutes } from '../../services/schedule.js';
+import { change } from '../../services/audit.js';
 import ApiError from '../../utils/ApiError.js';
 import { isIsoDate } from '../../utils/date.js';
 import {
@@ -26,6 +27,7 @@ import {
 } from '../../utils/vnTime.js';
 import { employerActor, loadEmployerApplication } from '../applications/employerApplication.service.js';
 import {
+  auditInterview,
   changeApplicationStatus,
   concurrentChangeError,
   employerAllowedActions,
@@ -69,7 +71,7 @@ const placeVars = (i) => ({
   diaDiem: (i.mode === 'ONLINE' ? i.meetingUrl : i.location) || '—',
 });
 
-const emailVars = (i, application) => ({
+export const emailVars = (i, application) => ({
   tenUngVien: application.profileSnapshot?.fullName || 'bạn',
   tenNTD: application.jobPost.employerProfile.companyName,
   tenViec: application.jobPost.title,
@@ -347,6 +349,10 @@ export const create = async (user, body = {}) => {
     }
     const interview = await tx.interview.create({ data: { ...data, applicationId: a.id, roundNo, createdById: user.id } });
     const full = await repo.findInterview(interview.id, tx);
+    await auditInterview(tx, full, full.application, 'interview.scheduled', {
+      to: 'SCHEDULED',
+      changes: [change('time', 'Thời gian', null, formatRangeVn(data.scheduledAt, end))],
+    });
     await outbox.notify(tx, {
       userId: a.studentProfile.userId,
       type: 'interview.scheduled',
@@ -416,6 +422,16 @@ export const update = async (user, idParam, body = {}) => {
       });
     }
     const full = await repo.findInterview(interview.id, tx);
+    await auditInterview(tx, full, full.application, 'interview.updated', {
+      from: interview.status,
+      to: full.status,
+      changes: [
+        change('time', 'Thời gian', formatRangeVn(interview.scheduledAt, endsAtOf(interview)), formatRangeVn(full.scheduledAt, endsAtOf(full))),
+        change('mode', 'Hình thức', MODE_LABEL[interview.mode], MODE_LABEL[full.mode]),
+        change('location', 'Địa điểm', interview.location, full.location),
+        change('meetingUrl', 'Link phỏng vấn', interview.meetingUrl, full.meetingUrl),
+      ],
+    });
     await outbox.notify(tx, {
       userId: full.application.studentProfile.userId,
       type: 'interview.updated',
@@ -461,6 +477,11 @@ export const cancel = async (user, idParam, body = {}, idempotencyKey) => {
         data: { status: 'CANCELLED', respondedAt: now, responseNote: 'Lịch phỏng vấn đã huỷ' },
       });
       const full = await repo.findInterview(interview.id, tx);
+      await auditInterview(tx, full, full.application, 'interview.cancelled', {
+        from: interview.status,
+        to: 'CANCELLED',
+        metadata: { reason: full.cancelReason },
+      });
       await outbox.notify(tx, {
         userId: full.application.studentProfile.userId,
         type: 'interview.cancelled',
@@ -614,6 +635,12 @@ export const respondReschedule = async (user, idParam, requestIdParam, body = {}
     if (!settled.count) throw new ApiError(409, 'REQUEST_NOT_PENDING', 'Yêu cầu đổi giờ đã được xử lý');
     await tx.interview.update({ where: { id: interview.id }, data: { ...data, version: { increment: 1 } } });
     const full = await repo.findInterview(interview.id, tx);
+    await auditInterview(tx, full, full.application, 'interview.reschedule_responded', {
+      from: interview.status,
+      to: full.status,
+      changes: [change('time', 'Thời gian', formatRangeVn(interview.scheduledAt, endsAtOf(interview)), formatRangeVn(full.scheduledAt, endsAtOf(full)))],
+      metadata: { response: body.action === 'accept' ? 'Chấp nhận giờ đề xuất' : 'Giữ giờ cũ', note },
+    });
     await outbox.notify(tx, {
       userId: full.application.studentProfile.userId,
       type: 'interview.updated',
@@ -658,6 +685,11 @@ export const recordResult = async (user, idParam, body = {}) => {
     await tx.interviewRescheduleRequest.updateMany({
       where: { interviewId: interview.id, status: 'PENDING' },
       data: { status: 'CANCELLED', respondedAt: now },
+    });
+    await auditInterview(tx, interview, interview.application, 'interview.result_recorded', {
+      from: interview.status,
+      to: noShow ? 'NO_SHOW' : 'COMPLETED',
+      metadata: { result: { PASSED: 'Đạt', FAILED: 'Không đạt', UNDECIDED: 'Chưa quyết định' }[result] },
     });
   });
   const updated = await repo.findInterview(interview.id);
@@ -729,6 +761,7 @@ export const confirm = async (user, idParam) => {
       data: { status: 'CONFIRMED', confirmedAt: now, version: { increment: 1 } },
     });
     if (!count) throw notEditable(interview);
+    await auditInterview(tx, interview, interview.application, 'interview.confirmed', { from: interview.status, to: 'CONFIRMED' });
     await outbox.notify(tx, {
       userId: interview.application.jobPost.employerProfile.userId,
       type: 'interview.confirmed',
@@ -780,6 +813,11 @@ export const requestReschedule = async (user, idParam, body = {}) => {
     if (!count) throw new ApiError(409, 'PENDING_EXISTS', 'Đã gửi đề xuất, chờ nhà tuyển dụng phản hồi');
     await tx.interviewRescheduleRequest.create({
       data: { interviewId: interview.id, proposedAt: new Date(slots[0].startsAt), proposedSlots: slots, reason: message },
+    });
+    await auditInterview(tx, interview, interview.application, 'interview.reschedule_requested', {
+      from: interview.status,
+      to: 'RESCHEDULE_REQUESTED',
+      metadata: { message, proposedSlots: slots.length },
     });
     await outbox.notify(tx, {
       userId: interview.application.jobPost.employerProfile.userId,

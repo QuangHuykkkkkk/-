@@ -1,6 +1,7 @@
 import { getCatalogLookup, normalizeChain } from '../../services/catalogLookup.js';
+import { change } from '../../services/audit.js';
 import ApiError from '../../utils/ApiError.js';
-import { dateOnlyToDb } from '../../utils/date.js';
+import { dateOnlyToDb, dbToDateOnly } from '../../utils/date.js';
 import { JOB_STATUS_TO_API, JOB_STATUS_TO_DB } from '../../utils/enums.js';
 import { assertValid, notFound, paginate, parsePaging, toId, validationError, versionConflict } from '../../utils/http.js';
 import { normalizeText, trimOrNull } from '../../utils/text.js';
@@ -189,7 +190,8 @@ export const update = async (userId, idParam, body) => {
   const ok = await repo.transaction(async (tx) =>
     LIVE.includes(job.status)
       ? repo.bumpJob(tx, job.id, job.version, { workingCopy: content })
-      : writeColumns(tx, job.id, content, ctx, job.version),
+      : // Tin bị gỡ về "Cần chỉnh sửa" có thể còn bản làm việc: nội dung vừa lưu đã gồm bản đó
+        writeColumns(tx, job.id, content, ctx, job.version, { workingCopy: repo.JSON_NULL }),
   );
   if (!ok) throw versionConflict();
   return reload(job.id, ctx);
@@ -224,6 +226,13 @@ export const quickUpdate = async (userId, idParam, body = {}) => {
       ...(job.workingCopy && { workingCopy: { ...job.workingCopy, ...patch } }),
     });
     if (pending) await repo.updateRevisionData(tx, pending.id, { ...pending.data, ...patch });
+    await repo.auditJob(tx, job.id, 'job_post.quick_updated', {
+      changes: [
+        patch.headcount !== undefined && change('headcount', 'Số lượng cần tuyển', job.headcount, patch.headcount),
+        patch.applicationDeadline !== undefined &&
+          change('applicationDeadline', 'Hạn nộp hồ sơ', dbToDateOnly(job.applicationDeadline), patch.applicationDeadline),
+      ],
+    });
   });
   return reload(job.id, ctx);
 };
@@ -261,7 +270,7 @@ export const submit = async (userId, idParam) => {
       action: live ? 'submit_revision' : 'submit',
       actorId: userId,
       actorName: ctx.profile.companyName || 'Nhà tuyển dụng',
-    });
+    }, { from: job.status });
     return created;
   });
 
@@ -279,7 +288,7 @@ export const withdrawRevision = async (userId, idParam) => {
   const ok = await repo.transaction(async (tx) => {
     if (!(await repo.settleRevision(tx, pending.id, { status: 'WITHDRAWN', decidedAt: new Date() }))) return false;
     await repo.bumpJob(tx, job.id, null, pending.kind === 'NEW' ? { status: 'DRAFT' } : { workingCopy: pending.data });
-    await repo.addLog(tx, { jobPostId: job.id, action: 'withdraw', actorId: userId, actorName: ctx.profile.companyName || 'Nhà tuyển dụng' });
+    await repo.addLog(tx, { jobPostId: job.id, action: 'withdraw', actorId: userId, actorName: ctx.profile.companyName || 'Nhà tuyển dụng' }, { from: job.status });
     return true;
   });
   if (!ok) throw new ApiError(409, 'REVISION_CHANGED', 'Bản chờ duyệt vừa được Admin xử lý');
@@ -310,6 +319,7 @@ export const changeStatus = async (userId, idParam, body = {}) => {
     // Đóng tin → huỷ luôn bản sửa đang chờ
     if (body.to === 'closed' && pending) await repo.settleRevision(tx, pending.id, { status: 'WITHDRAWN', decidedAt: new Date() });
     await repo.bumpJob(tx, job.id, null, data);
+    await repo.auditJob(tx, job.id, 'job_post.status_changed', { from: job.status, metadata: { reason: data.closedReason } });
   });
   return reload(job.id, ctx);
 };
@@ -336,5 +346,8 @@ export const remove = async (userId, idParam) => {
   const ctx = await loadContext(userId);
   const job = await loadJob(idParam, ctx);
   if (job.status !== 'DRAFT') throw new ApiError(409, 'INVALID_STATUS', 'Chỉ xoá được tin nháp');
-  await repo.deleteJob(job.id);
+  await repo.transaction(async (tx) => {
+    await repo.auditJob(tx, job.id, 'job_post.deleted');
+    await repo.deleteJob(tx, job.id);
+  });
 };
