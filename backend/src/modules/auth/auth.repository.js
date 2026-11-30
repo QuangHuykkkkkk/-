@@ -1,4 +1,5 @@
 import prisma from '../../config/prisma.js';
+import { statusChange, writeAudit } from '../../services/audit.js';
 
 /**
  * Truy vấn CSDL cho chức năng xác thực. Chỉ tầng service gọi các hàm này.
@@ -7,7 +8,7 @@ import prisma from '../../config/prisma.js';
 /** Trường cần để dựng đối tượng user trả về client */
 const publicUserInclude = {
   role: { select: { code: true } },
-  employerProfile: { select: { companyName: true } },
+  employerProfile: { select: { id: true, companyName: true } },
   _count: { select: { notifications: { where: { isRead: false } } } },
 };
 
@@ -34,13 +35,40 @@ export const createUnverifiedUser = ({ email, passwordHash, roleId, isStudent, o
   });
 
 export const markEmailVerified = (userId) =>
-  prisma.$transaction([
-    prisma.user.update({
+  prisma.$transaction(async (tx) => {
+    const user = await tx.user.update({
       where: { id: userId },
       data: { status: 'ACTIVE', emailVerifiedAt: new Date(), lastLoginAt: new Date() },
-    }),
-    prisma.emailVerificationOtp.delete({ where: { userId } }),
-  ]);
+    });
+    await tx.emailVerificationOtp.delete({ where: { userId } });
+    await tx.accountStatusHistory.create({
+      data: { userId, fromStatus: 'UNVERIFIED', toStatus: 'ACTIVE', reason: 'Xác thực email bằng mã OTP' },
+    });
+    await writeAudit(tx, {
+      action: 'account.verified',
+      entity: { type: 'user', id: userId, label: user.email },
+      changes: [statusChange('user', 'UNVERIFIED', 'ACTIVE')],
+      actor: 'system',
+    });
+  });
+
+/**
+ * Trạng thái truy cập của access token: tài khoản còn hoạt động và phiên (sid) chưa bị đăng xuất.
+ * Token cũ chưa có sid → chỉ kiểm tra tài khoản.
+ */
+export const findAccessState = async (userId, sessionId) => {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      status: true,
+      lockedReason: true,
+      ...(sessionId && {
+        refreshTokens: { where: { sessionId, revokedAt: null, expiresAt: { gt: new Date() } }, select: { id: true }, take: 1 },
+      }),
+    },
+  });
+  return user && { status: user.status, lockedReason: user.lockedReason, sessionActive: !sessionId || user.refreshTokens.length > 0 };
+};
 
 export const updateLastLogin = (userId) =>
   prisma.user.update({ where: { id: userId }, data: { lastLoginAt: new Date() } });
@@ -66,12 +94,17 @@ export const findRefreshToken = (tokenHash) =>
     include: { user: { include: { role: { select: { code: true } } } } },
   });
 
-/** Xoay vòng: thu hồi token cũ và tạo token mới trong cùng một transaction */
+/**
+ * Xoay vòng: thu hồi token cũ và tạo token mới trong cùng một transaction.
+ * @returns {Promise<boolean>} false = token cũ vừa bị thu hồi (đăng xuất / khoá tài khoản) → không cấp token mới
+ */
 export const rotateRefreshToken = (oldId, newData) =>
-  prisma.$transaction([
-    prisma.refreshToken.update({ where: { id: oldId }, data: { revokedAt: new Date() } }),
-    prisma.refreshToken.create({ data: newData }),
-  ]);
+  prisma.$transaction(async (tx) => {
+    const { count } = await tx.refreshToken.updateMany({ where: { id: oldId, revokedAt: null }, data: { revokedAt: new Date() } });
+    if (!count) return false;
+    await tx.refreshToken.create({ data: newData });
+    return true;
+  });
 
 export const revokeRefreshToken = (tokenHash) =>
   prisma.refreshToken.updateMany({ where: { tokenHash, revokedAt: null }, data: { revokedAt: new Date() } });
@@ -92,8 +125,14 @@ export const findPasswordResetToken = (tokenHash) => prisma.passwordResetToken.f
 
 /** Đổi mật khẩu, đánh dấu token đã dùng, đăng xuất mọi thiết bị */
 export const resetPassword = ({ tokenId, userId, passwordHash }) =>
-  prisma.$transaction([
-    prisma.user.update({ where: { id: userId }, data: { passwordHash } }),
-    prisma.passwordResetToken.update({ where: { id: tokenId }, data: { usedAt: new Date() } }),
-    prisma.refreshToken.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } }),
-  ]);
+  prisma.$transaction(async (tx) => {
+    const user = await tx.user.update({ where: { id: userId }, data: { passwordHash } });
+    await tx.passwordResetToken.update({ where: { id: tokenId }, data: { usedAt: new Date() } });
+    await tx.refreshToken.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } });
+    await writeAudit(tx, {
+      action: 'account.password_reset',
+      entity: { type: 'user', id: userId, label: user.email },
+      summary: 'Đặt lại mật khẩu qua email',
+      actor: { id: userId },
+    });
+  });

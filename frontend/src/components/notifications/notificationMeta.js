@@ -27,6 +27,9 @@ const TYPE_ICONS = {
   'verification.approved': 'bi-patch-check',
   'verification.needs_more_info': 'bi-patch-exclamation',
   'verification.rejected': 'bi-patch-minus',
+  'report.resolved': 'bi-flag',
+  'account.warning': 'bi-exclamation-triangle',
+  'account.unlocked': 'bi-unlock',
 };
 
 const GROUP_FALLBACK_ICONS = {

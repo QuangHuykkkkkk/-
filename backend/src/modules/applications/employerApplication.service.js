@@ -18,6 +18,7 @@ import { normalizeText, trimText } from '../../utils/text.js';
 import { addDays, vnDateTime } from '../../utils/vnTime.js';
 import { ensureProfile } from '../employers/employer.service.js';
 import { employerContext, jobSlug, resolveContent, rowToContent } from '../jobs/job.presenter.js';
+import { recordProfileView } from '../students/privacy.service.js';
 import {
   changeApplicationStatus,
   closeOpenInterviews,
@@ -89,6 +90,9 @@ const parseListQuery = (query = {}) => {
   };
 };
 
+/** Điểm phù hợp phía NTD; null khi thiếu dữ liệu hoặc sinh viên tắt tính điểm */
+const visibleScore = (a) => (a.studentProfile?.isDiscoverable === false || a.matchScore === null ? null : Number(a.matchScore));
+
 /** Thẻ ứng viên (bảng cột / bảng dòng) */
 const buildCard = (a, ctx, now) => {
   const snap = a.profileSnapshot ?? {};
@@ -103,7 +107,7 @@ const buildCard = (a, ctx, now) => {
     matchedSkills: skills.filter((s) => ctx.jobSkillIds.has(s.skillId)).map((s) => ({ id: s.skillId, name: s.name })),
     otherSkills: skills.filter((s) => !ctx.jobSkillIds.has(s.skillId)).map((s) => ({ id: s.skillId, name: s.name })),
     scheduleOverlap: { matched: overlap.matchedSlots, total: overlap.totalSlots },
-    matchScore: a.matchScore === null ? null : Number(a.matchScore),
+    matchScore: visibleScore(a),
     appliedAt: a.appliedAt,
     statusChangedAt: a.statusChangedAt,
     status: applicationStatusToApi(a.status),
@@ -135,7 +139,7 @@ const matchesFilters = (a, card, f, lookup) => {
   if (f.slots.length && scheduleOverlap(snap.availability ?? [], f.slots).matchedSlots < f.slots.length) return false;
   if (f.from && a.appliedAt < f.from) return false;
   if (f.to && a.appliedAt >= f.to) return false;
-  if (f.minScore !== null && (a.matchScore === null || Number(a.matchScore) < f.minScore)) return false;
+  if (f.minScore !== null && (card.matchScore === null || card.matchScore < f.minScore)) return false;
   return true;
 };
 
@@ -239,7 +243,7 @@ export const detail = async (user, idParam, query = {}) => {
   const overlap = scheduleOverlap(snap.availability ?? [], jobContent.schedules);
   const { cards, counts } = await filteredCards(job, query);
   const index = cards.findIndex((c) => c.id === a.id);
-  const match = a.matchDetail ?? null;
+  const match = a.studentProfile?.isDiscoverable === false ? null : (a.matchDetail ?? null);
   const currentOffer = [...a.offers].reverse().find((o) => o.status !== 'SUPERSEDED') ?? null;
   const studentAreas = a.studentProfile?.preferredAreas ?? [];
 
@@ -251,7 +255,7 @@ export const detail = async (user, idParam, query = {}) => {
       appliedAt: a.appliedAt,
       statusChangedAt: a.statusChangedAt,
       coverMessage: a.coverLetter ?? '',
-      matchScore: a.matchScore === null ? null : Number(a.matchScore),
+      matchScore: visibleScore(a),
       seenAt: a.employerSeenAt,
       rejectionReason: a.rejectionReason,
       rejectionReasonShared: a.rejectionReasonShared,
@@ -310,6 +314,23 @@ export const detail = async (user, idParam, query = {}) => {
       total: cards.length,
     },
   };
+};
+
+/**
+ * NTD mở chi tiết ứng viên: ghi lượt xem hồ sơ và đánh dấu đã mở ngay ở server
+ * (đơn đã mở không bị ảnh hưởng khi sinh viên đổi cài đặt chia sẻ liên hệ).
+ */
+export const view = async (user, idParam, query = {}) => {
+  const { profile } = await employerActor(user);
+  const a = await loadEmployerApplication(profile, idParam);
+  if (!a.employerSeenAt) await repo.markSeen(a.id, profile.id);
+  await recordProfileView({
+    studentProfileId: a.studentProfileId,
+    employerProfileId: profile.id,
+    applicationId: a.id,
+    kind: 'PROFILE',
+  });
+  return detail(user, a.id, query);
 };
 
 /** POST /employer/applications/:id/seen → 204 (chỉ ghi lần đầu) */

@@ -192,3 +192,47 @@ export const getInitials = (name = '') => {
   const letters = parts.length === 1 ? parts[0].slice(0, 2) : parts.at(-2)[0] + parts.at(-1)[0];
   return letters.toUpperCase();
 };
+
+// ---------- Số liệu thống kê (Đợt 4, 5) ----------
+
+const compactFormatter = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 });
+const percentFormatter = new Intl.NumberFormat('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+/** formatNumber(12345) → "12.345"; null → "—" */
+export const formatNumber = (value) => (value === null || value === undefined ? '—' : numberFormatter.format(value));
+
+/** Nhãn trục ngắn: 1200 → "1,2 N", 3400000 → "3,4 Tr" */
+export const formatCompact = (value) => {
+  const n = Number(value);
+  if (Math.abs(n) >= 1_000_000) return `${compactFormatter.format(n / 1_000_000)} Tr`;
+  if (Math.abs(n) >= 1000) return `${compactFormatter.format(n / 1000)} N`;
+  return compactFormatter.format(n);
+};
+
+/** formatPercent(12.5) → "12,5%"; null → "—" */
+export const formatPercent = (value) => (value === null || value === undefined ? '—' : `${percentFormatter.format(value)}%`);
+
+/** Số giờ → "45 phút" / "8,5 giờ" / "3,2 ngày"; null → "—" */
+export const formatHours = (hours) => {
+  if (hours === null || hours === undefined) return '—';
+  if (hours < 1) return `${Math.round(hours * 60)} phút`;
+  if (hours < 48) return `${compactFormatter.format(hours)} giờ`;
+  return `${compactFormatter.format(hours / 24)} ngày`;
+};
+
+/** Thời gian đã chờ (giờ nguyên) → "dưới 1 giờ" / "5 giờ" / "3 ngày" */
+export const formatWaiting = (hours) => {
+  if (hours === null || hours === undefined) return '';
+  if (hours < 1) return 'dưới 1 giờ';
+  return hours < 24 ? `${hours} giờ` : `${Math.floor(hours / 24)} ngày`;
+};
+
+/** Khoá kỳ thống kê → nhãn: "30/11", "Tuần 30/11", "11/2026", "Quý 4/2026" */
+export const formatPeriod = (key, groupBy = 'day') => {
+  const text = String(key ?? '');
+  if (/^\d{4}-Q\d$/.test(text)) return `Quý ${text.slice(6)}/${text.slice(0, 4)}`;
+  if (/^\d{4}-\d{2}$/.test(text)) return `${text.slice(5)}/${text.slice(0, 4)}`;
+  if (!DATE_ONLY.test(text)) return text;
+  const short = `${text.slice(8, 10)}/${text.slice(5, 7)}`;
+  return groupBy === 'week' ? `Tuần ${short}` : short;
+};

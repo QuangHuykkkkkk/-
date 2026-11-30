@@ -1,3 +1,5 @@
+import viDot45 from './viDot45';
+
 /**
  * Toàn bộ chuỗi tiếng Việt của giao diện.
  * Quy ước: xưng "bạn" với sinh viên; giọng trang trọng hơn với Nhà tuyển dụng (NTD) / Admin.
@@ -74,6 +76,7 @@ const vi = {
     interviews: 'Lịch phỏng vấn',
     offers: 'Đề nghị',
     statistics: 'Thống kê',
+    settings: 'Cài đặt',
   },
 
   adminMenu: {
@@ -682,6 +685,8 @@ const vi = {
       hide: 'Ẩn tin',
       unhide: 'Bỏ ẩn',
       withdraw: 'Rút về nháp',
+      lock_hide: 'Ẩn do khoá tài khoản',
+      unlock_resubmit: 'Mở khoá tài khoản, cần gửi duyệt lại',
     },
     decisionTitle: 'Quyết định',
     actions: {
@@ -767,8 +772,6 @@ const vi = {
     safetyTitle: 'Mẹo an toàn',
     safetyTips: ['Không đóng bất kỳ khoản phí nào', 'Không giao giấy tờ gốc', 'Báo cáo nếu thấy dấu hiệu lừa đảo'],
     report: 'Báo cáo tin này',
-    reportTitle: 'Báo cáo tin tuyển dụng',
-    reportSoon: 'Tính năng báo cáo sắp có. Nếu gặp dấu hiệu lừa đảo, vui lòng liên hệ bộ phận hỗ trợ.',
     actionsLabel: 'Thao tác với tin',
     similarTitle: 'Việc làm tương tự',
     goneTitle: 'Tin không còn nhận hồ sơ',
@@ -2385,7 +2388,7 @@ const vi = {
     },
     report: {
       pending: 'Chờ xử lý',
-      reviewing: 'Đang xử lý',
+      reviewing: 'Đang xem xét',
       resolved: 'Đã xử lý',
       dismissed: 'Không vi phạm',
     },
@@ -2492,4 +2495,4 @@ const vi = {
   },
 };
 
-export default vi;
+export default { ...vi, ...viDot45 };

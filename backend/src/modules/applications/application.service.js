@@ -19,11 +19,16 @@ import {
 } from '../students/student.service.js';
 import { canReapplyAfter, JOB_STATE_MESSAGES, jobStateOf } from './application.presenter.js';
 import * as repo from './application.repository.js';
+import { auditApplication } from './hiring.js';
 
 /**
  * Ứng tuyển (Đợt 2 — Bước 2): điều kiện ứng tuyển, trang xác nhận, gửi đơn.
  * Nguyên tắc: mỗi tin chỉ 1 đơn còn hiệu lực (ràng buộc unique ở CSDL); đơn lưu bản chụp hồ sơ + nội dung tin.
  */
+
+/** Điểm phù hợp; null khi sinh viên tắt "tính điểm phù hợp" (quyền riêng tư) */
+const matchOf = (full, job, lookup) =>
+  full.isDiscoverable ? computeMatch(matchInput(full, lookup), jobMatchInput(job), lookup.industries) : null;
 
 const loadJob = async (idParam) => {
   const id = idFromSlug(idParam);
@@ -151,7 +156,9 @@ export const getPreview = async (user, idParam) => {
     defaultCvId: cvs.find((c) => c.isDefault)?.id ?? null,
     availability: { slots: availability, updatedAt: full.availabilityUpdatedAt },
     overlap: { matchedSlots, totalSlots, matchedMinutes, totalMinutes, slots },
-    match: computeMatch(matchInput(full, lookup), jobMatchInput(job), lookup.industries),
+    match: matchOf(full, job, lookup),
+    /** false: sinh viên tắt tính điểm phù hợp → không hiện khối điểm */
+    isDiscoverable: full.isDiscoverable,
     missingRequired: missingRequired(full),
     contactSharePolicy: CONTACT_POLICY_TO_API[full.contactSharePolicy],
     coverMessageMax: STUDENT_CONFIG.coverMessageMax,
@@ -216,7 +223,7 @@ export const apply = async (user, body, idempotencyKeyHeader) => {
   if (cvId !== null && !cv) throw validationError({ cvId: 'CV không tồn tại hoặc đã được lưu trữ' });
 
   const lookup = await getCatalogLookup();
-  const match = computeMatch(matchInput(full, lookup), jobMatchInput(job), lookup.industries);
+  const match = matchOf(full, job, lookup);
   const fullName = full.user.fullName;
   const now = new Date();
   const outbox = createOutbox();
@@ -245,6 +252,7 @@ export const apply = async (user, body, idempotencyKeyHeader) => {
       await tx.applicationHistory.create({
         data: { applicationId: application.id, fromStatus: null, toStatus: 'SUBMITTED', changedById: user.id, actorRole: 'student', actorName: fullName, createdAt: now },
       });
+      await auditApplication(tx, { ...application, jobPost: job }, 'application.submitted', { to: 'SUBMITTED' });
       // NTD: đơn mới (email gộp theo ngày) · SV: xác nhận đã gửi đơn
       await outbox.notify(tx, {
         userId: job.employerProfile.userId,

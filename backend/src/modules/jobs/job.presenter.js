@@ -156,6 +156,13 @@ export const changedFieldsOf = (before, after) =>
     .filter(([, keys]) => keys.some((key) => !sameJson(key, before[key], after[key])))
     .map(([group]) => group);
 
+/** Từng trường thay đổi (nhật ký hoạt động): [{ field, before, after }] */
+export const changedValuesOf = (before, after) =>
+  Object.values(DIFF_GROUPS)
+    .flat()
+    .filter((key) => !sameJson(key, before[key], after[key]))
+    .map((field) => ({ field, before: before[field] ?? null, after: after[field] ?? null }));
+
 // ---------------- Thẻ tin công khai ----------------
 
 const DAY_SHORT = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];

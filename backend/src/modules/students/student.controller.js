@@ -1,5 +1,6 @@
 import { ok } from '../../utils/http.js';
 import { summary as applicationSummary } from '../applications/studentApplication.service.js';
+import * as privacyService from './privacy.service.js';
 import * as savedJobService from './savedJob.service.js';
 import * as repo from './student.repository.js';
 import * as studentService from './student.service.js';
@@ -38,7 +39,9 @@ export const restoreCv = async (req, res) => ok(res, await studentService.restor
 
 export const updatePreferences = async (req, res) => ok(res, await studentService.updatePreferences(req.user, req.body ?? {}), saved);
 
-export const updatePrivacy = async (req, res) => ok(res, await studentService.updatePrivacy(req.user, req.body ?? {}), saved);
+export const getPrivacy = async (req, res) => ok(res, await privacyService.getPrivacy(req.user));
+export const updatePrivacy = async (req, res) => ok(res, await privacyService.updatePrivacy(req.user, req.body ?? {}), saved);
+export const listProfileViews = async (req, res) => ok(res, await privacyService.listProfileViews(req.user, req.query));
 
 export const getAvailability = async (req, res) => ok(res, await studentService.getAvailability(req.user));
 

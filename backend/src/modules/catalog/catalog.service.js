@@ -54,7 +54,7 @@ const presenter = async (type, rows) => {
       case 'job-types':
         return { ...base, code: row.code, jobCount: count('jobCount', row.id) };
       case 'report-reasons':
-        return { ...base, code: row.code, severity: row.severity, usageCount: 0 };
+        return { ...base, code: row.code, severity: row.severity, usageCount: count('usageCount', row.id) };
       case 'locations':
         return {
           ...base,

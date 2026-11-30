@@ -12,7 +12,7 @@ export const NOTIFICATION_GROUPS = Object.freeze({
   interviews: { label: 'Phỏng vấn', prefixes: ['interview.'] },
   offers: { label: 'Đề nghị', prefixes: ['offer.'] },
   jobs: { label: 'Tin tuyển dụng', prefixes: ['job.', 'saved_job.'] },
-  account: { label: 'Tài khoản', prefixes: ['verification.', 'system'] },
+  account: { label: 'Tài khoản', prefixes: ['verification.', 'account.', 'report.', 'system'] },
 });
 
 const STUDENT = 'student';
@@ -104,6 +104,24 @@ export const NOTIFICATION_TYPES = Object.freeze({
   'verification.approved': { group: 'account', roles: { [EMPLOYER]: { label: 'Xác minh thành công', email: true } } },
   'verification.needs_more_info': { group: 'account', roles: { [EMPLOYER]: { label: 'Xác minh cần bổ sung', email: true } } },
   'verification.rejected': { group: 'account', roles: { [EMPLOYER]: { label: 'Xác minh bị từ chối', email: true } } },
+
+  // ---------------- Báo cáo, tài khoản (Đợt 4) ----------------
+  'report.resolved': {
+    group: 'account',
+    roles: { [STUDENT]: { label: 'Kết quả báo cáo vi phạm', email: false }, [EMPLOYER]: { label: 'Kết quả báo cáo vi phạm', email: false } },
+  },
+  'account.warning': {
+    group: 'account',
+    roles: { [EMPLOYER]: { label: 'Cảnh báo từ quản trị viên', email: true, locked: true } },
+    important: [EMPLOYER],
+  },
+  'account.unlocked': {
+    group: 'account',
+    roles: {
+      [STUDENT]: { label: 'Tài khoản được mở khoá', email: true, locked: true },
+      [EMPLOYER]: { label: 'Tài khoản được mở khoá', email: true, locked: true },
+    },
+  },
 });
 
 /** Giờ gửi email gộp theo ngày (giờ Việt Nam) */

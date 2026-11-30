@@ -1,0 +1,29 @@
+.audit-panel {
+  --bs-offcanvas-width: min(560px, 100vw);
+}
+
+.audit-before,
+.audit-after {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  min-width: 120px;
+}
+
+.table > tbody > tr > .audit-before {
+  background: var(--bs-danger-bg-subtle);
+  color: var(--bs-danger-text-emphasis);
+}
+
+.table > tbody > tr > .audit-after {
+  background: var(--bs-success-bg-subtle);
+  color: var(--bs-success-text-emphasis);
+}
+
+.audit-table td {
+  vertical-align: top;
+}
+
+.audit-table .audit-cell {
+  max-width: 280px;
+  overflow-wrap: anywhere;
+}

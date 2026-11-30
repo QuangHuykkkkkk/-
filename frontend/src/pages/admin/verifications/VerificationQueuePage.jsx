@@ -10,6 +10,7 @@ import useFetch from '../../../hooks/useFetch';
 import useMediaQuery from '../../../hooks/useMediaQuery';
 import useToast from '../../../hooks/useToast';
 import vi from '../../../i18n/vi';
+import { refreshQueueCounts } from '../../../utils/queueCounts';
 import DecisionPanel from './DecisionPanel';
 import VerificationDetail from './VerificationDetail';
 import VerificationQueueList from './VerificationQueueList';
@@ -100,6 +101,7 @@ export default function VerificationQueuePage() {
         await decideVerification(current.id, decision);
         setHiddenIds((ids) => ids.filter((hid) => hid !== current.id));
         list.reload();
+        refreshQueueCounts();
       },
       () => {
         setHiddenIds((ids) => ids.filter((hid) => hid !== current.id));

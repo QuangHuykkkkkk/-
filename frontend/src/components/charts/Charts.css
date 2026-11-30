@@ -1,0 +1,271 @@
+/* Biểu đồ SVG thuần (Đợt 4, 5).
+   Màu chuỗi theo thứ tự cố định: primary, warning, success, progress, danger (đã kiểm tra phân biệt cho người mù màu
+   trên nền sáng #fff và nền tối #212529). Nền tối dùng sắc độ riêng để đủ tương phản. */
+
+[data-bs-theme='dark'] .chart,
+[data-bs-theme='dark'] .stat-card,
+[data-bs-theme='dark'] .funnel {
+  --bs-primary: #5b8af5;
+  --bs-warning: #d96f10;
+  --bs-success: #2fa36b;
+  --status-progress: #9b6bf0;
+  --bs-danger: #e0556a;
+  --bs-secondary: #9aa3ab;
+}
+
+.chart {
+  position: relative;
+  min-width: 0;
+}
+
+.chart-plot {
+  position: relative;
+  border-radius: var(--bs-border-radius);
+  touch-action: pan-y;
+}
+
+.chart-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.chart-svg text {
+  fill: var(--bs-secondary-color);
+  font-size: 12px;
+  font-family: var(--bs-font-sans-serif);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-grid {
+  stroke: var(--bs-border-color);
+  stroke-width: 1;
+}
+
+.chart-line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.chart-line.is-dashed {
+  stroke-dasharray: 5 5;
+}
+
+.chart-crosshair {
+  stroke: var(--bs-secondary-color);
+  stroke-width: 1;
+}
+
+.chart-dot {
+  stroke: var(--bs-body-bg);
+  stroke-width: 2;
+}
+
+.chart-bar.is-dim {
+  opacity: 0.55;
+}
+
+.chart-tooltip {
+  position: absolute;
+  z-index: 5;
+  pointer-events: none;
+  min-width: 120px;
+  max-width: 240px;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--bs-border-radius);
+  background: var(--bs-body-bg);
+  color: var(--bs-body-color);
+  box-shadow: var(--bs-box-shadow);
+  font-size: 0.8125rem;
+}
+
+.chart-tooltip-row {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.chart-key {
+  display: inline-block;
+  width: 12px;
+  height: 3px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.chart-key.is-box {
+  height: 12px;
+  border-radius: 3px;
+}
+
+.chart-key.is-dashed {
+  width: 22px;
+  height: 0;
+  background: none !important;
+  border-top: 3px dashed;
+  border-radius: 0;
+}
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0 0 0.5rem;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8125rem;
+}
+
+.chart-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.chart-empty {
+  display: grid;
+  place-items: center;
+  min-height: 160px;
+  padding: 1rem;
+  color: var(--bs-secondary-color);
+  text-align: center;
+}
+
+.chart-table {
+  max-height: 320px;
+  overflow: auto;
+}
+
+.chart-table th,
+.chart-table td,
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--bs-body-bg);
+}
+
+/* ---------- Thanh ngang (danh mục có tên dài) ---------- */
+
+.hbar-row {
+  display: grid;
+  grid-template-columns: minmax(90px, 34%) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.3rem 0;
+  font-size: 0.875rem;
+}
+
+.hbar-row > :first-child {
+  overflow-wrap: anywhere;
+}
+
+.hbar-track {
+  height: 16px;
+}
+
+.hbar-fill {
+  height: 100%;
+  min-width: 2px;
+  border-radius: 0 4px 4px 0;
+  background: var(--bs-primary);
+}
+
+/* ---------- Phễu ---------- */
+
+.funnel-row {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr) 56px 84px;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.4rem 0;
+}
+
+.funnel-head {
+  font-size: 0.8125rem;
+  color: var(--bs-secondary-color);
+  border-bottom: 1px solid var(--bs-border-color);
+}
+
+.funnel-track {
+  height: 22px;
+  border-radius: 0 4px 4px 0;
+  background: var(--bs-tertiary-bg);
+}
+
+.funnel-fill {
+  height: 100%;
+  min-width: 2px;
+  border-radius: 0 4px 4px 0;
+  background: var(--bs-primary);
+}
+
+@media (max-width: 575.98px) {
+  .funnel-row {
+    grid-template-columns: 72px minmax(0, 1fr) 40px 60px;
+    gap: 0.4rem;
+    font-size: 0.875rem;
+  }
+
+  .funnel-head {
+    font-size: 0.75rem;
+  }
+}
+
+/* ---------- Thẻ số liệu ---------- */
+
+.stat-card {
+  position: relative;
+  height: 100%;
+}
+
+.stat-value {
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.stat-card .sparkline {
+  display: block;
+  width: 100%;
+  height: 28px;
+  overflow: visible;
+}
+
+a.stat-card-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.stat-card:has(a.stat-card-link):hover {
+  border-color: var(--bs-primary);
+}
+
+/* Nút ⓘ: vùng bấm đủ lớn nhưng không đẩy chữ, nằm trên link phủ thẻ */
+.info-btn {
+  position: relative;
+  z-index: 1;
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin: -4px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--bs-secondary-color);
+}
+
+.info-btn:hover {
+  color: var(--bs-link-color);
+}

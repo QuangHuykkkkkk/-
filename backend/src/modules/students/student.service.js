@@ -3,7 +3,7 @@ import { getCatalogLookup } from '../../services/catalogLookup.js';
 import { parseSlots, findOverlaps, summarizeSlots } from '../../services/schedule.js';
 import ApiError from '../../utils/ApiError.js';
 import { dateOnlyToDb, dbToDateOnly } from '../../utils/date.js';
-import { CONTACT_POLICY_TO_API, CONTACT_POLICY_TO_DB, dayToApi, dayToDb } from '../../utils/enums.js';
+import { CONTACT_POLICY_TO_API, dayToApi, dayToDb } from '../../utils/enums.js';
 import { assertValid, isUniqueViolation, notFound, toId, toIdList, validationError, versionConflict } from '../../utils/http.js';
 import { normalizeText, trimOrNull, trimText } from '../../utils/text.js';
 import { assertOwnedFiles, presentFile } from '../files/file.service.js';
@@ -145,6 +145,7 @@ export const presentProfile = async (full) => {
       major: full.major ?? '',
       bio: full.bio ?? '',
       contactSharePolicy: CONTACT_POLICY_TO_API[full.contactSharePolicy],
+      isDiscoverable: full.isDiscoverable,
     },
     skills: full.skills.map((s) => ({ skillId: s.skillId, name: s.skill.name, level: s.level })),
     experiences: full.experiences.map(presentExperience),
@@ -394,7 +395,7 @@ export const restoreCv = async (user, idParam) => {
   return respond(profile.id);
 };
 
-// ---------------- Khu vực, ngành mong muốn, quyền riêng tư ----------------
+// ---------------- Khu vực, ngành mong muốn ----------------
 
 /** PUT /student/preferences { locationIds (phường/xã), industryIds } — mỗi loại tối đa 5 */
 export const updatePreferences = async (user, body) => {
@@ -418,15 +419,6 @@ export const updatePreferences = async (user, body) => {
   assertValid(fields);
 
   await repo.transaction((tx) => repo.replacePreferences(tx, profile.id, { locationIds, industryIds }));
-  return respond(profile.id);
-};
-
-/** PATCH /student/privacy { contactSharePolicy: 'on_apply' | 'on_interview' } — chỉ áp dụng cho đơn nộp sau này */
-export const updatePrivacy = async (user, body) => {
-  const profile = await ensureStudentProfile(user.id);
-  const policy = CONTACT_POLICY_TO_DB[body.contactSharePolicy];
-  if (!policy) throw validationError({ contactSharePolicy: 'Chọn on_apply hoặc on_interview' });
-  await repo.transaction((tx) => repo.updateProfile(tx, profile.id, null, { contactSharePolicy: policy }, { bumpVersion: false }));
   return respond(profile.id);
 };
 

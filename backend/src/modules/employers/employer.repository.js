@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import prisma from '../../config/prisma.js';
+import { statusChange, writeAudit } from '../../services/audit.js';
 
 /**
  * Truy vấn hồ sơ đơn vị và yêu cầu xác minh của nhà tuyển dụng.
@@ -71,6 +72,12 @@ export const createRequest = ({ profileId, data, documents }) =>
     await tx.employerProfile.update({
       where: { id: profileId },
       data: { verificationStatus: 'PENDING', verificationDraft: Prisma.DbNull },
+    });
+    await writeAudit(tx, {
+      action: 'verification.submitted',
+      entity: { type: 'verification', id: request.id, label: request.companyName },
+      changes: [statusChange('verification', null, 'PENDING')],
+      metadata: { attempt: request.attempt },
     });
     return request;
   });

@@ -41,13 +41,13 @@ export const DOCUMENT_TYPES = [
 ];
 
 export const REPORT_REASONS = [
-  ['lua_dao', 'Lừa đảo, chiếm đoạt tài sản', 3],
-  ['thu_phi', 'Yêu cầu đóng phí / đặt cọc', 3],
-  ['thong_tin_sai', 'Thông tin tuyển dụng sai sự thật', 2],
-  ['noi_dung_khong_phu_hop', 'Nội dung không phù hợp', 2],
-  ['phan_biet_doi_xu', 'Phân biệt đối xử', 2],
-  ['spam', 'Đăng tin trùng lặp / spam', 1],
-  ['khac', 'Lý do khác', 1],
+  ['deposit_request', 'Yêu cầu đặt cọc hoặc chuyển tiền bất thường', 3],
+  ['id_retention', 'Có dấu hiệu giữ giấy tờ cá nhân trái quy định', 3],
+  ['other_scam', 'Dấu hiệu lừa đảo khác', 3],
+  ['fake_company', 'Thông tin doanh nghiệp không chính xác', 2],
+  ['job_mismatch', 'Công việc thực tế khác đáng kể so với mô tả', 2],
+  ['inappropriate', 'Nội dung không phù hợp', 1],
+  ['spam', 'Tin tuyển dụng spam hoặc trùng lặp', 1],
 ];
 
 /**

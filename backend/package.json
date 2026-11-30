@@ -17,7 +17,9 @@
     "test:auth": "node --env-file=.env tests/auth.api.test.js",
     "test:dot1": "node --env-file=.env tests/dot1.api.test.js",
     "test:dot2": "node --env-file=.env tests/dot2.api.test.js",
-    "test:dot3": "node --env-file=.env tests/dot3.api.test.js"
+    "test:dot3": "node --env-file=.env tests/dot3.api.test.js",
+    "test:dot4": "node --env-file=.env tests/dot4.api.test.js",
+    "test:dot5": "node --env-file=.env tests/dot5.api.test.js"
   },
   "prisma": {
     "seed": "node prisma/seed.js"

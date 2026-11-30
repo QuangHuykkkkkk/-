@@ -10,6 +10,7 @@ import { normalizeText, trimText } from '../../utils/text.js';
 import { formatDateVn, formatMoney, formatSalary, salaryUnitLabel, vnParts, vnStartOfDay } from '../../utils/vnTime.js';
 import { employerActor, loadEmployerApplication } from '../applications/employerApplication.service.js';
 import {
+  auditOffer,
   changeApplicationStatus,
   closeOpenInterviews,
   concurrentChangeError,
@@ -168,6 +169,7 @@ export const expireOverdueOffers = async (where = {}) => {
     await repo.transaction(async (tx) => {
       const { count } = await tx.jobOffer.updateMany({ where: { id: offer.id, status: 'PENDING' }, data: { status: 'EXPIRED' } });
       if (!count) return;
+      await auditOffer(tx, offer, offer.application, 'offer.expired', { from: 'PENDING', to: 'EXPIRED', actor: 'system' });
       const name = offer.application.profileSnapshot?.fullName || 'Ứng viên';
       await outbox.notify(tx, {
         userId: offer.application.jobPost.employerProfile.userId,
@@ -304,6 +306,7 @@ export const create = async (user, applicationIdParam, body = {}, idempotencyKey
           await tx.application.update({ where: { id: a.id }, data: { version: { increment: 1 } } });
         }
         const revised = Boolean(open);
+        await auditOffer(tx, offer, a, revised ? 'offer.revised' : 'offer.sent', { to: 'PENDING' });
         await outbox.notify(tx, {
           userId: a.studentProfile.userId,
           type: revised ? 'offer.revised' : 'offer.sent',
@@ -360,6 +363,7 @@ export const revoke = async (user, idParam, body = {}, idempotencyKey) => {
       });
       if (!count) throw offerNotOpen(await repo.findOffer(offer.id, tx));
       await tx.application.update({ where: { id: offer.applicationId }, data: { version: { increment: 1 } } });
+      await auditOffer(tx, offer, offer.application, 'offer.revoked', { from: 'PENDING', to: 'WITHDRAWN', metadata: { reason } });
       await outbox.notify(tx, {
         userId: offer.application.studentProfile.userId,
         type: 'offer.revoked',
@@ -529,6 +533,7 @@ export const accept = async (user, idParam, body = {}, idempotencyKey) => {
         data: { hiredAt: now, studentSeenAt: now },
       });
       if (!ok) throw offerNotOpen(await repo.findOffer(offer.id, tx));
+      await auditOffer(tx, offer, offer.application, 'offer.accepted', { from: 'PENDING', to: 'ACCEPTED' });
       await closeOpenInterviews(tx, offer.applicationId, 'Ứng viên đã nhận việc', now);
       const employer = offer.application.jobPost.employerProfile;
       await outbox.notify(tx, {
@@ -581,6 +586,7 @@ export const decline = async (user, idParam, body = {}, idempotencyKey) => {
         data: { studentSeenAt: now },
       });
       if (!ok) throw offerNotOpen(await repo.findOffer(offer.id, tx));
+      await auditOffer(tx, offer, offer.application, 'offer.declined', { from: 'PENDING', to: 'DECLINED', metadata: { reason } });
       await closeOpenInterviews(tx, offer.applicationId, 'Ứng viên đã từ chối đề nghị', now);
       await outbox.notify(tx, {
         userId: offer.application.jobPost.employerProfile.userId,

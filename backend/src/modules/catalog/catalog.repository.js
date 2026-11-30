@@ -56,6 +56,10 @@ export const usageCounts = async (type) => {
       add(toMap(employers, 'locationId'));
       return { usageCount: usage };
     }
+    case 'report-reasons': {
+      const rows = await prisma.report.groupBy({ by: ['reasonId'], _count: { _all: true } });
+      return { usageCount: toMap(rows, 'reasonId') };
+    }
     default:
       // Loại giấy tờ, lý do báo cáo: Đợt 1 chưa có dữ liệu tham chiếu
       return {};

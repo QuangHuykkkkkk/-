@@ -2,14 +2,12 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { getApplyPreview, submitApplication } from '../../api/applicationsApi';
 import { getSimilarJobs } from '../../api/publicApi';
-import { updatePrivacy } from '../../api/studentApi';
 import AppModal from '../../components/common/AppModal';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
 import VerifiedBadge from '../../components/common/VerifiedBadge';
 import WeekGrid from '../../components/common/WeekGrid';
 import ConnectedJobCard from '../../components/jobs/ConnectedJobCard';
 import MatchScore from '../../components/student/MatchScore';
-import PrivacyOptions from '../../components/student/PrivacyOptions';
 import QuickProfileModal from '../../components/student/QuickProfileModal';
 import useCvUpload from '../../components/student/useCvUpload';
 import useCvViewer from '../../components/student/useCvViewer';
@@ -101,7 +99,6 @@ export default function ApplyPage() {
   const [submitting, setSubmitting] = useState(false);
   const [networkError, setNetworkError] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
-  const [privacyOpen, setPrivacyOpen] = useState(false);
   const [closed, setClosed] = useState(false);
   const autoQuickShown = useRef(false);
   const similar = useFetch(() => (closed ? getSimilarJobs(jobId, 3) : Promise.resolve([])), [closed, jobId]);
@@ -176,17 +173,6 @@ export default function ApplyPage() {
       }
     } finally {
       setSubmitting(false);
-    }
-  };
-
-  const changePrivacy = async (value) => {
-    try {
-      await updatePrivacy(value);
-      preview.setData((d) => ({ ...d, contactSharePolicy: value }));
-      toast.success(vi.studentProfile.privacy.updated);
-      setPrivacyOpen(false);
-    } catch (err) {
-      toast.error(err?.message || vi.student.saveFailed);
     }
   };
 
@@ -459,9 +445,9 @@ export default function ApplyPage() {
             <p className="small d-flex flex-wrap align-items-center gap-1">
               <i className="bi bi-shield-lock text-body-secondary" aria-hidden="true" />
               <span>{data.contactSharePolicy === 'on_apply' ? t.privacyOnApply : t.privacyOnInterview}</span>
-              <button type="button" className="btn btn-link btn-sm p-0" onClick={() => setPrivacyOpen(true)}>
-                · {t.changePrivacy}
-              </button>
+              <Link to="/sinh-vien/tai-khoan/rieng-tu" className="ms-1">
+                {t.changePrivacy}
+              </Link>
             </p>
           </fieldset>
         </div>
@@ -502,9 +488,6 @@ export default function ApplyPage() {
           preview.reload();
         }}
       />
-      <AppModal show={privacyOpen} size="lg" title={t.privacyTitle} onHide={() => setPrivacyOpen(false)}>
-        <PrivacyOptions value={data.contactSharePolicy} onChange={changePrivacy} />
-      </AppModal>
       {viewer}
     </div>
   );

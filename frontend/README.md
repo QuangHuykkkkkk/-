@@ -299,3 +299,21 @@ Các mục menu chưa có trang sẽ rơi vào route `*` của khu vực và hi�
 2. Khi backend chưa cấu hình SMTP, mã OTP và liên kết đặt lại mật khẩu được in ra console của backend.
 3. Backend phải bật CORS cho địa chỉ frontend (`CLIENT_URL`, mặc định `http://localhost:5173`) với `credentials: true` để cookie refresh token hoạt động.
 4. Response dạng bọc `{ success, message, data }` được `src/api/unwrap.js` tự bóc.
+
+### Đợt 4 + 5: Báo cáo vi phạm, quản trị, thống kê, tài khoản
+
+Các trang gọi thẳng API của backend, không có dữ liệu mock.
+
+| Đường dẫn | Nội dung |
+| --- | --- |
+| Nút "Báo cáo" | Có ở chi tiết tin, trang NTD, menu ⋯ của thẻ đơn và trang đề nghị (`components/reports/ReportButton`). Khách đăng nhập xong thì form mở lại đúng đối tượng nhờ `?bao-cao=` |
+| `/sinh-vien/bao-cao`, `/ntd/bao-cao` | Báo cáo đã gửi và kết quả chung |
+| `/admin` | Việc cần xử lý, 8 thẻ số liệu, biểu đồ. Tự làm mới mỗi 60 giây khi tab đang hiển thị. Badge thanh bên dùng chung số liệu (`utils/queueCounts.js`) |
+| `/admin/bao-cao/:id?` | Hàng đợi 3 cột, gom theo đối tượng, hoàn tác trong 5 giây (trừ khoá tài khoản) |
+| `/admin/nguoi-dung`, `/admin/nguoi-dung/:id` | Danh sách, chi tiết, khoá 2 bước, mở khoá, phiên đăng nhập |
+| `/admin/nhat-ky` | Nhật ký chỉ đọc (`components/audit/AuditLog`, dùng lại ở tab Hoạt động của người dùng) |
+| `/admin/thong-ke`, `/ntd/thong-ke` | Thống kê. Khoảng thời gian nằm trên URL: `?tu=&den=&gom=ngay\|tuan\|thang\|quy&so-sanh=1` |
+| `/sinh-vien/tai-khoan/*`, `/ntd/cai-dat/*` | Bảo mật, liên hệ, quyền riêng tư (SV), ai xem hồ sơ (SV), phiên đăng nhập, thông báo |
+
+- **Biểu đồ:** `components/charts/` dùng SVG/CSS thuần, không có thư viện biểu đồ. Màu theo thứ tự cố định trong `chartUtils.js`, nền tối có sắc độ riêng trong `Charts.css`. Đổi màu thì cần kiểm tra lại độ tương phản và khả năng phân biệt của người mù màu.
+- **Chuỗi giao diện:** nằm trong `i18n/viDot45.js` và được gộp vào `i18n/vi.js`.

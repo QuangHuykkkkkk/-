@@ -48,8 +48,23 @@ import StudentHomePage from '../pages/student/StudentHomePage';
 import ProfilePage from '../pages/student/profile/ProfilePage';
 import NotificationSettingsPage from '../pages/NotificationSettingsPage';
 import NotificationsPage from '../pages/NotificationsPage';
-import WelcomePage from '../pages/WelcomePage';
 import NotificationsRoot from '../context/NotificationsContext';
+import ReportProvider from '../context/ReportContext';
+import AccountIndex from '../pages/account/AccountIndex';
+import AccountLayout from '../pages/account/AccountLayout';
+import ContactPage from '../pages/account/ContactPage';
+import PrivacyPage from '../pages/account/PrivacyPage';
+import ProfileViewsPage from '../pages/account/ProfileViewsPage';
+import SecurityPage from '../pages/account/SecurityPage';
+import SessionsPage from '../pages/account/SessionsPage';
+import AdminDashboardPage from '../pages/admin/AdminDashboardPage';
+import AuditLogPage from '../pages/admin/AuditLogPage';
+import ReportQueuePage from '../pages/admin/reports/ReportQueuePage';
+import AdminStatsPage from '../pages/admin/stats/AdminStatsPage';
+import UserDetailPage from '../pages/admin/users/UserDetailPage';
+import UsersPage from '../pages/admin/users/UsersPage';
+import EmployerStatsPage from '../pages/employer/stats/EmployerStatsPage';
+import MyReportsPage from '../pages/MyReportsPage';
 
 // Chỉ có ở môi trường dev — bị loại khỏi bản build production
 const KitchenSinkPage = import.meta.env.DEV ? lazy(() => import('../pages/KitchenSinkPage')) : null;
@@ -67,6 +82,15 @@ const PUBLIC_COMING_SOON = [
   'lien-he',
 ];
 
+/** Các trang tài khoản dùng chung cho sinh viên và NTD (Đợt 5) */
+const accountChildren = [
+  { index: true, element: <AccountIndex /> },
+  { path: 'bao-mat', element: <SecurityPage /> },
+  { path: 'lien-he', element: <ContactPage /> },
+  { path: 'phien-dang-nhap', element: <SessionsPage /> },
+  { path: 'thong-bao', element: <NotificationSettingsPage /> },
+];
+
 /** Khu sinh viên (Đợt 2) */
 const studentChildren = [
   { index: true, element: <StudentHomePage /> },
@@ -76,14 +100,25 @@ const studentChildren = [
   { path: 'don-ung-tuyen/:id', element: <ApplicationDetailPage /> },
   { path: 'viec-da-luu', element: <SavedJobsPage /> },
   { path: 'lich-phong-van', element: <StudentInterviewsPage /> },
-  { path: 'tai-khoan/thong-bao', element: <NotificationSettingsPage /> },
+  {
+    path: 'tai-khoan',
+    element: <AccountLayout area="student" />,
+    children: [...accountChildren, { path: 'rieng-tu', element: <PrivacyPage /> }, { path: 'luot-xem-ho-so', element: <ProfileViewsPage /> }],
+  },
+  { path: 'bao-cao', element: <MyReportsPage /> },
   { path: 'de-nghi/:offerId', element: <StudentOfferPage /> },
   { path: '*', element: <ComingSoonPage /> },
 ];
 
 /** Khu Admin: các màn hình đã xây dựng + phần còn lại → ComingSoonPage */
 const adminChildren = [
-  { index: true, element: <WelcomePage /> },
+  { index: true, element: <AdminDashboardPage /> },
+  { path: 'nguoi-dung', element: <UsersPage /> },
+  { path: 'nguoi-dung/:id', element: <UserDetailPage /> },
+  { path: 'bao-cao/:id?', element: <ReportQueuePage /> },
+  { path: 'nhat-ky', element: <AuditLogPage /> },
+  { path: 'thong-ke', element: <AdminStatsPage /> },
+  { path: 'tai-khoan', element: <SecurityPage /> },
   { path: 'danh-muc', element: <CatalogPage /> },
   { path: 'xac-minh/:id?', element: <VerificationQueuePage /> },
   { path: 'kiem-duyet-tin/:id?', element: <ModerationQueuePage /> },
@@ -103,14 +138,20 @@ const employerChildren = [
   { path: 'ung-vien/:applicationId/de-nghi', element: <OfferFormPage /> },
   { path: 'de-nghi', element: <EmployerOffersPage /> },
   { path: 'lich-phong-van', element: <EmployerInterviewsPage /> },
-  { path: 'cai-dat/thong-bao', element: <NotificationSettingsPage /> },
+  { path: 'cai-dat', element: <AccountLayout area="employer" />, children: accountChildren },
+  { path: 'thong-ke', element: <EmployerStatsPage /> },
+  { path: 'bao-cao', element: <MyReportsPage /> },
   { path: '*', element: <ComingSoonPage /> },
 ];
 
 export const routes = [
   {
-    // Gốc: trạng thái thông báo (chuông, Toast thông báo quan trọng) dùng chung cho mọi layout
-    element: <NotificationsRoot />,
+    // Gốc: hộp thoại báo cáo vi phạm + trạng thái thông báo (chuông, Toast) dùng chung cho mọi layout
+    element: (
+      <ReportProvider>
+        <NotificationsRoot />
+      </ReportProvider>
+    ),
     errorElement: (
       <ErrorLayout>
         <ServerErrorPage />

@@ -48,7 +48,9 @@ function Block({ title, children, id }) {
 }
 
 function MatchBlock({ data }) {
-  const { match } = data;
+  const { match, application } = data;
+  // Không có điểm (thiếu dữ liệu hoặc ứng viên tắt tính điểm)
+  if (!match && application.matchScore === null) return <p className="mb-0">{vi.applicants.scoreNone}</p>;
   if (!match) return <p className="text-body-secondary mb-0">{t.matchNone}</p>;
   return (
     <>

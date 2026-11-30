@@ -237,3 +237,33 @@ src/
 prisma/          schema.prisma, migrations/, seed.js
 tests/           auth.api.test.js
 ```
+
+## Đợt 4 + 5: Báo cáo vi phạm, quản trị, thống kê, tài khoản
+
+```powershell
+npx prisma migrate deploy   # migration 20261130090000_dot4_dot5_reports_audit_privacy
+npx prisma generate
+npm run prisma:seed         # bổ sung lý do báo cáo còn thiếu (không ghi đè dữ liệu đang có)
+npm run test:dot4
+npm run test:dot5
+```
+
+**Phải chạy migration trước khi bật backend.** Backend mới đọc các cột mới nên sẽ lỗi trên CSDL chưa nâng cấp. Tắt backend trước khi chạy `prisma generate`.
+
+| Nhóm | API |
+| --- | --- |
+| Báo cáo (SV, NTD) | `GET /reports/config` · `POST /reports` (Idempotency-Key) · `GET /me/reports` · bằng chứng: `POST /files` với `purpose=report_evidence` |
+| Báo cáo (Admin) | `GET /admin/reports?tab=&scope=&grouped=` · `GET /admin/reports/:id` · `POST …/assign` · `POST …/actions` · `POST …/resolve` |
+| Người dùng | `GET /admin/users` · `GET /admin/users/export.csv` · `GET /admin/users/:id` · `GET …/lock-impact` · `POST …/lock` · `POST …/unlock` · `POST …/revoke-sessions` |
+| Nhật ký (chỉ đọc) | `GET /admin/audit-logs` (con trỏ) · `GET /admin/audit-logs/export.csv` (tối đa 10.000 dòng) |
+| Tổng quan, thống kê | `GET /admin/dashboard?range=` · `GET /admin/queue-counts` · `GET /admin/stats/:tab` · `GET /admin/stats/:tab/export.csv?chart=` · `GET /employer/stats` · `GET /employer/stats/export.csv` |
+| Tài khoản | `POST /me/password` · `GET/PATCH /me/contact` · `GET /me/sessions` · `DELETE /me/sessions/:id` · `POST /me/sessions/revoke-others` · `GET/PATCH /student/privacy` · `GET /student/profile-views` |
+
+Quy tắc chính:
+
+- **Báo cáo:** mỗi người chỉ có một báo cáo đang mở cho một đối tượng (ràng buộc duy nhất `reports.open_key`), tối đa `REPORT_DAILY_LIMIT` báo cáo mỗi ngày theo giờ Việt Nam. Nhận xử lý là cập nhật có điều kiện nên hai Admin không thể cùng nhận một báo cáo. NTD không nhận được thông tin về người báo cáo.
+- **Khoá tài khoản:** kết luận "Khoá tài khoản" và thao tác khoá nằm trong cùng một transaction. Khoá NTD sẽ ẩn tin đang công khai, huỷ lịch phỏng vấn sắp tới, thu hồi đề nghị đang mở và giữ nguyên đơn. Khi mở khoá, tin bị ẩn do khoá chuyển về "Cần chỉnh sửa".
+- **Phiên đăng nhập:** access token có `sid`. Mỗi request cần đăng nhập đều kiểm tra tài khoản và phiên trong CSDL, nên khoá tài khoản hoặc đăng xuất thiết bị có hiệu lực ngay.
+- **Nhật ký:** gọi `writeAudit(tx, …)` trong cùng transaction với thao tác. Hành động mới phải khai báo trong `src/config/audit.js`. Nhật ký bắt đầu từ lúc nâng cấp, không dựng lại thao tác cũ. Riêng lịch sử trạng thái tài khoản được dựng lại từ ngày xác thực email và các tài khoản đang bị khoá.
+- **Chia sẻ liên hệ:** thay đổi áp dụng cho đơn mới và đơn NTD chưa mở. Server tự đánh dấu đã mở khi NTD xem chi tiết. Khi `isDiscoverable = false`, API không trả điểm phù hợp, kể cả điểm đã tính trước đó.
+- **Thống kê:** ngày tính theo giờ Việt Nam. Phễu đếm đơn từng đạt bước trong kỳ. Tỷ lệ tuyển dùng mẫu số là đơn nộp trong kỳ. `locationLevel=district` trả về phường/xã vì hệ thống dùng địa giới 2 cấp.
