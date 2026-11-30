@@ -5,9 +5,65 @@ import DocumentViewer from '../../../components/review/DocumentViewer';
 import useFetch from '../../../hooks/useFetch';
 import vi from '../../../i18n/vi';
 import { formatDateTime } from '../../../utils/format';
-import { DETAIL_FIELDS } from './verificationConfig';
+import { similarity } from '../../employer/verification/ekyc/ekycValidation';
+import { DETAIL_FIELDS, EKYC_FIELDS } from './verificationConfig';
 
 const t = vi.adminVerification;
+const e = vi.ekyc;
+
+/** Kết quả bước Xác thực CCCD (eKYC) đã được server kiểm tra lại */
+function EkycPanel({ ekyc }) {
+  if (!ekyc) {
+    return <p className="small text-body-secondary">{t.ekycMissing}</p>;
+  }
+  const manual = new Set(ekyc.manualEdits ?? []);
+  return (
+    <div className="row g-3">
+      <div className="col-lg-7">
+        <table className="table table-sm align-middle mb-0">
+          <tbody>
+            {EKYC_FIELDS.map(([key, format, labelKey]) => (
+              <tr key={key} className={manual.has(labelKey ?? key) ? 'table-warning' : ''}>
+                <th scope="row" className="fw-normal text-body-secondary" style={{ width: '38%' }}>
+                  {e.fields[labelKey ?? key]}
+                </th>
+                <td className="fw-medium">
+                  {format ? format(ekyc[key]) : ekyc[key] || '—'}
+                  {manual.has(labelKey ?? key) && (
+                    <span className="badge rounded-pill badge-soft badge-soft-warning ms-2">{e.sources.manual}</span>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="small text-body-secondary mt-2 mb-0">
+          {t.ekycSources(ekyc.sources?.qr, ekyc.sources?.ocr)}
+          {manual.size > 0 && <span className="text-warning-emphasis"> · {t.ekycManual(manual.size)}</span>}
+        </p>
+      </div>
+      <div className="col-lg-5">
+        <ul className="list-unstyled small d-grid gap-1 mb-2">
+          {(ekyc.checks ?? []).map((check) => (
+            <li key={check.key} className="d-flex gap-2">
+              <i className={`bi ${check.passed ? 'bi-check-circle-fill text-success' : 'bi-x-circle-fill text-danger'}`} aria-hidden="true" />
+              <span>
+                {check.label}
+                {check.detail && <span className="text-body-secondary"> · {check.detail}</span>}
+              </span>
+            </li>
+          ))}
+        </ul>
+        {ekyc.face && (
+          <div className="small text-body-secondary">
+            {e.faceSimilarity(similarity(ekyc.face.distance))}
+            {ekyc.face.completedAt && <> · {formatDateTime(ekyc.face.completedAt)}</>}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
 
 /** Thumbnail giấy tờ: ảnh lấy qua link xem có hạn; PDF hiện icon + tên tệp */
 function DocumentThumb({ doc, onOpen, changed }) {
@@ -111,6 +167,9 @@ export default function VerificationDetail({ detail }) {
             {t.changedLegend}
           </p>
         )}
+
+        <h3 className="h6 fw-bold mt-4">{t.ekycTitle}</h3>
+        <EkycPanel ekyc={detail.ekyc} />
 
         <h3 className="h6 fw-bold mt-4">{t.documents}</h3>
         <p className="small text-body-secondary">

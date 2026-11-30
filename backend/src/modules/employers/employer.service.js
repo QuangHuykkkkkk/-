@@ -1,4 +1,4 @@
-import { VERIFICATION_CONFIG, VERIFICATION_REQUIREMENTS } from '../../config/verification.js';
+import { EKYC_DOCUMENT_KEYS, VERIFICATION_CONFIG, VERIFICATION_REQUIREMENTS } from '../../config/verification.js';
 import {
   chainFromId,
   fullAddress,
@@ -11,6 +11,7 @@ import { toId, validationError, versionConflict } from '../../utils/http.js';
 import { trimOrNull, trimText } from '../../utils/text.js';
 import { assertOwnedFiles, presentFile } from '../files/file.service.js';
 import { employerSlug } from '../jobs/job.presenter.js';
+import { validateEkyc } from './ekyc.validation.js';
 import * as repo from './employer.repository.js';
 import { validateProfile, validateSubmission } from './employer.validation.js';
 
@@ -173,6 +174,7 @@ export const presentRequest = (request, locations) => ({
   fixGuidance: request.fixGuidance,
   flaggedFields: Array.isArray(request.flaggedFields) ? request.flaggedFields : [],
   data: requestData(request, locations),
+  ekyc: request.ekyc ?? null,
   documents: Object.fromEntries(request.documents.map((d) => [d.documentKey, presentFile(d.file)])),
 });
 
@@ -219,11 +221,18 @@ export const saveDraft = async (userId, body) => {
   if (profile.verificationStatus === 'PENDING') {
     throw new ApiError(409, 'ALREADY_PENDING', 'Hồ sơ xác minh đang chờ duyệt, không sửa nháp được');
   }
-  const raw = body?.data && typeof body.data === 'object' && !Array.isArray(body.data) ? body.data : {};
+  const input = body?.data && typeof body.data === 'object' && !Array.isArray(body.data) ? body.data : {};
+  // Phiên eKYC (kết quả đọc CCCD, ảnh CCCD, ảnh khuôn mặt) không lưu vào nháp: mỗi lần gửi phải quét lại
+  const raw = { ...input };
+  delete raw.ekyc;
   const documents = await ownedDocuments(userId, raw.documents);
   const data = {
     ...stripIdNumber(raw),
-    documents: Object.fromEntries(Object.entries(documents).map(([key, file]) => [key, presentFile(file)])),
+    documents: Object.fromEntries(
+      Object.entries(documents)
+        .filter(([key]) => !EKYC_DOCUMENT_KEYS.includes(key))
+        .map(([key, file]) => [key, presentFile(file)]),
+    ),
   };
   if (JSON.stringify(data).length > DRAFT_MAX_BYTES) throw validationError({ data: 'Dữ liệu nháp quá lớn' });
 
@@ -251,6 +260,18 @@ export const submitVerification = async (userId, body) => {
   for (const { key } of required) {
     if (!missingDocuments.includes(key) && !documents[key]) missingDocuments.push(key);
   }
+
+  // eKYC: kiểm tra lại kết quả đọc CCCD + quét khuôn mặt; số CCCD đã khai phải trùng số trên thẻ
+  const { fields: ekycFields, ekyc } = validateEkyc(data.ekyc, {
+    representativeName: data.representativeName,
+    legalName: data.legalName,
+    employerType: data.employerType,
+    files: documents,
+  });
+  Object.assign(fields, ekycFields);
+  const cardId = String(data.ekyc?.front?.idNumber ?? '').replace(/\D/g, '');
+  if (!fields.idNumber && cardId && trimText(data.idNumber) !== cardId) fields.idNumber = 'Số CCCD không khớp với số đọc được trên thẻ';
+
   if (Object.keys(fields).length || missingDocuments.length) {
     throw validationError(fields, 'Hồ sơ xác minh chưa đầy đủ', { missingDocuments });
   }
@@ -270,6 +291,7 @@ export const submitVerification = async (userId, body) => {
       contactEmail: profile.contactEmail,
       locationId: chain.wardId,
       address: trimText(data.addressLine),
+      ekyc,
     },
     // Chỉ lưu giấy tờ bắt buộc của loại hình đã chọn
     documents: required.map(({ key }) => ({ documentKey: key, fileId: documents[key].id })),

@@ -10,10 +10,14 @@ import useToast from '../../../hooks/useToast';
 import vi from '../../../i18n/vi';
 import { getFieldErrors } from '../../../utils/apiErrors';
 import { formatTime } from '../../../utils/format';
-import { validateIdNumber, validateTaxCode, validateText } from '../../../utils/validators';
+import { validateTaxCode, validateText } from '../../../utils/validators';
+import EkycStep from './ekyc/EkycStep';
+import { EKYC_DOCUMENT_KEYS, similarity, validateEkycStep } from './ekyc/ekycValidation';
 
 const t = vi.verification;
-const REVIEW_STEP = 4;
+const EKYC_STEP = 3;
+const DOCUMENTS_STEP = 4;
+const REVIEW_STEP = 5;
 const STEP_OF_FIELD = {
   employerType: 0,
   legalName: 1,
@@ -22,7 +26,15 @@ const STEP_OF_FIELD = {
   addressLine: 1,
   representativeName: 2,
   representativeTitle: 2,
-  idNumber: 2,
+  idNumber: EKYC_STEP,
+  ekyc: EKYC_STEP,
+};
+
+/** Bước chứa lỗi server trả về (ekyc.*, documents.<key>, trường thường) */
+const stepOfError = (key) => {
+  if (key.startsWith('ekyc')) return EKYC_STEP;
+  if (key.startsWith('documents.')) return EKYC_DOCUMENT_KEYS.includes(key.slice(10)) ? EKYC_STEP : DOCUMENTS_STEP;
+  return STEP_OF_FIELD[key] ?? 0;
 };
 
 const emptyData = {
@@ -36,20 +48,31 @@ const emptyData = {
   idNumber: '',
   idNumberLast4: '',
   documents: {},
+  ekyc: null,
 };
+
+/** Giấy tờ không thuộc phiên eKYC (phiên eKYC luôn phải làm lại ở mỗi lần gửi) */
+const withoutEkycDocuments = (documents = {}) =>
+  Object.fromEntries(Object.entries(documents).filter(([key]) => !EKYC_DOCUMENT_KEYS.includes(key)));
 
 /** Dữ liệu ban đầu: nháp đang có → dữ liệu lần gửi trước → trống */
 const initialData = (verification, mode) => {
-  if (verification.draft?.data && mode !== 'update') return { ...emptyData, ...verification.draft.data };
+  if (verification.draft?.data && mode !== 'update') {
+    const draft = verification.draft.data;
+    return { ...emptyData, ...draft, ekyc: null, documents: withoutEkycDocuments(draft.documents) };
+  }
   const previous = verification.current;
   if (!previous) return emptyData;
   return {
     ...emptyData,
     ...previous.data,
     idNumber: '',
-    documents: { ...previous.documents },
+    ekyc: null,
+    documents: withoutEkycDocuments(previous.documents),
   };
 };
+
+const otherDocuments = (requirements, type) => (requirements[type] ?? []).filter((doc) => !EKYC_DOCUMENT_KEYS.includes(doc.key));
 
 const validateStep = (step, data, requirements) => {
   const errors = {};
@@ -64,10 +87,10 @@ const validateStep = (step, data, requirements) => {
     errors.representativeName = validateText(data.representativeName, { required: true, max: 100 });
     errors.representativeTitle =
       data.employerType === 'individual' ? '' : validateText(data.representativeTitle, { required: true, max: 100 });
-    errors.idNumber = !data.idNumber && data.idNumberLast4 ? '' : validateIdNumber(data.idNumber);
   }
-  if (step === 3) {
-    for (const doc of requirements[data.employerType] ?? []) {
+  if (step === EKYC_STEP) Object.assign(errors, validateEkycStep(data.ekyc, data.documents, data));
+  if (step === DOCUMENTS_STEP) {
+    for (const doc of otherDocuments(requirements, data.employerType)) {
       if (!data.documents?.[doc.key]) errors[`documents.${doc.key}`] = vi.validation.documentRequired;
     }
   }
@@ -107,7 +130,7 @@ function WizardSteps({ step }) {
 const FixBadge = () => <span className="badge rounded-pill badge-soft badge-soft-warning">{t.needsFix}</span>;
 
 /**
- * Wizard 4 bước gửi xác minh: Loại hình → Thông tin pháp lý → Người đại diện → Giấy tờ → Kiểm tra & gửi.
+ * Wizard 5 bước gửi xác minh: Loại hình → Thông tin pháp lý → Người đại diện → Xác thực CCCD (eKYC) → Giấy tờ → Kiểm tra & gửi.
  *
  * @param {object} props
  * @param {object} props.verification  Dữ liệu GET /employer/verification
@@ -124,24 +147,32 @@ export default function VerificationWizard({ verification, mode, onSubmitted }) 
   );
 
   const [data, setData] = useState(() => initialData(verification, mode));
-  const [step, setStep] = useState(() => (mode !== 'update' ? Math.min(verification.draft?.step ?? 0, REVIEW_STEP) : 0));
+  // Phiên eKYC không nằm trong nháp → tiếp tục nháp thì quay lại tối đa bước Xác thực CCCD
+  const [step, setStep] = useState(() => (mode !== 'update' ? Math.min(verification.draft?.step ?? 0, EKYC_STEP) : 0));
   const [showErrors, setShowErrors] = useState(false);
   const [serverErrors, setServerErrors] = useState({});
   const [draftState, setDraftState] = useState({ status: verification.draft?.savedAt ? 'saved' : 'idle', savedAt: verification.draft?.savedAt });
   const [committed, setCommitted] = useState(false);
   const [commitError, setCommitError] = useState('');
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [idFocused, setIdFocused] = useState(false);
   const headingRef = useRef(null);
 
   const addressLabel = useLocationLabel(data.registeredLocation);
   const stepErrors = step < REVIEW_STEP ? validateStep(step, data, requirements) : {};
   const errorOf = (key) => serverErrors[key] || (showErrors ? stepErrors[key] : '') || '';
-  const docs = requirements[data.employerType] ?? [];
+  const docs = otherDocuments(requirements, data.employerType);
 
   const set = (key, value) => {
     setData((prev) => ({ ...prev, [key]: value }));
     setServerErrors((prev) => ({ ...prev, [key]: undefined }));
+  };
+
+  /** Cập nhật từ bước eKYC: xoá lỗi server của bước này khi dữ liệu đổi */
+  const updateFromEkyc = (fn) => {
+    setData(fn);
+    setServerErrors((prev) =>
+      Object.fromEntries(Object.entries(prev).filter(([key]) => stepOfError(key) !== EKYC_STEP && key !== 'representativeName')),
+    );
   };
 
   const goTo = async (nextStep) => {
@@ -182,7 +213,7 @@ export default function VerificationWizard({ verification, mode, onSubmitted }) 
       });
       if (Object.keys(mapped).length) {
         setServerErrors(mapped);
-        const firstStep = Math.min(...Object.keys(mapped).map((key) => (key.startsWith('documents.') ? 3 : STEP_OF_FIELD[key] ?? 0)));
+        const firstStep = Math.min(...Object.keys(mapped).map(stepOfError));
         setStep(firstStep);
         toast.error(t.submitInvalid);
       } else {
@@ -227,8 +258,9 @@ export default function VerificationWizard({ verification, mode, onSubmitted }) 
     );
   };
 
-  const maskedId = data.idNumber ? `${'•'.repeat(Math.max(0, data.idNumber.length - 4))}${data.idNumber.slice(-4)}` : '';
   const typeLabel = vi.employerTypes[data.employerType]?.label ?? '—';
+  const ekycFront = data.ekyc?.front ?? {};
+  const ekycFace = data.ekyc?.face;
 
   const summary = [
     { step: 0, rows: [[t.fields.employerType, typeLabel]] },
@@ -245,10 +277,21 @@ export default function VerificationWizard({ verification, mode, onSubmitted }) 
       rows: [
         [t.fields.representativeName, data.representativeName],
         [t.fields.representativeTitle, data.representativeTitle || '—'],
-        [t.fields.idNumber, data.idNumber ? `••••••••${data.idNumber.slice(-4)}` : `••••••••${data.idNumberLast4}`],
       ],
     },
-    { step: 3, rows: docs.map((doc) => [doc.label, data.documents?.[doc.key]?.originalName ?? '—']) },
+    {
+      step: EKYC_STEP,
+      rows: [
+        [t.fields.idNumber, data.idNumber ? `••••••••${data.idNumber.slice(-4)}` : '—'],
+        [vi.ekyc.fields.fullName, ekycFront.fullName],
+        [t.ekycSummary.dateOfBirth, ekycFront.dateOfBirth],
+        [t.ekycSummary.expiryDate, ekycFront.expiryDate],
+        [t.ekycSummary.face, ekycFace?.matched ? t.ekycSummary.faceOk(similarity(ekycFace.distance)) : '—'],
+      ],
+    },
+    ...(docs.length
+      ? [{ step: DOCUMENTS_STEP, rows: docs.map((doc) => [doc.label, data.documents?.[doc.key]?.originalName ?? '—']) }]
+      : []),
   ];
 
   return (
@@ -308,21 +351,20 @@ export default function VerificationWizard({ verification, mode, onSubmitted }) 
               required: data.employerType !== 'individual',
               maxLength: 100,
             })}
-            {textField('idNumber', t.idNumber, {
-              required: !data.idNumberLast4,
-              inputMode: 'numeric',
-              maxLength: 12,
-              autoComplete: 'off',
-              hint: data.idNumberLast4 && !data.idNumber ? t.idNumberKept(data.idNumberLast4) : t.idNumberHint,
-              value: idFocused ? data.idNumber : maskedId,
-              onFocus: () => setIdFocused(true),
-              onBlur: () => setIdFocused(false),
-              onChange: (e) => set('idNumber', e.target.value.replace(/\D/g, '')),
-            })}
+            <div className="alert alert-info py-2 small d-flex gap-2 mb-0" role="note">
+              <i className="bi bi-person-vcard" aria-hidden="true" />
+              {t.representativeIdNote}
+            </div>
           </div>
         )}
 
-        {step === 3 && (
+        {step === EKYC_STEP && (
+          <EkycStep data={data} update={updateFromEkyc} errorOf={errorOf} flagged={flagged} fixBadge={<FixBadge />} />
+        )}
+
+        {step === DOCUMENTS_STEP && docs.length === 0 && <p className="text-body-secondary mb-0">{t.noExtraDocuments}</p>}
+
+        {step === DOCUMENTS_STEP && docs.length > 0 && (
           <div className="d-grid gap-3">
             <p className="text-body-secondary mb-0">{t.documentsIntro}</p>
             <div className="alert alert-secondary py-2 small d-flex gap-2 mb-0" role="note">

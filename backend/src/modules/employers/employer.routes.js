@@ -62,9 +62,9 @@ import * as employerController from './employer.controller.js';
  *   post:
  *     tags: [Employer]
  *     summary: Gửi xác minh
- *     description: "data.documents: { <key>: { id } } — key theo loại hình (company: business_license, representative_id; household: household_certificate, representative_id; individual: id_front, id_back)."
+ *     description: "data.documents: { <key>: { id } } — company: business_license; household: household_certificate; mọi loại hình thêm id_front, id_back, face_photo (ảnh JPG/PNG ≤ 1 MB). data.ekyc: kết quả bước Xác thực CCCD (front, back, face) — server kiểm tra lại số CCCD với ngày sinh/giới tính, tuổi ≥ 18, hạn thẻ, họ tên khớp người đại diện, liveness 4 hướng, khoảng cách khuôn mặt ≤ 0.6."
  *     security: [{ bearerAuth: [] }]
- *     requestBody: { content: { application/json: { example: { data: { employerType: company, legalName: "Công ty TNHH ABC", taxCode: "0312345678", registeredLocation: { provinceId: 1, wardId: 3 }, addressLine: "12 Lê Lợi", representativeName: "Nguyễn Văn A", representativeTitle: "Giám đốc", idNumber: "079123456789", documents: { business_license: { id: 10 }, representative_id: { id: 11 } } } } } } }
+ *     requestBody: { content: { application/json: { example: { data: { employerType: company, legalName: "Công ty TNHH ABC", taxCode: "0312345678", registeredLocation: { provinceId: 1, wardId: 3 }, addressLine: "12 Lê Lợi", representativeName: "Nguyễn Văn A", representativeTitle: "Giám đốc", idNumber: "079090123456", ekyc: { front: { idNumber: "079090123456", fullName: "NGUYỄN VĂN A", dateOfBirth: "15/03/1990", gender: "Nam", nationality: "Việt Nam", placeOfOrigin: "TP. Hồ Chí Minh", placeOfResidence: "12 Lê Lợi, TP. Hồ Chí Minh", expiryDate: "15/03/2030" }, back: { issueDate: "10/08/2021", issuedBy: "Cục Cảnh sát QLHC về TTXH" }, sources: { qr: true, ocr: true }, manualEdits: [], face: { livenessPassed: true, challenges: [left, right, up, down], distance: 0.42, matched: true } }, documents: { business_license: { id: 10 }, id_front: { id: 11 }, id_back: { id: 12 }, face_photo: { id: 13 } } } } } } }
  *     responses:
  *       200: { description: "{ status: pending, current }" }
  *       409: { description: ALREADY_PENDING }

@@ -36,6 +36,25 @@ const call = async (method, path, { body, token, form } = {}) => {
 };
 
 const tinyPdf = Buffer.from('%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF');
+const tinyPng = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000000', 'hex');
+
+/** Kết quả eKYC hợp lệ: 079 (TP.HCM) · 0 = nam sinh 1900–1999 · 90 = năm 1990 */
+const validEkyc = (fullName) => ({
+  front: {
+    idNumber: '079090123456',
+    fullName,
+    dateOfBirth: '15/03/1990',
+    gender: 'Nam',
+    nationality: 'Việt Nam',
+    placeOfOrigin: 'Quận 1, TP. Hồ Chí Minh',
+    placeOfResidence: '1 Lê Lợi, Phường Sài Gòn, TP. Hồ Chí Minh',
+    expiryDate: '15/03/2030',
+  },
+  back: { issueDate: '10/08/2021', issuedBy: 'Cục Cảnh sát quản lý hành chính về trật tự xã hội' },
+  sources: { qr: true, ocr: true },
+  manualEdits: [],
+  face: { livenessPassed: true, challenges: ['left', 'right', 'up', 'down'], distance: 0.41, matched: true, completedAt: new Date().toISOString() },
+});
 const upload = (token, purpose, buffer, name, type) => {
   const form = new FormData();
   form.append('file', new Blob([buffer], { type }), name);
@@ -160,8 +179,13 @@ test('Tệp: kiểm tra loại theo nội dung; giấy tờ riêng tư không c�
   assert.equal(ok1.status, 201);
   assert.equal(ok1.data.url, null);
   assert.equal(ok1.data.originalName, 'giấy phép.pdf');
-  const ok2 = await upload(employerToken, 'verification_document', tinyPdf, 'cccd.pdf', 'application/pdf');
-  ctx.docs = { business_license: { id: ok1.data.id }, representative_id: { id: ok2.data.id } };
+  ctx.docs = { business_license: { id: ok1.data.id } };
+  for (const key of ['id_front', 'id_back', 'face_photo']) {
+    const img = await upload(employerToken, 'verification_document', tinyPng, `${key}.png`, 'image/png');
+    assert.equal(img.status, 201);
+    ctx.docs[key] = { id: img.data.id };
+  }
+  ctx.pdfId = ok1.data.id;
 
   // Chỉ chủ tệp / Admin lấy được link; link có chữ ký, sai chữ ký → 403
   assert.equal((await call('GET', `/files/${ok1.data.id}/view-url`, { token: studentToken })).status, 403);
@@ -230,15 +254,37 @@ test('Xác minh: gửi → yêu cầu bổ sung (NTD thấy nguyên văn lý do)
     addressLine: '1 Lê Lợi',
     representativeName: 'Nguyễn Văn A',
     representativeTitle: 'Giám đốc',
-    idNumber: '079123456789',
+    idNumber: '079090123456',
+    ekyc: validEkyc('NGUYỄN VĂN A'),
   };
   const missing = await call('POST', '/employer/verification/submit', { token: employerToken, body: { data } });
   assert.equal(missing.status, 422);
-  assert.deepEqual(missing.body.missingDocuments, ['business_license', 'representative_id']);
+  assert.deepEqual(missing.body.missingDocuments, ['business_license', 'id_front', 'id_back', 'face_photo']);
 
-  const draft = await call('PUT', '/employer/verification/draft', { token: employerToken, body: { step: 2, data } });
+  const draft = await call('PUT', '/employer/verification/draft', { token: employerToken, body: { step: 2, data: { ...data, documents: ctx.docs } } });
   assert.equal(draft.data.data.idNumber, undefined, 'không lưu số CCCD đầy đủ');
-  assert.equal(draft.data.data.idNumberLast4, '6789');
+  assert.equal(draft.data.data.idNumberLast4, '3456');
+  assert.equal(draft.data.data.ekyc, undefined, 'phiên eKYC không lưu vào nháp');
+  assert.deepEqual(Object.keys(draft.data.data.documents), ['business_license'], 'ảnh CCCD/khuôn mặt không lưu vào nháp');
+
+  // eKYC: server kiểm tra lại, không tin client
+  const bad = validEkyc('TRẦN THỊ B');
+  bad.front.gender = 'Nữ'; // số thứ 4 = 0 → nam
+  bad.front.expiryDate = '01/01/2020';
+  bad.face.challenges = ['left', 'left'];
+  const ekycInvalid = await call('POST', '/employer/verification/submit', {
+    token: employerToken,
+    body: { data: { ...data, ekyc: bad, documents: { ...ctx.docs, face_photo: { id: ctx.pdfId } } } },
+  });
+  assert.equal(ekycInvalid.status, 422);
+  const f = ekycInvalid.body.fields;
+  assert.ok(f['ekyc.idNumber'] && f['ekyc.fullName'] && f['ekyc.expiryDate'] && f['ekyc.face'], JSON.stringify(f));
+  assert.ok(f['documents.face_photo'], 'ảnh khuôn mặt phải là ảnh, không phải PDF');
+  const mismatch = await call('POST', '/employer/verification/submit', {
+    token: employerToken,
+    body: { data: { ...data, idNumber: '079090999999', documents: ctx.docs } },
+  });
+  assert.ok(mismatch.body.fields?.idNumber, 'số CCCD khai phải trùng số trên thẻ');
 
   const first = await call('POST', '/employer/verification/submit', { token: employerToken, body: { data: { ...data, documents: ctx.docs } } });
   assert.equal(first.status, 200);
@@ -266,14 +312,18 @@ test('Xác minh: gửi → yêu cầu bổ sung (NTD thấy nguyên văn lý do)
 
   const second = await call('POST', '/employer/verification/submit', {
     token: employerToken,
-    body: { data: { ...data, idNumber: undefined, idNumberLast4: '6789', documents: ctx.docs } },
+    body: { data: { ...data, documents: ctx.docs } },
   });
   assert.equal(second.status, 200);
   assert.equal(second.data.current.attempt, 2);
 
   const detail = await call('GET', `/admin/verifications/${second.data.current.id}`, { token: adminToken });
   assert.equal(detail.data.previous.id, requestId);
-  assert.equal(detail.data.documents.length, 2);
+  assert.equal(detail.data.documents.length, 4);
+  assert.equal(detail.data.ekyc.idNumberLast4, '3456');
+  assert.equal(detail.data.ekyc.face.matched, true);
+  assert.ok(detail.data.ekyc.checks.every((c) => c.passed));
+  assert.equal(JSON.stringify(detail.data.ekyc).includes('079090123456'), false, 'không lưu số CCCD đầy đủ');
 
   const approved = await call('POST', `/admin/verifications/${second.data.current.id}/decision`, { token: adminToken, body: { action: 'approve' } });
   assert.equal(approved.status, 200);
