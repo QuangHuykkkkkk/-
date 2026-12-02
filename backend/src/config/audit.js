@@ -77,6 +77,7 @@ export const AUDIT_ACTIONS = Object.freeze(
       'account.password_reset': 'Đặt lại mật khẩu',
       'account.contact_updated': 'Cập nhật thông tin liên hệ',
       'account.privacy_updated': 'Cập nhật quyền riêng tư',
+      'file.viewed': 'Xem tài liệu riêng tư',
     }),
   ]),
 );
@@ -92,6 +93,7 @@ export const AUDIT_ENTITY_LABELS = Object.freeze({
   verification: 'Hồ sơ xác minh',
   report: 'Báo cáo',
   user: 'Tài khoản',
+  file: 'Tệp',
 });
 
 /** Trang Admin của đối tượng (null = không có trang riêng, frontend lọc nhật ký theo đối tượng) */

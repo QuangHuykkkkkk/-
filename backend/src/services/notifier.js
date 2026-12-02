@@ -15,12 +15,16 @@ import { renderEmail } from './emailTemplates.js';
 
 const ROLE_OF = { STUDENT: 'student', EMPLOYER: 'employer', ADMIN: 'admin' };
 
-/** Người nhận có bật email loại này không (bắt buộc → luôn bật) */
-export const emailEnabledFor = (type, role, pref) => {
+/**
+ * Người nhận có bật email loại này không (bắt buộc → luôn bật).
+ * @param {object|null} prefs  users.notification_prefs: { "<type>": true|false }
+ */
+export const emailEnabledFor = (type, role, prefs) => {
   const cfg = typeConfigFor(type, role);
   if (!cfg) return false;
   if (cfg.locked) return true;
-  return pref ? pref.emailEnabled : cfg.email;
+  const saved = prefs?.[type];
+  return typeof saved === 'boolean' ? saved : cfg.email;
 };
 
 const clip = (text, max) => (text ? String(text).slice(0, max) : null);
@@ -34,15 +38,12 @@ const clip = (text, max) => (text ? String(text).slice(0, max) : null);
 export const createNotification = async (db, input) => {
   const user = await db.user.findUnique({
     where: { id: input.userId },
-    select: { id: true, email: true, fullName: true, status: true, role: { select: { code: true } } },
+    select: { id: true, email: true, fullName: true, status: true, role: true, notificationPrefs: true },
   });
   if (!user) return null;
-  const role = ROLE_OF[user.role.code];
+  const role = ROLE_OF[user.role];
   const cfg = typeConfigFor(input.type, role);
-  const pref = cfg
-    ? await db.notificationPreference.findUnique({ where: { userId_type: { userId: user.id, type: input.type } } })
-    : null;
-  const wantsEmail = user.status !== 'LOCKED' && emailEnabledFor(input.type, role, pref);
+  const wantsEmail = user.status !== 'LOCKED' && emailEnabledFor(input.type, role, user.notificationPrefs);
   const digest = wantsEmail && Boolean(cfg?.digest);
 
   if (input.dedupeKey) {

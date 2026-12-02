@@ -43,12 +43,12 @@ const resolveActor = async (db, explicit) => {
   if (actor.name && actor.role) return actor;
   const user = await db.user.findUnique({
     where: { id: actor.id },
-    select: { id: true, fullName: true, email: true, role: { select: { code: true } }, employerProfile: { select: { companyName: true } } },
+    select: { id: true, fullName: true, email: true, role: true, employerProfile: { select: { companyName: true } } },
   });
   if (!user) return { id: null, role: 'system', name: null };
   return {
     id: user.id,
-    role: user.role.code.toLowerCase(),
+    role: user.role.toLowerCase(),
     name: user.employerProfile?.companyName || user.fullName || user.email.split('@')[0],
   };
 };

@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import * as authApi from '../api/authApi';
 import { sessionStats, setAccessToken } from '../api/client';
-import DocumentTypeSelect from '../components/catalog/DocumentTypeSelect';
 import IndustrySelect from '../components/catalog/IndustrySelect';
 import JobTypeSelect from '../components/catalog/JobTypeSelect';
 import LocationPicker from '../components/catalog/LocationPicker';
@@ -54,7 +53,6 @@ export default function KitchenSinkPage() {
   const [skills, setSkills] = useState([]);
   const [skillsSimple, setSkillsSimple] = useState([]);
   const [jobTypeId, setJobTypeId] = useState(null);
-  const [documentTypeId, setDocumentTypeId] = useState(null);
   const [sessionResult, setSessionResult] = useState('');
   const [sessionRunning, setSessionRunning] = useState(false);
 
@@ -199,14 +197,11 @@ export default function KitchenSinkPage() {
             <LocationPicker value={location} onChange={setLocation} requiredLevel="ward" />
           </div>
           <div className="row g-3">
-            <div className="col-12 col-md-4">
+            <div className="col-12 col-md-6">
               <IndustrySelect value={industryId} onChange={setIndustryId} required />
             </div>
-            <div className="col-12 col-md-4">
+            <div className="col-12 col-md-6">
               <JobTypeSelect value={jobTypeId} onChange={setJobTypeId} />
-            </div>
-            <div className="col-12 col-md-4">
-              <DocumentTypeSelect value={documentTypeId} onChange={setDocumentTypeId} />
             </div>
           </div>
           <div className="row g-4">
@@ -222,7 +217,7 @@ export default function KitchenSinkPage() {
           <details className="small">
             <summary>{k.selectedSlots}</summary>
             <pre className="bg-body-tertiary p-2 rounded mt-2 mb-0">
-              {JSON.stringify({ location, industryId, jobTypeId, documentTypeId, skills, skillsSimple }, null, 2)}
+              {JSON.stringify({ location, industryId, jobTypeId, skills, skillsSimple }, null, 2)}
             </pre>
           </details>
         </div>

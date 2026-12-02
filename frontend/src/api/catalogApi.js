@@ -3,7 +3,7 @@ import unwrap from './unwrap';
 
 /**
  * API danh mục.
- * type: 'industries' | 'skills' | 'job-types' | 'verification-document-types' | 'report-reasons' | 'locations'
+ * type: 'industries' | 'skills' | 'job-types' | 'report-reasons' | 'locations'
  */
 
 // ----- Quản trị (/admin/catalog) -----

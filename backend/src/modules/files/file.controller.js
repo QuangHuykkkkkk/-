@@ -1,3 +1,4 @@
+import { pipeline } from 'node:stream/promises';
 import { notFound, ok, toId } from '../../utils/http.js';
 import * as fileService from './file.service.js';
 
@@ -9,20 +10,21 @@ export const upload = async (req, res) => {
 export const viewUrl = async (req, res) => {
   const id = toId(req.params.id);
   if (!id) throw notFound('Không tìm thấy tệp');
-  ok(res, await fileService.createViewUrl({ user: req.user, id, ip: req.ip, applicationId: toId(req.query.applicationId) }));
+  ok(res, await fileService.createViewUrl({ user: req.user, id, applicationId: toId(req.query.applicationId) }));
 };
 
 export const content = async (req, res) => {
   const id = toId(req.params.id);
   if (!id) throw notFound('Không tìm thấy tệp');
-  const { file, absolutePath } = await fileService.resolveSignedContent({ id, ...req.query });
+  const { file, stream } = await fileService.resolveSignedContent({ id, ...req.query });
   res.set({
     'Content-Type': file.mimeType,
     'Content-Disposition': `inline; filename*=UTF-8''${encodeURIComponent(file.originalName)}`,
     'Cache-Control': 'private, no-store',
     'X-Content-Type-Options': 'nosniff',
   });
-  res.sendFile(absolutePath, (error) => {
-    if (error && !res.headersSent) res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Không tìm thấy tệp' });
+  // Nội dung đến từ ổ đĩa hoặc Cloudinary; lỗi giữa chừng → ngắt kết nối (header đã gửi)
+  await pipeline(stream, res).catch((error) => {
+    if (error.code !== 'ERR_STREAM_PREMATURE_CLOSE') console.error('❌ Gửi nội dung tệp thất bại:', error.message);
   });
 };

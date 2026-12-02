@@ -23,15 +23,21 @@ export const markRead = (userId, ids) =>
 
 export const findOwned = (id, userId) => prisma.notification.findFirst({ where: { id, userId } });
 
-export const findPreferences = (userId) => prisma.notificationPreference.findMany({ where: { userId } });
+/** Cài đặt email đã lưu: { "<type>": true|false } (loại chưa lưu → dùng mặc định) */
+export const findPreferences = async (userId) =>
+  (await prisma.user.findUnique({ where: { id: userId }, select: { notificationPrefs: true } }))?.notificationPrefs ?? {};
 
+/** Ghi từng loại bằng JSON_SET ngay trong CSDL — hai lần lưu đồng thời không ghi đè lẫn nhau */
 export const upsertPreferences = (userId, items) =>
   prisma.$transaction(
-    items.map(({ type, emailEnabled }) =>
-      prisma.notificationPreference.upsert({
-        where: { userId_type: { userId, type } },
-        create: { userId, type, emailEnabled },
-        update: { emailEnabled },
-      }),
+    items.map(
+      ({ type, emailEnabled }) => prisma.$executeRaw`
+        UPDATE users
+        SET notification_prefs = JSON_SET(
+          COALESCE(notification_prefs, JSON_OBJECT()),
+          CONCAT('$."', ${type}, '"'),
+          IF(${emailEnabled}, CAST('true' AS JSON), CAST('false' AS JSON))
+        )
+        WHERE id = ${userId}`,
     ),
   );

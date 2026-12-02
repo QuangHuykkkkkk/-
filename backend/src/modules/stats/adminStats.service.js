@@ -62,7 +62,7 @@ const rangeStart = (period, compare) => (compare ? period.previous.start : perio
 const usersTab = async (period, compare) => {
   const where = { gte: rangeStart(period, compare), lt: period.end };
   const [users, approvals, requests] = await Promise.all([
-    prisma.user.findMany({ where: { createdAt: where }, select: { createdAt: true, role: { select: { code: true } } } }),
+    prisma.user.findMany({ where: { createdAt: where }, select: { createdAt: true, role: true } }),
     prisma.employerVerificationRequest.findMany({
       where: { status: 'APPROVED', reviewedAt: { not: null, lt: period.end } },
       select: { employerProfileId: true, reviewedAt: true },
@@ -73,7 +73,7 @@ const usersTab = async (period, compare) => {
       select: { employerProfileId: true, submittedAt: true },
     }),
   ]);
-  const dates = (role, check) => users.filter((u) => u.role.code === role && check(u.createdAt, period)).map((u) => u.createdAt);
+  const dates = (role, check) => users.filter((u) => u.role === role && check(u.createdAt, period)).map((u) => u.createdAt);
   const students = dates('STUDENT', inPeriod);
   const employers = dates('EMPLOYER', inPeriod);
 

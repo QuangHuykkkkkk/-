@@ -95,7 +95,7 @@ const LOCK_TOOLTIP = 'Bắt buộc vì ảnh hưởng tới kết quả tuyển 
 
 /** GET /notification-preferences → [{ type, group, groupLabel, label, inApp, emailEnabled, emailLocked, emailMode }] */
 export const getPreferences = async (user) => {
-  const prefs = new Map((await repo.findPreferences(user.id)).map((p) => [p.type, p]));
+  const prefs = await repo.findPreferences(user.id);
   return typesForRole(user.role).map(([type, def]) => {
     const cfg = typeConfigFor(type, user.role);
     return {
@@ -105,7 +105,7 @@ export const getPreferences = async (user) => {
       label: cfg.label,
       /** Trong hệ thống luôn bật */
       inApp: true,
-      emailEnabled: emailEnabledFor(type, user.role, prefs.get(type)),
+      emailEnabled: emailEnabledFor(type, user.role, prefs),
       emailLocked: Boolean(cfg.locked),
       lockedReason: cfg.locked ? LOCK_TOOLTIP : null,
       /** instant | digest (gộp theo ngày) */

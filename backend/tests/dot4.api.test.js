@@ -43,13 +43,12 @@ const call = async (method, url, { body, token, headers = {} } = {}) => {
 };
 
 const makeUser = async (role, name, extra = {}) => {
-  const roleRow = await prisma.role.findUnique({ where: { code: role } });
   const user = await prisma.user.create({
     data: {
       email: `${name}-${STAMP}${DOMAIN}`,
       fullName: `Người ${name}`,
       passwordHash: 'x',
-      roleId: roleRow.id,
+      role,
       status: 'ACTIVE',
       emailVerifiedAt: new Date(),
       ...extra,

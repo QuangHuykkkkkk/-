@@ -11,7 +11,6 @@ export const TABS = [
   { slug: 'ky-nang', type: 'skills' },
   { slug: 'khu-vuc', type: 'locations' },
   { slug: 'loai-hinh', type: 'job-types' },
-  { slug: 'loai-giay-to', type: 'verification-document-types' },
   { slug: 'ly-do-bao-cao', type: 'report-reasons' },
 ];
 
@@ -67,13 +66,6 @@ export const TABLE_CONFIG = {
       { key: 'code', label: c.code, render: code },
       { key: 'name', label: c.name, render: name },
       { key: 'jobs', label: c.jobsInUse, render: (item) => number(item.jobCount), className: 'text-end' },
-    ],
-  },
-  'verification-document-types': {
-    fields: ['code', 'name', 'isActive'],
-    columns: [
-      { key: 'code', label: c.code, render: code },
-      { key: 'name', label: c.name, render: name },
     ],
   },
   'report-reasons': {

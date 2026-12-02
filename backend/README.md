@@ -8,9 +8,30 @@ Node.js + Express 5 (ES Modules) + Prisma ORM + MySQL 8.
 cd backend
 npm install
 copy .env.example .env          # sửa DATABASE_URL, JWT_SECRET
-npx prisma migrate deploy       # tạo bảng (hoặc: npm run prisma:migrate khi đang phát triển)
-npm run prisma:seed             # BẮT BUỘC: tạo 3 vai trò ADMIN / STUDENT / EMPLOYER
+npx prisma migrate deploy       # tạo toàn bộ 38 bảng (1 migration: 20261202100000_init)
+npm run prisma:seed             # danh mục + dữ liệu demo (chỉ danh mục: npm run prisma:seed -- --catalog-only)
 npm run dev                     # http://localhost:5000  —  kiểm tra: GET /api/v1/health
+```
+
+### Migration và dữ liệu khởi tạo
+
+- **Migration:** chỉ có một migration `20261202100000_init` (gộp từ các migration cũ ngày 02/12/2026). Sửa `schema.prisma` → `npm run prisma:migrate -- --name <ten_thay_doi>` để tạo migration mới.
+- **Seed:** một file `prisma/seed.js`, chạy lại nhiều lần không bị trùng (danh mục upsert, phần demo bỏ qua nếu đã có):
+  1. Danh mục: ngành nghề, kỹ năng, loại hình, lý do báo cáo, 34 tỉnh/thành + 3.321 phường/xã
+  2. Demo: Admin, 8 NTD, 51 tin (44 đang tuyển), 1 yêu cầu xác minh chờ duyệt
+  3. Demo: sv@demo.vn có hồ sơ, 3 CV, 9 đơn đủ 8 trạng thái, việc đã lưu; sv-moi@demo.vn hồ sơ trống
+
+**CSDL tạo từ các migration cũ** (trước 02/12/2026) — chọn một trong hai cách:
+
+```powershell
+# Cách 1 — tạo lại từ đầu (MẤT dữ liệu đang có)
+npx prisma migrate reset          # xoá CSDL, chạy migration init và seed
+
+# Cách 2 — giữ dữ liệu, CHỈ khi CSDL đã khớp schema hiện tại (lệnh dưới in "No difference detected"; còn khác → dùng cách 1)
+npx prisma migrate diff --from-url "<DATABASE_URL>" --to-schema-datamodel prisma/schema.prisma
+# rồi trong MySQL: DELETE FROM _prisma_migrations;
+npx prisma migrate resolve --applied 20261202100000_init
+npx prisma migrate status         # "Database schema is up to date!"
 ```
 
 ## Tài liệu API (Swagger)
@@ -23,12 +44,12 @@ npm run dev                     # http://localhost:5000  —  kiểm tra: GET /a
 
 ## Tài khoản
 
-Không có tài khoản dựng sẵn: tạo tài khoản bằng chức năng **Đăng ký** trên giao diện (sinh viên hoặc nhà tuyển dụng), xác thực email bằng mã OTP rồi đăng nhập.
+Sau `npm run prisma:seed` có sẵn các tài khoản demo (mật khẩu `Demo1234`): `admin@demo.vn` · `ntd@demo.vn` (chưa xác minh) · `ntd2@demo.vn` (đã xác minh) · `ntd-cho@demo.vn` (chờ duyệt xác minh) · `sv@demo.vn` (có đơn ứng tuyển) · `sv-moi@demo.vn` (hồ sơ trống). Tài khoản mới: dùng chức năng **Đăng ký** trên giao diện, xác thực email bằng mã OTP rồi đăng nhập.
 
 Khi chưa cấu hình `SMTP_HOST`, mã OTP và liên kết đặt lại mật khẩu được **in ra console** của server, ví dụ:
 `📧 [Email chưa cấu hình SMTP] To: ban@gmail.com | ... | OTP: 482913`
 
-Tài khoản Admin không tự đăng ký được: đăng ký một tài khoản rồi đổi vai trò trong CSDL (ví dụ bằng `npx prisma studio`, sửa `role_id` của user sang id của vai trò ADMIN).
+Tài khoản Admin không tự đăng ký được: đăng ký một tài khoản rồi đổi vai trò trong CSDL (ví dụ bằng `npx prisma studio`, sửa cột `role` của user thành `ADMIN`).
 
 Kiểm thử API xác thực (dùng CSDL trong `.env`, tự tạo và xoá tài khoản `*@authtest.local`):
 
@@ -105,9 +126,6 @@ router.get('/', authenticate, authorize('admin'), controller.list); // req.user 
 Khớp đặc tả API trong prompt UI Đợt 1; frontend gọi trực tiếp các API này (không còn dữ liệu giả lập). Chi tiết từng API: Swagger `/api-docs`.
 
 ```powershell
-npx prisma migrate deploy   # migration 20261116120000_dot1_catalog_verification_jobs
-npm run prisma:seed         # vai trò + danh mục (ngành, kỹ năng, loại hình, giấy tờ, lý do báo cáo, khu vực 2 cấp)
-npm run seed:demo           # (tuỳ chọn) tài khoản demo + 51 tin; mật khẩu Demo1234
 npm run test:dot1           # kiểm thử luồng Đợt 1 với CSDL trong .env (tự dọn dữ liệu tạm)
 ```
 
@@ -131,7 +149,8 @@ Quy ước chung:
 - Lỗi theo từng ô: `422 { code: 'VALIDATION_ERROR', fields: { tenTruong: 'thông báo' } }` (gửi xác minh thiếu giấy tờ có thêm `missingDocuments`).
 - Sửa đồng thời: bản ghi có `version`; sai version → `409 VERSION_CONFLICT { currentVersion }`.
 - Tìm kiếm không phân biệt dấu / hoa thường (server chuẩn hoá chuỗi).
-- Tệp ≤ 10 MB, loại tệp kiểm tra theo **nội dung** (không tin Content-Type). Logo công khai tại `/uploads/public/…`; giấy tờ xác minh nằm ở `uploads/private/`, chỉ xem qua link có chữ ký, hết hạn sau `FILE_VIEW_URL_TTL_SECONDS`, mỗi lần cấp link ghi vào `file_view_logs`.
+- Tệp ≤ 10 MB, loại tệp kiểm tra theo **nội dung** (không tin Content-Type). Tệp riêng tư (giấy tờ xác minh, CV, bằng chứng báo cáo) chỉ xem qua link có chữ ký của backend, hết hạn sau `FILE_VIEW_URL_TTL_SECONDS`; Admin xem tệp của người khác được ghi vào nhật ký hoạt động.
+- **Nơi lưu tệp:** có `CLOUDINARY_URL` trong `.env` → lưu trên Cloudinary (logo / ảnh đại diện công khai qua CDN; tệp riêng tư loại `authenticated`, backend tự tải về rồi trả cho người xem, không lộ URL Cloudinary). Không có → lưu ở `uploads/public/` (phục vụ tại `/uploads/public/…`) và `uploads/private/`. Tệp cũ trên ổ đĩa vẫn đọc được sau khi chuyển; chuyển hết lên Cloudinary: `npm run storage:to-cloudinary -- --dry-run` rồi `npm run storage:to-cloudinary`.
 - Không lưu số CCCD đầy đủ — chỉ 4 số cuối.
 - Sửa tin đang tuyển: nội dung mới nằm ở `working_copy` → gửi duyệt thành `job_post_revisions` (kind `EDIT`); trang công khai vẫn hiện bản cũ tới khi Admin duyệt.
 
@@ -142,25 +161,11 @@ Dữ liệu nằm ở `prisma/data/vn-locations.json` (`[[mã tỉnh, tên, [[m�
 
 - Mọi chuỗi địa chỉ trong API là `{ provinceId, wardId }` (bỏ `districtId`); thẻ tin trả `ward` + `province`.
 - Tìm việc lọc theo `province` và `ward` (thay cho `district`); khu vực mong muốn của sinh viên là phường/xã.
-- Migration `20261120120000_locations_two_levels` **xoá danh mục khu vực cũ** và bỏ liên kết khu vực ở hồ sơ NTD, yêu cầu xác minh, tin tuyển dụng, khu vực mong muốn (mã mới trùng số với mã cũ nhưng là đơn vị khác).
-
-Cập nhật CSDL đang có:
-
-```powershell
-npx prisma migrate deploy     # migration 20261120120000_locations_two_levels
-npm run prisma:seed           # nạp 34 tỉnh/thành + 3.321 phường/xã
-```
-
-Sau bước này các địa chỉ cũ bị bỏ trống — NTD/sinh viên chọn lại tỉnh và phường/xã. `seed:demo` bỏ qua nếu đã có dữ liệu demo; muốn dữ liệu demo có địa chỉ mới thì tạo lại CSDL trống rồi chạy lại các lệnh seed.
-
 ## Đợt 2 — Sinh viên ứng tuyển được
 
 Khớp đặc tả API trong prompt UI Đợt 2 (Bước 1–4). Chi tiết từng API: Swagger `/api-docs` (nhóm **Student - …**).
 
 ```powershell
-npx prisma migrate deploy   # migration 20261119090000_dot2_student_applications
-npx prisma generate
-npm run seed:dot2           # (tuỳ chọn, sau seed:demo) hồ sơ + 9 đơn đủ 8 trạng thái cho sv@demo.vn; thêm sv-moi@demo.vn (hồ sơ trống)
 npm run test:dot2           # kiểm thử luồng Đợt 2 với CSDL trong .env (tự dọn dữ liệu tạm)
 ```
 
@@ -195,8 +200,6 @@ Quy ước và nguyên tắc nghiệp vụ:
 NTD xử lý ứng viên → hẹn phỏng vấn → gửi đề nghị → **SV chấp nhận thì thành Đã tuyển**. Kèm trung tâm thông báo + email và trang tổng quan "Cần xử lý". Phạm vi kết thúc ở "Đã tuyển" (không có ca làm, chấm công, lương, đánh giá). Chi tiết: Swagger nhóm **Employer - Applicants**, **Interviews**, **Offers**, **Notifications**, **Dashboard**.
 
 ```powershell
-npx prisma migrate deploy   # migration 20261122090000_dot3_hiring_flow
-npx prisma generate
 npm run test:dot3           # kiểm thử luồng Đợt 3 (không gửi email thật, tự dọn dữ liệu tạm)
 ```
 
@@ -241,14 +244,9 @@ tests/           auth.api.test.js
 ## Đợt 4 + 5: Báo cáo vi phạm, quản trị, thống kê, tài khoản
 
 ```powershell
-npx prisma migrate deploy   # migration 20261130090000_dot4_dot5_reports_audit_privacy
-npx prisma generate
-npm run prisma:seed         # bổ sung lý do báo cáo còn thiếu (không ghi đè dữ liệu đang có)
 npm run test:dot4
 npm run test:dot5
 ```
-
-**Phải chạy migration trước khi bật backend.** Backend mới đọc các cột mới nên sẽ lỗi trên CSDL chưa nâng cấp. Tắt backend trước khi chạy `prisma generate`.
 
 | Nhóm | API |
 | --- | --- |

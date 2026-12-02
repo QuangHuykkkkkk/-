@@ -5,7 +5,7 @@ import * as catalogController from './catalog.controller.js';
 
 /**
  * Danh mục (Đợt 1 — Bước 1).
- * :type = industries | skills | job-types | verification-document-types | report-reasons | locations
+ * :type = industries | skills | job-types | report-reasons | locations
  *
  * @openapi
  * /admin/catalog/{type}:
@@ -14,7 +14,7 @@ import * as catalogController from './catalog.controller.js';
  *     summary: "[Admin] Danh sách danh mục (lọc, tìm không dấu, phân trang)"
  *     security: [{ bearerAuth: [] }]
  *     parameters:
- *       - { in: path, name: type, required: true, schema: { type: string, enum: [industries, skills, job-types, verification-document-types, report-reasons, locations] } }
+ *       - { in: path, name: type, required: true, schema: { type: string, enum: [industries, skills, job-types, report-reasons, locations] } }
  *       - { in: query, name: q, schema: { type: string } }
  *       - { in: query, name: status, schema: { type: string, enum: [all, active, inactive] } }
  *       - { in: query, name: parentId, description: "Khu vực: id cấp cha (bỏ trống = tỉnh/thành)", schema: { type: integer } }
@@ -29,7 +29,7 @@ import * as catalogController from './catalog.controller.js';
  *   post:
  *     tags: [Catalog]
  *     summary: "[Admin] Thêm mục"
- *     description: "Trường tuỳ loại: name; code (job-types, verification-document-types, report-reasons, locations — không sửa được sau khi tạo); parentId, sortOrder (industries); severity 1–3 (report-reasons); parentId, lat, lng (locations)."
+ *     description: "Trường tuỳ loại: name; code (job-types, report-reasons, locations — không sửa được sau khi tạo); parentId, sortOrder (industries); severity 1–3 (report-reasons); parentId, lat, lng (locations)."
  *     security: [{ bearerAuth: [] }]
  *     parameters: [{ in: path, name: type, required: true, schema: { type: string } }]
  *     requestBody: { content: { application/json: { example: { name: "Phục vụ", parentId: 1, sortOrder: 1 } } } }
