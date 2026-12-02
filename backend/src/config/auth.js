@@ -40,6 +40,6 @@ export const refreshCookieOptions = () => ({
 
 export const PASSWORD_SALT_ROUNDS = 10;
 
-/** Vai trò trong API (chữ thường) ↔ RoleCode trong CSDL (chữ hoa) */
+/** Vai trò trong API (chữ thường) ↔ users.role trong CSDL (chữ hoa) */
 export const API_ROLES = Object.freeze(['student', 'employer', 'admin']);
 export const SELF_REGISTER_ROLES = Object.freeze(['student', 'employer']);

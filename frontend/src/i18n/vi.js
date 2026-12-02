@@ -2226,7 +2226,6 @@ const vi = {
       skills: { tab: 'Kỹ năng', one: 'kỹ năng' },
       locations: { tab: 'Khu vực', one: 'khu vực' },
       'job-types': { tab: 'Loại hình công việc', one: 'loại hình công việc' },
-      'verification-document-types': { tab: 'Loại giấy tờ xác minh', one: 'loại giấy tờ' },
       'report-reasons': { tab: 'Lý do báo cáo', one: 'lý do báo cáo' },
     },
     search: 'Tìm kiếm',
@@ -2277,8 +2276,6 @@ const vi = {
           `${item.jobCount} tin và ${item.studentCount} hồ sơ sinh viên đang dùng kỹ năng này vẫn giữ nguyên; kỹ năng sẽ không còn xuất hiện trong form mới.`,
         'job-types': (item) =>
           `${item.jobCount} tin đang dùng loại hình này vẫn giữ nguyên; loại hình sẽ không còn xuất hiện trong form mới.`,
-        'verification-document-types': (item) =>
-          `${item.usageCount} hồ sơ xác minh đang dùng loại giấy tờ này vẫn giữ nguyên; loại giấy tờ sẽ không còn xuất hiện trong form mới.`,
         'report-reasons': (item) =>
           `${item.usageCount} báo cáo đang dùng lý do này vẫn giữ nguyên; lý do sẽ không còn xuất hiện khi gửi báo cáo mới.`,
         locations: (item) =>
@@ -2361,7 +2358,6 @@ const vi = {
     requiredMark: 'bắt buộc',
     industry: 'Ngành nghề',
     jobType: 'Loại hình công việc',
-    documentType: 'Loại giấy tờ',
     skills: 'Kỹ năng',
     skillsPlaceholder: 'Gõ để tìm kỹ năng…',
     skillsSearching: 'Đang tìm…',

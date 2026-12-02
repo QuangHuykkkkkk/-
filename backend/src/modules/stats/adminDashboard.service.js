@@ -56,12 +56,12 @@ const buildStats = async (queues) => {
   const since = { gte: spark.previous.start };
   const [users, jobs, applications, totalUsers, students, employers, totalJobs, totalApplications, requests, revisions, reports] =
     await Promise.all([
-      prisma.user.findMany({ where: { createdAt: since }, select: { createdAt: true, role: { select: { code: true } } } }),
+      prisma.user.findMany({ where: { createdAt: since }, select: { createdAt: true, role: true } }),
       prisma.jobPost.findMany({ where: { createdAt: since }, select: { createdAt: true } }),
       prisma.application.findMany({ where: { appliedAt: since }, select: { appliedAt: true } }),
       prisma.user.count(),
-      prisma.user.count({ where: { role: { code: 'STUDENT' } } }),
-      prisma.user.count({ where: { role: { code: 'EMPLOYER' } } }),
+      prisma.user.count({ where: { role: 'STUDENT' } }),
+      prisma.user.count({ where: { role: 'EMPLOYER' } }),
       prisma.jobPost.count(),
       prisma.application.count(),
       prisma.employerVerificationRequest.findMany({ where: { submittedAt: since }, select: { submittedAt: true } }),
@@ -69,7 +69,7 @@ const buildStats = async (queues) => {
       prisma.report.findMany({ where: { createdAt: since }, select: { createdAt: true } }),
     ]);
 
-  const userDates = (role) => users.filter((u) => !role || u.role.code === role).map((u) => u.createdAt);
+  const userDates = (role) => users.filter((u) => !role || u.role === role).map((u) => u.createdAt);
   const stat = (key, label, value, dates, url) => {
     const current = dates.filter((d) => d >= spark.start);
     return {

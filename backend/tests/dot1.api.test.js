@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { PrismaClient } from '@prisma/client';
 import app from '../src/app.js';
+import { deleteFile, storageDriver } from '../src/services/storage.js';
 import { isoDatePlus } from '../src/utils/date.js';
 import { signAccessToken } from '../src/utils/jwt.js';
 
@@ -36,7 +37,8 @@ const call = async (method, path, { body, token, form } = {}) => {
 };
 
 const tinyPdf = Buffer.from('%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF');
-const tinyPng = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000000', 'hex');
+// Ảnh PNG 1×1 hợp lệ (Cloudinary kiểm tra nội dung ảnh, không nhận tệp chỉ có phần đầu)
+const tinyPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 
 /** Kết quả eKYC hợp lệ: 079 (TP.HCM) · 0 = nam sinh 1900–1999 · 90 = năm 1990 */
 const validEkyc = (fullName) => ({
@@ -63,12 +65,11 @@ const upload = (token, purpose, buffer, name, type) => {
 };
 
 const makeUser = async (role, name) => {
-  const roleRow = await prisma.role.findUnique({ where: { code: role } });
   const user = await prisma.user.create({
     data: {
       email: `${name}-${STAMP}${DOMAIN}`,
       passwordHash: 'x',
-      roleId: roleRow.id,
+      role,
       status: 'ACTIVE',
       emailVerifiedAt: new Date(),
       fullName: name,
@@ -98,10 +99,13 @@ after(async () => {
   const ids = users.map((u) => u.id);
   const profiles = await prisma.employerProfile.findMany({ where: { userId: { in: ids } }, select: { id: true } });
   const profileIds = profiles.map((p) => p.id);
+  // Tệp tải lên trong lúc kiểm thử (ổ đĩa hoặc Cloudinary) — bản ghi tự xoá theo tài khoản
+  const files = await prisma.fileUpload.findMany({ where: { ownerId: { in: ids } }, select: { storageKey: true } });
   await prisma.jobPost.deleteMany({ where: { employerProfileId: { in: profileIds } } });
   await prisma.employerVerificationRequest.deleteMany({ where: { employerProfileId: { in: profileIds } } });
   await prisma.employerProfile.deleteMany({ where: { id: { in: profileIds } } });
   await prisma.user.deleteMany({ where: { id: { in: ids } } });
+  await Promise.all(files.map((f) => deleteFile(f.storageKey).catch(() => {})));
   if (ctx.industryId) await prisma.industry.delete({ where: { id: ctx.industryId } }).catch(() => {});
   await prisma.$disconnect();
   server?.close();
@@ -185,6 +189,12 @@ test('Tệp: kiểm tra loại theo nội dung; giấy tờ riêng tư không c�
     assert.equal(img.status, 201);
     ctx.docs[key] = { id: img.data.id };
   }
+  if (storageDriver() === 'cloudinary') {
+    // Đúng phần đầu PNG nhưng nội dung hỏng → Cloudinary từ chối → 422, không phải 500
+    const broken = await upload(employerToken, 'verification_document', tinyPng.subarray(0, 29), 'hong.png', 'image/png');
+    assert.equal(broken.status, 422);
+    assert.equal(broken.body.code, 'FILE_INVALID');
+  }
   ctx.pdfId = ok1.data.id;
 
   // Chỉ chủ tệp / Admin lấy được link; link có chữ ký, sai chữ ký → 403
@@ -195,7 +205,8 @@ test('Tệp: kiểm tra loại theo nội dung; giấy tờ riêng tư không c�
   assert.equal(content.status, 200);
   assert.equal(content.headers.get('content-type'), 'application/pdf');
   assert.equal((await fetch(view.data.url.replace(/sig=\w+/, 'sig=chu-ky-gia'))).status, 403);
-  assert.equal(await prisma.fileViewLog.count({ where: { fileId: ok1.data.id } }), 1);
+  // Admin xem tệp của người khác → 1 dòng nhật ký; sinh viên bị từ chối → không ghi
+  assert.equal(await prisma.auditLog.count({ where: { action: 'file.viewed', entityType: 'file', entityId: ok1.data.id } }), 1);
 });
 
 test('Hồ sơ đơn vị: lưu + 409 khi sai version + 422 theo từng ô', async () => {

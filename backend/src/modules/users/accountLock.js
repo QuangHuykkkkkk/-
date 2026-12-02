@@ -21,13 +21,13 @@ const IN_PROGRESS = ['SUBMITTED', 'REVIEWING', 'SHORTLISTED', 'INTERVIEWING', 'O
 export const LOCK_TX_OPTIONS = Object.freeze({ maxWait: 5000, timeout: 60_000 });
 
 const applicationScope = (user) =>
-  user.role.code === 'EMPLOYER'
+  user.role === 'EMPLOYER'
     ? { jobPost: { employerProfile: { userId: user.id } } }
     : { studentProfile: { userId: user.id } };
 
 /** Ảnh hưởng khi khoá (xem trước) */
 export const lockImpactOf = async (db, user, now = new Date()) => {
-  const employer = user.role.code === 'EMPLOYER';
+  const employer = user.role === 'EMPLOYER';
   const scope = applicationScope(user);
   const [liveJobs, pendingJobs, activeApplications, upcomingInterviews, openOffers] = await Promise.all([
     employer ? db.jobPost.count({ where: { employerProfile: { userId: user.id }, status: { in: LIVE_STATUSES } } }) : 0,
@@ -43,12 +43,12 @@ export const lockImpactOf = async (db, user, now = new Date()) => {
         LOCK_FIXED_NOTE,
       ]
     : ['Đơn ứng tuyển, lịch phỏng vấn và đề nghị được giữ nguyên nhưng sinh viên không đăng nhập được', LOCK_FIXED_NOTE];
-  return { role: user.role.code.toLowerCase(), hiddenJobs: liveJobs, pendingJobs, activeApplications, upcomingInterviews, openOffers, notes };
+  return { role: user.role.toLowerCase(), hiddenJobs: liveJobs, pendingJobs, activeApplications, upcomingInterviews, openOffers, notes };
 };
 
 export const lockTargetError = (target, adminId) => {
   if (target.id === adminId) return new ApiError(403, 'FORBIDDEN', 'Bạn không thể khoá tài khoản của chính mình');
-  if (target.role.code === 'ADMIN') return new ApiError(403, 'FORBIDDEN', 'Không thể khoá tài khoản quản trị viên');
+  if (target.role === 'ADMIN') return new ApiError(403, 'FORBIDDEN', 'Không thể khoá tài khoản quản trị viên');
   return null;
 };
 
@@ -165,7 +165,7 @@ export const lockAccount = async (tx, { target, admin, reason, publicMessage, re
   });
 
   const effects = { hiddenJobs: 0, cancelledInterviews: 0, revokedOffers: 0 };
-  if (target.role.code === 'EMPLOYER') {
+  if (target.role === 'EMPLOYER') {
     const jobs = await tx.jobPost.findMany({
       where: { employerProfile: { userId: target.id }, status: { in: LIVE_STATUSES } },
       include: { revisions: jobRepo.jobInclude.revisions, employerProfile: { select: { userId: true } } },
@@ -189,7 +189,7 @@ export const lockAccount = async (tx, { target, admin, reason, publicMessage, re
     action: 'account.locked',
     entity: { type: 'user', id: target.id, label: target.email },
     changes: [statusChange('user', target.status, 'LOCKED')],
-    metadata: { reason, publicMessage, reportId, ...(target.role.code === 'EMPLOYER' && effects) },
+    metadata: { reason, publicMessage, reportId, ...(target.role === 'EMPLOYER' && effects) },
   });
   return effects;
 };
@@ -204,7 +204,7 @@ export const unlockAccount = async (tx, { target, admin, reason, outbox, now = n
   });
 
   let reopenedJobs = 0;
-  if (target.role.code === 'EMPLOYER') {
+  if (target.role === 'EMPLOYER') {
     const hidden = await tx.jobPost.findMany({
       where: { employerProfile: { userId: target.id }, status: 'HIDDEN' },
       include: { moderationLogs: jobRepo.jobInclude.moderationLogs },
@@ -239,7 +239,7 @@ export const unlockAccount = async (tx, { target, admin, reason, outbox, now = n
     body: reopenedJobs
       ? `Bạn có thể đăng nhập lại. ${reopenedJobs} tin từng bị ẩn cần được kiểm tra và gửi duyệt lại để hiển thị.`
       : 'Bạn có thể đăng nhập và tiếp tục sử dụng.',
-    linkUrl: target.role.code === 'EMPLOYER' ? '/ntd/tin' : '/sinh-vien',
+    linkUrl: target.role === 'EMPLOYER' ? '/ntd/tin' : '/sinh-vien',
   });
   return { status: to.toLowerCase(), reopenedJobs };
 };

@@ -5,12 +5,10 @@
  * Tự tạo tài khoản tạm *@dot2test.local và xoá sau khi chạy xong.
  */
 import assert from 'node:assert/strict';
-import { unlink } from 'node:fs/promises';
-import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { PrismaClient } from '@prisma/client';
 import app from '../src/app.js';
-import { UPLOAD_ROOT } from '../src/config/uploads.js';
+import { deleteFile } from '../src/services/storage.js';
 import { dateOnlyToDb, isoDatePlus } from '../src/utils/date.js';
 import { signAccessToken } from '../src/utils/jwt.js';
 import { normalizeText } from '../src/utils/text.js';
@@ -40,7 +38,8 @@ const call = async (method, url, { body, token, form, headers = {} } = {}) => {
 };
 
 const tinyPdf = Buffer.from('%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF');
-const tinyPng = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000000', 'hex');
+// Ảnh PNG 1×1 hợp lệ (Cloudinary kiểm tra nội dung ảnh, không nhận tệp chỉ có phần đầu)
+const tinyPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 const upload = (token, purpose, buffer, name, type) => {
   const form = new FormData();
   form.append('file', new Blob([buffer], { type }), name);
@@ -49,9 +48,8 @@ const upload = (token, purpose, buffer, name, type) => {
 };
 
 const makeUser = async (role, name, extra = {}) => {
-  const roleRow = await prisma.role.findUnique({ where: { code: role } });
   const user = await prisma.user.create({
-    data: { email: `${name}-${STAMP}${DOMAIN}`, passwordHash: 'x', roleId: roleRow.id, status: 'ACTIVE', emailVerifiedAt: new Date(), ...extra },
+    data: { email: `${name}-${STAMP}${DOMAIN}`, passwordHash: 'x', role, status: 'ACTIVE', emailVerifiedAt: new Date(), ...extra },
   });
   return { user, token: signAccessToken({ sub: user.id, role: role.toLowerCase() }) };
 };
@@ -113,7 +111,7 @@ after(async () => {
   await prisma.studentProfile.updateMany({ where: { userId: { in: ids } }, data: { avatarFileId: null } });
   await prisma.fileUpload.deleteMany({ where: { ownerId: { in: ids } } });
   await prisma.user.deleteMany({ where: { id: { in: ids } } });
-  await Promise.all(files.map((f) => unlink(path.join(UPLOAD_ROOT, f.storageKey)).catch(() => {})));
+  await Promise.all(files.map((f) => deleteFile(f.storageKey).catch(() => {})));
   await prisma.$disconnect();
   server?.close();
 });
@@ -522,7 +520,7 @@ test('Tiến trình: bỏ qua phỏng vấn, đã tuyển hiện liên hệ NTD'
     prisma.application.update({ where: { id: skipped }, data: { status: 'OFFERED', statusChangedAt: new Date() } }),
     prisma.applicationHistory.create({ data: { applicationId: skipped, fromStatus: 'SUBMITTED', toStatus: 'REVIEWING', actorRole: 'employer' } }),
     prisma.applicationHistory.create({ data: { applicationId: skipped, fromStatus: 'REVIEWING', toStatus: 'OFFERED', actorRole: 'employer' } }),
-    prisma.jobOffer.create({ data: { applicationId: skipped, offeredSalary: 30000, salaryType: 'HOURLY', expiresAt: new Date(Date.now() + 86_400_000) } }),
+    prisma.jobOffer.create({ data: { applicationId: skipped, offeredSalary: 30000, salaryUnit: 'HOUR', expiresAt: new Date(Date.now() + 86_400_000) } }),
   ]);
   const offered = await call('GET', `/student/applications/${skipped}`, { token: studentToken });
   assert.equal(offered.data.progress.skippedInterview, true);

@@ -83,17 +83,19 @@ Kiểm tra backend: mở http://localhost:5000/api/v1/health
 
 ## Database & Prisma
 
-Schema nằm tại `backend/prisma/schema.prisma`, gồm 24 bảng:
+Schema nằm tại `backend/prisma/schema.prisma`, gồm 38 bảng:
 
 | Nhóm | Bảng |
 | --- | --- |
-| Tài khoản | `roles`, `users` |
-| Danh mục | `locations` (Tỉnh/Thành → Phường/Xã), `industries` (ngành nghề), `skills` |
-| Sinh viên | `student_profiles`, `student_skills`, `student_preferred_areas`, `student_availabilities` |
+| Tài khoản | `users` (vai trò là cột `role`), `user_tokens` (OTP, đặt lại mật khẩu), `refresh_tokens`, `account_status_histories` |
+| Danh mục | `locations` (Tỉnh/Thành → Phường/Xã), `industries`, `skills`, `job_types`, `report_reasons` |
+| Tệp | `files` |
+| Sinh viên | `student_profiles`, `student_skills`, `student_preferred_areas`, `student_preferred_industries`, `student_availabilities`, `student_experiences`, `student_cvs`, `profile_views` |
 | Nhà tuyển dụng | `employer_profiles`, `employer_verification_requests`, `employer_verification_documents` |
-| Tin tuyển dụng | `job_posts`, `job_post_skills`, `job_post_schedules`, `saved_jobs`, `job_match_scores` |
+| Tin tuyển dụng | `job_posts`, `job_post_revisions`, `job_moderation_logs`, `job_post_skills`, `job_post_schedules`, `saved_jobs` |
 | Tuyển dụng | `applications`, `application_histories`, `interviews`, `interview_reschedule_requests`, `job_offers` |
-| Khác | `notifications`, `reports` |
+| Báo cáo vi phạm | `reports`, `report_evidences`, `report_actions` |
+| Hệ thống | `notifications` (cài đặt email nằm ở `users.notification_prefs`), `idempotency_records`, `audit_logs` |
 
 ### 1. Tạo database MySQL
 
@@ -114,14 +116,15 @@ DATABASE_URL="mysql://USER:PASSWORD@localhost:3306/student_part_time_platform"
 
 > Tài khoản MySQL cần quyền `CREATE DATABASE` vì `prisma migrate dev` tạo một shadow database tạm thời. Dùng tài khoản `root` khi phát triển là đơn giản nhất.
 
-### 3. Tạo bảng (migration)
+### 3. Tạo bảng và nạp dữ liệu
 
 ```powershell
 cd backend
-npx prisma migrate dev --name init
+npx prisma migrate deploy   # tạo 38 bảng từ migration duy nhất 20261202100000_init
+npm run prisma:seed         # danh mục + tài khoản / tin / đơn demo (mật khẩu Demo1234)
 ```
 
-Lệnh này sẽ tạo file migration trong `backend/prisma/migrations/`, tạo các bảng trong MySQL và sinh Prisma Client.
+Chỉ cần danh mục, không cần dữ liệu demo: `npm run prisma:seed -- --catalog-only`. CSDL tạo từ các migration cũ (trước 02/12/2026): xem mục **Migration và dữ liệu khởi tạo** trong `backend/README.md`.
 
 ### Các lệnh thường dùng
 
@@ -134,7 +137,7 @@ Chạy trong thư mục `backend`:
 | `npx prisma generate` | Sinh lại Prisma Client (sau khi sửa schema) |
 | `npx prisma migrate dev --name <ten_thay_doi>` | Tạo migration mới sau khi sửa model |
 | `npx prisma migrate deploy` | Áp dụng các migration có sẵn (khi clone dự án về máy khác) |
-| `npx prisma migrate reset` | Xóa toàn bộ dữ liệu và chạy lại tất cả migration |
+| `npx prisma migrate reset` | Xóa toàn bộ dữ liệu, chạy lại migration và seed |
 | `npx prisma studio` | Xem và sửa dữ liệu trên trình duyệt |
 
 > Thư mục `prisma/migrations/` phải được commit lên Git để các thành viên khác có cùng cấu trúc database.

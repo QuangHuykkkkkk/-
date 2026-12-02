@@ -17,7 +17,8 @@ datasource db {
 
 // ============================== ENUMS ==============================
 
-enum RoleCode {
+/// Vai trò tài khoản (cố định, không có bảng danh mục riêng)
+enum UserRole {
   ADMIN
   STUDENT
   EMPLOYER
@@ -29,10 +30,12 @@ enum UserStatus {
   LOCKED
 }
 
-enum Gender {
-  MALE
-  FEMALE
-  OTHER
+/// Loại token một lần của tài khoản
+enum UserTokenPurpose {
+  /// Mã OTP xác thực email
+  EMAIL_VERIFICATION
+  /// Liên kết đặt lại mật khẩu
+  PASSWORD_RESET
 }
 
 enum DayOfWeek {
@@ -131,13 +134,6 @@ enum ContactSharePolicy {
   ON_INTERVIEW
 }
 
-enum SalaryType {
-  HOURLY
-  DAILY
-  MONTHLY
-  NEGOTIABLE
-}
-
 /// API: applied | reviewing | interviewing | offered | hired | rejected | withdrawn | offer_declined
 /// (SUBMITTED = applied; SHORTLISTED hiển thị như reviewing)
 enum ApplicationStatus {
@@ -198,15 +194,6 @@ enum ReportTargetType {
   JOB_POST
 }
 
-enum ReportReason {
-  SCAM
-  MISLEADING_INFORMATION
-  INAPPROPRIATE_CONTENT
-  DISCRIMINATION
-  SPAM
-  OTHER
-}
-
 /// API: pending | reviewing | resolved (REJECTED: giá trị cũ, hiển thị như resolved + no_violation)
 enum ReportStatus {
   PENDING
@@ -230,52 +217,37 @@ enum ProfileViewKind {
   CV
 }
 
-// ======================= USERS & ROLES =======================
-
-model Role {
-  id          Int      @id @default(autoincrement())
-  code        RoleCode @unique
-  name        String   @db.VarChar(50)
-  description String?  @db.VarChar(255)
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @updatedAt @map("updated_at")
-
-  users User[]
-
-  @@map("roles")
-}
+// ======================= USERS =======================
 
 model User {
-  id              Int        @id @default(autoincrement())
-  email           String     @unique @db.VarChar(191)
-  passwordHash    String     @map("password_hash") @db.VarChar(255)
+  id                Int        @id @default(autoincrement())
+  email             String     @unique @db.VarChar(191)
+  passwordHash      String     @map("password_hash") @db.VarChar(255)
   /// Có thể trống ngay sau đăng ký (đăng ký chỉ cần email + mật khẩu), bổ sung ở bước hoàn thiện hồ sơ
-  fullName        String?    @map("full_name") @db.VarChar(100)
-  phone           String?    @unique @db.VarChar(20)
-  avatarUrl       String?    @map("avatar_url") @db.VarChar(500)
-  roleId          Int        @map("role_id")
-  status          UserStatus @default(UNVERIFIED)
-  emailVerifiedAt DateTime?  @map("email_verified_at")
-  lockedReason    String?    @map("locked_reason") @db.VarChar(255)
-  lastLoginAt     DateTime?  @map("last_login_at")
-  createdAt       DateTime   @default(now()) @map("created_at")
-  updatedAt       DateTime   @updatedAt @map("updated_at")
+  fullName          String?    @map("full_name") @db.VarChar(100)
+  phone             String?    @unique @db.VarChar(20)
+  avatarUrl         String?    @map("avatar_url") @db.VarChar(500)
+  role              UserRole
+  status            UserStatus @default(UNVERIFIED)
+  emailVerifiedAt   DateTime?  @map("email_verified_at")
+  lockedReason      String?    @map("locked_reason") @db.VarChar(255)
+  lastLoginAt       DateTime?  @map("last_login_at")
+  /// Cài đặt nhận email theo loại thông báo { "<type>": true|false }; loại không có trong đây dùng mặc định
+  notificationPrefs Json?      @map("notification_prefs")
+  createdAt         DateTime   @default(now()) @map("created_at")
+  updatedAt         DateTime   @updatedAt @map("updated_at")
 
-  role                Role                     @relation(fields: [roleId], references: [id], onDelete: Restrict)
-  studentProfile      StudentProfile?
-  employerProfile     EmployerProfile?
-  notifications       Notification[]
-  notificationPrefs   NotificationPreference[]
-  idempotencyRecords  IdempotencyRecord[]
-  emailOtp            EmailVerificationOtp?
-  refreshTokens       RefreshToken[]
-  passwordResetTokens PasswordResetToken[]
+  studentProfile     StudentProfile?
+  employerProfile    EmployerProfile?
+  notifications      Notification[]
+  idempotencyRecords IdempotencyRecord[]
+  tokens             UserToken[]
+  refreshTokens      RefreshToken[]
 
   reviewedVerificationRequests EmployerVerificationRequest[] @relation("VerificationReviewer")
   decidedJobRevisions          JobPostRevision[]             @relation("JobRevisionDecider")
   jobModerationLogs            JobModerationLog[]
   files                        FileUpload[]
-  fileViews                    FileViewLog[]
   applicationChanges           ApplicationHistory[]          @relation("ApplicationHistoryActor")
   submittedReports             Report[]                      @relation("ReportReporter")
   handledReports               Report[]                      @relation("ReportHandler")
@@ -284,7 +256,7 @@ model User {
   statusChangesMade            AccountStatusHistory[]        @relation("StatusHistoryActor")
   auditLogs                    AuditLog[]
 
-  @@index([roleId])
+  @@index([role])
   @@index([status])
   @@index([createdAt])
   @@map("users")
@@ -292,24 +264,32 @@ model User {
 
 // ======================= AUTH TOKENS =======================
 
-/// Mã OTP xác thực email đang hiệu lực (mỗi người dùng tối đa 1 mã; gửi lại sẽ thay mã cũ)
-model EmailVerificationOtp {
-  id          Int       @id @default(autoincrement())
-  userId      Int       @unique @map("user_id")
-  /// HMAC-SHA256 của mã — không lưu mã gốc
-  codeHash    String    @map("code_hash") @db.Char(64)
-  expiresAt   DateTime  @map("expires_at")
-  /// Số lần nhập sai
-  attempts    Int       @default(0) @db.TinyInt
-  /// Bị khoá nhập sau khi sai quá số lần cho phép
-  lockedUntil DateTime? @map("locked_until")
-  lastSentAt  DateTime  @default(now()) @map("last_sent_at")
-  createdAt   DateTime  @default(now()) @map("created_at")
-  updatedAt   DateTime  @updatedAt @map("updated_at")
+/// Token một lần của tài khoản: mã OTP xác thực email, liên kết đặt lại mật khẩu.
+/// Mỗi tài khoản tối đa 1 token cho mỗi loại — tạo token mới sẽ thay token cũ.
+/// token_hash không unique: OTP chỉ 6 chữ số nên hai tài khoản có thể trùng giá trị băm.
+model UserToken {
+  id          Int              @id @default(autoincrement())
+  userId      Int              @map("user_id")
+  purpose     UserTokenPurpose
+  /// HMAC-SHA256 của mã / token — không lưu giá trị gốc
+  tokenHash   String           @map("token_hash") @db.Char(64)
+  expiresAt   DateTime         @map("expires_at")
+  /// Số lần nhập sai (OTP)
+  attempts    Int              @default(0) @db.TinyInt
+  /// Bị khoá nhập sau khi sai quá số lần cho phép (OTP)
+  lockedUntil DateTime?        @map("locked_until")
+  /// Lần gửi gần nhất (giới hạn gửi lại OTP)
+  lastSentAt  DateTime         @default(now()) @map("last_sent_at")
+  /// Đã dùng / bị vô hiệu (đặt lại mật khẩu)
+  usedAt      DateTime?        @map("used_at")
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@map("email_verification_otps")
+  @@unique([userId, purpose])
+  @@index([purpose, tokenHash])
+  @@map("user_tokens")
 }
 
 /// Refresh token (lưu dạng băm) — đặt trong cookie httpOnly, xoay vòng mỗi lần làm mới
@@ -335,21 +315,6 @@ model RefreshToken {
   @@index([sessionId])
   @@index([expiresAt])
   @@map("refresh_tokens")
-}
-
-/// Token đặt lại mật khẩu (lưu dạng băm, dùng một lần)
-model PasswordResetToken {
-  id        Int       @id @default(autoincrement())
-  userId    Int       @map("user_id")
-  tokenHash String    @unique @map("token_hash") @db.Char(64)
-  expiresAt DateTime  @map("expires_at")
-  usedAt    DateTime? @map("used_at")
-  createdAt DateTime  @default(now()) @map("created_at")
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId])
-  @@map("password_reset_tokens")
 }
 
 // ======================= MASTER DATA =======================
@@ -439,19 +404,6 @@ model JobType {
   @@map("job_types")
 }
 
-/// Danh mục loại giấy tờ xác minh (Admin quản lý)
-model VerificationDocumentType {
-  id        Int      @id @default(autoincrement())
-  code      String   @unique @db.VarChar(50)
-  name      String   @unique @db.VarChar(100)
-  isActive  Boolean  @default(true) @map("is_active")
-  version   Int      @default(1)
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
-
-  @@map("verification_document_types")
-}
-
 /// Danh mục lý do báo cáo vi phạm, mức nghiêm trọng 1–3
 model ReportReasonType {
   id        Int      @id @default(autoincrement())
@@ -471,7 +423,8 @@ model ReportReasonType {
 // ======================= FILES =======================
 
 /// Tệp tải lên. Logo: công khai (uploads/public). Giấy tờ xác minh: riêng tư (uploads/private),
-/// chỉ xem qua link có hạn do server ký; mỗi lượt xem ghi vào file_view_logs.
+/// chỉ xem qua link có hạn do server ký. Lượt xem tệp của người khác được ghi vào audit_logs
+/// (Admin) hoặc profile_views (NTD xem CV).
 model FileUpload {
   id           Int         @id @default(autoincrement())
   ownerId      Int         @map("owner_id")
@@ -484,7 +437,6 @@ model FileUpload {
   createdAt    DateTime    @default(now()) @map("created_at")
 
   owner                 User                           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  views                 FileViewLog[]
   employerLogos         EmployerProfile[]
   verificationDocuments EmployerVerificationDocument[]
   studentAvatars        StudentProfile[]
@@ -495,22 +447,6 @@ model FileUpload {
   @@map("files")
 }
 
-/// Nhật ký xem tài liệu riêng tư
-model FileViewLog {
-  id        Int      @id @default(autoincrement())
-  fileId    Int      @map("file_id")
-  userId    Int      @map("user_id")
-  ip        String?  @db.VarChar(64)
-  createdAt DateTime @default(now()) @map("created_at")
-
-  file FileUpload @relation(fields: [fileId], references: [id], onDelete: Cascade)
-  user User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([fileId, createdAt])
-  @@index([userId])
-  @@map("file_view_logs")
-}
-
 // ======================= STUDENTS =======================
 
 /// Hồ sơ sinh viên. Họ tên và SĐT nằm ở bảng users (full_name, phone).
@@ -518,11 +454,8 @@ model StudentProfile {
   id                    Int                @id @default(autoincrement())
   userId                Int                @unique @map("user_id")
   dateOfBirth           DateTime?          @map("date_of_birth") @db.Date
-  gender                Gender?
   school                String?            @db.VarChar(150)
   major                 String?            @db.VarChar(150)
-  studentCode           String?            @map("student_code") @db.VarChar(30)
-  yearOfStudy           Int?               @map("year_of_study") @db.TinyInt
   address               String?            @db.VarChar(255)
   bio                   String?            @db.Text
   avatarFileId          Int?               @map("avatar_file_id")
@@ -549,7 +482,6 @@ model StudentProfile {
   cvs                 StudentCv[]
   savedJobs           SavedJob[]
   applications        Application[]
-  matchScores         JobMatchScore[]
   profileViews        ProfileView[]
 
   @@index([school])
@@ -671,7 +603,6 @@ model EmployerProfile {
   logoFileId          Int?         @map("logo_file_id")
   website             String?      @db.VarChar(255)
   description         String?      @db.Text
-  companySize         String?      @map("company_size") @db.VarChar(50)
   /// Người đại diện (API: representativeName)
   contactName         String?      @map("contact_name") @db.VarChar(100)
   representativeTitle String?      @map("representative_title") @db.VarChar(100)
@@ -841,7 +772,6 @@ model JobPost {
   moderationLogs  JobModerationLog[]
   savedBy         SavedJob[]
   applications    Application[]
-  matchScores     JobMatchScore[]
   reports         Report[]
 
   @@index([status, applicationDeadline])
@@ -944,26 +874,6 @@ model SavedJob {
   @@index([jobPostId])
   @@index([studentProfileId, createdAt])
   @@map("saved_jobs")
-}
-
-/// Bộ nhớ đệm điểm phù hợp sinh viên – tin (tính lại khi hồ sơ hoặc tin thay đổi)
-model JobMatchScore {
-  studentProfileId Int      @map("student_profile_id")
-  jobPostId        Int      @map("job_post_id")
-  /// Điểm tổng 0–100
-  totalScore       Decimal  @map("total_score") @db.Decimal(5, 2)
-  skillScore       Decimal  @default(0) @map("skill_score") @db.Decimal(5, 2)
-  locationScore    Decimal  @default(0) @map("location_score") @db.Decimal(5, 2)
-  scheduleScore    Decimal  @default(0) @map("schedule_score") @db.Decimal(5, 2)
-  calculatedAt     DateTime @default(now()) @map("calculated_at")
-
-  studentProfile StudentProfile @relation(fields: [studentProfileId], references: [id], onDelete: Cascade)
-  jobPost        JobPost        @relation(fields: [jobPostId], references: [id], onDelete: Cascade)
-
-  @@id([studentProfileId, jobPostId])
-  @@index([studentProfileId, totalScore])
-  @@index([jobPostId])
-  @@map("job_match_scores")
 }
 
 // ======================= APPLICATIONS =======================
@@ -1131,8 +1041,6 @@ model JobOffer {
   versionNo      Int         @default(1) @map("version_no") @db.SmallInt
   positionTitle  String      @default("") @map("position_title") @db.VarChar(200)
   startDate      DateTime?   @map("start_date") @db.Date
-  /// (cũ, không dùng) — thay bằng salary_unit
-  salaryType     SalaryType? @map("salary_type")
   /// Mức thu nhập đề xuất (API: salaryAmount) — chỉ mang tính thông tin, hệ thống KHÔNG tính lương
   offeredSalary  Decimal?    @map("offered_salary") @db.Decimal(12, 0)
   salaryUnit     SalaryUnit? @map("salary_unit")
@@ -1194,19 +1102,6 @@ model Notification {
   @@map("notifications")
 }
 
-/// Cài đặt nhận email theo loại thông báo (không có dòng = dùng mặc định)
-model NotificationPreference {
-  userId       Int      @map("user_id")
-  type         String   @db.VarChar(60)
-  emailEnabled Boolean  @map("email_enabled")
-  updatedAt    DateTime @updatedAt @map("updated_at")
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@id([userId, type])
-  @@map("notification_preferences")
-}
-
 /// Kết quả thao tác quan trọng theo header Idempotency-Key (gửi lại cùng khoá → trả kết quả cũ, không làm lại)
 model IdempotencyRecord {
   id        Int      @id @default(autoincrement())
@@ -1241,11 +1136,7 @@ model Report {
   reasonId          Int?              @map("reason_id")
   /// Mức nghiêm trọng 1–3 tại lúc báo cáo (sắp xếp hàng đợi)
   severity          Int               @default(1) @db.TinyInt
-  /// (cũ, không dùng) thay bằng reason_id
-  reason            ReportReason?
   description       String?           @db.Text
-  /// (cũ, không dùng) thay bằng report_evidences
-  evidenceUrl       String?           @map("evidence_url") @db.VarChar(500)
   status            ReportStatus      @default(PENDING)
   /// '<người báo cáo>:<loại>:<id>' khi báo cáo còn mở, NULL khi đã kết luận (mỗi người chỉ có 1 báo cáo mở / đối tượng)
   openKey           String?           @unique @map("open_key") @db.VarChar(60)

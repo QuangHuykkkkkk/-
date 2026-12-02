@@ -8,7 +8,7 @@ import { REPORT_CONFIG } from '../../config/reports.js';
 export const transaction = (fn, options) => prisma.$transaction(fn, options);
 export { prisma as db };
 
-const userSelect = { id: true, fullName: true, email: true, role: { select: { code: true } }, employerProfile: { select: { companyName: true } } };
+const userSelect = { id: true, fullName: true, email: true, role: true, employerProfile: { select: { companyName: true } } };
 
 // ---------------- Người báo cáo ----------------
 
@@ -83,7 +83,7 @@ export const findReport = (id, db = prisma) =>
       evidences: { include: { file: true }, orderBy: { fileId: 'asc' } },
       actions: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] },
       employerProfile: {
-        include: { logoFile: true, user: { include: { role: { select: { code: true } } } } },
+        include: { logoFile: true, user: true },
       },
     },
   });

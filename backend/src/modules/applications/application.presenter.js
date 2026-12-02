@@ -121,7 +121,7 @@ export const presentOffer = (offer) =>
     ? {
         id: offer.id,
         salary: offer.offeredSalary === null ? null : Number(offer.offeredSalary),
-        salaryType: offer.salaryType?.toLowerCase() ?? null,
+        salaryUnit: offer.salaryUnit?.toLowerCase() ?? null,
         startDate: dbToDateOnly(offer.startDate),
         respondBy: offer.expiresAt,
         workSchedule: offer.workSchedule,

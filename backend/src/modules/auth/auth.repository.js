@@ -7,30 +7,35 @@ import { statusChange, writeAudit } from '../../services/audit.js';
 
 /** Trường cần để dựng đối tượng user trả về client */
 const publicUserInclude = {
-  role: { select: { code: true } },
   employerProfile: { select: { id: true, companyName: true } },
   _count: { select: { notifications: { where: { isRead: false } } } },
 };
 
+const OTP = 'EMAIL_VERIFICATION';
+const PASSWORD_RESET = 'PASSWORD_RESET';
+
 // ----- Users -----
 
-export const findUserByEmail = (email) =>
-  prisma.user.findUnique({ where: { email }, include: { role: { select: { code: true } }, emailOtp: true } });
+/** Kèm `emailOtp`: mã OTP đang có (hoặc null) */
+export const findUserByEmail = async (email) => {
+  const user = await prisma.user.findUnique({ where: { email }, include: { tokens: { where: { purpose: OTP } } } });
+  if (!user) return null;
+  const { tokens, ...rest } = user;
+  return { ...rest, emailOtp: tokens[0] ?? null };
+};
 
 export const findPublicUserById = (id) => prisma.user.findUnique({ where: { id }, include: publicUserInclude });
 
-export const findRoleByCode = (code) => prisma.role.findUnique({ where: { code } });
-
 /** Tạo tài khoản (trạng thái UNVERIFIED) + hồ sơ sinh viên trống nếu là sinh viên + mã OTP đầu tiên */
-export const createUnverifiedUser = ({ email, passwordHash, roleId, isStudent, otp }) =>
+export const createUnverifiedUser = ({ email, passwordHash, role, otp }) =>
   prisma.user.create({
     data: {
       email,
       passwordHash,
-      roleId,
+      role,
       status: 'UNVERIFIED',
-      ...(isStudent && { studentProfile: { create: {} } }),
-      emailOtp: { create: otp },
+      ...(role === 'STUDENT' && { studentProfile: { create: {} } }),
+      tokens: { create: { purpose: OTP, ...otp } },
     },
   });
 
@@ -40,7 +45,7 @@ export const markEmailVerified = (userId) =>
       where: { id: userId },
       data: { status: 'ACTIVE', emailVerifiedAt: new Date(), lastLoginAt: new Date() },
     });
-    await tx.emailVerificationOtp.delete({ where: { userId } });
+    await tx.userToken.delete({ where: { userId_purpose: { userId, purpose: OTP } } });
     await tx.accountStatusHistory.create({
       data: { userId, fromStatus: 'UNVERIFIED', toStatus: 'ACTIVE', reason: 'Xác thực email bằng mã OTP' },
     });
@@ -76,13 +81,14 @@ export const updateLastLogin = (userId) =>
 // ----- OTP -----
 
 export const upsertOtp = (userId, otp) =>
-  prisma.emailVerificationOtp.upsert({
-    where: { userId },
-    create: { userId, ...otp },
+  prisma.userToken.upsert({
+    where: { userId_purpose: { userId, purpose: OTP } },
+    create: { userId, purpose: OTP, ...otp },
     update: otp,
   });
 
-export const updateOtp = (userId, data) => prisma.emailVerificationOtp.update({ where: { userId }, data });
+export const updateOtp = (userId, data) =>
+  prisma.userToken.update({ where: { userId_purpose: { userId, purpose: OTP } }, data });
 
 // ----- Refresh tokens -----
 
@@ -91,7 +97,7 @@ export const createRefreshToken = (data) => prisma.refreshToken.create({ data })
 export const findRefreshToken = (tokenHash) =>
   prisma.refreshToken.findUnique({
     where: { tokenHash },
-    include: { user: { include: { role: { select: { code: true } } } } },
+    include: { user: true },
   });
 
 /**
@@ -114,20 +120,36 @@ export const revokeAllRefreshTokens = (userId) =>
 
 // ----- Password reset -----
 
-/** Tạo token mới và vô hiệu các token chưa dùng trước đó */
-export const replacePasswordResetToken = (userId, data) =>
-  prisma.$transaction([
-    prisma.passwordResetToken.updateMany({ where: { userId, usedAt: null }, data: { usedAt: new Date() } }),
-    prisma.passwordResetToken.create({ data: { userId, ...data } }),
-  ]);
+/** Tạo token mới — ghi đè token cũ (mỗi tài khoản tối đa 1 token đặt lại mật khẩu) */
+export const replacePasswordResetToken = (userId, { tokenHash, expiresAt }) => {
+  const data = { tokenHash, expiresAt, usedAt: null, lastSentAt: new Date() };
+  return prisma.userToken.upsert({
+    where: { userId_purpose: { userId, purpose: PASSWORD_RESET } },
+    create: { userId, purpose: PASSWORD_RESET, ...data },
+    update: data,
+  });
+};
 
-export const findPasswordResetToken = (tokenHash) => prisma.passwordResetToken.findUnique({ where: { tokenHash } });
+export const findPasswordResetToken = (tokenHash) =>
+  prisma.userToken.findFirst({ where: { purpose: PASSWORD_RESET, tokenHash } });
 
-/** Đổi mật khẩu, đánh dấu token đã dùng, đăng xuất mọi thiết bị */
-export const resetPassword = ({ tokenId, userId, passwordHash }) =>
+/** Vô hiệu liên kết đặt lại mật khẩu đang có (vd. sau khi đổi mật khẩu) */
+export const invalidatePasswordResetToken = (db, userId) =>
+  db.userToken.updateMany({ where: { userId, purpose: PASSWORD_RESET, usedAt: null }, data: { usedAt: new Date() } });
+
+/**
+ * Đánh dấu token đã dùng, đổi mật khẩu, đăng xuất mọi thiết bị.
+ * Token mới ghi đè cùng dòng → xác định token bằng (id, token_hash), và chỉ nhận token chưa dùng.
+ * @returns {Promise<boolean>} false = token vừa bị dùng / bị thay bằng token mới → không đổi mật khẩu
+ */
+export const resetPassword = ({ tokenId, tokenHash, userId, passwordHash }) =>
   prisma.$transaction(async (tx) => {
+    const { count } = await tx.userToken.updateMany({
+      where: { id: tokenId, tokenHash, usedAt: null },
+      data: { usedAt: new Date() },
+    });
+    if (!count) return false;
     const user = await tx.user.update({ where: { id: userId }, data: { passwordHash } });
-    await tx.passwordResetToken.update({ where: { id: tokenId }, data: { usedAt: new Date() } });
     await tx.refreshToken.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } });
     await writeAudit(tx, {
       action: 'account.password_reset',
@@ -135,4 +157,5 @@ export const resetPassword = ({ tokenId, userId, passwordHash }) =>
       summary: 'Đặt lại mật khẩu qua email',
       actor: { id: userId },
     });
+    return true;
   });

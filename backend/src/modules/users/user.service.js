@@ -33,7 +33,7 @@ import * as repo from './user.repository.js';
 const VERIFICATION_TO_DB = Object.fromEntries(Object.entries(EMPLOYER_STATUS_TO_API).map(([db, api]) => [api, db]));
 const SORTS = {
   email: (dir) => [{ email: dir }],
-  role: (dir) => [{ role: { code: dir } }],
+  role: (dir) => [{ role: dir }],
   status: (dir) => [{ status: dir }],
   createdAt: (dir) => [{ createdAt: dir }],
   lastLoginAt: (dir) => [{ lastLoginAt: { sort: dir, nulls: 'last' } }],
@@ -61,7 +61,7 @@ const parseFilters = (query = {}) => {
   return {
     where: {
       ...(q && { OR: [{ email: { contains: q } }, { fullName: { contains: q } }, { employerProfile: { companyName: { contains: q } } }] }),
-      ...(['STUDENT', 'EMPLOYER', 'ADMIN'].includes(role) && { role: { code: role } }),
+      ...(['STUDENT', 'EMPLOYER', 'ADMIN'].includes(role) && { role }),
       ...(['UNVERIFIED', 'ACTIVE', 'LOCKED'].includes(status) && { status }),
       // Lọc xác minh chỉ có nghĩa với NTD
       ...(verification && { employerProfile: { verificationStatus: verification } }),
@@ -77,7 +77,7 @@ const presentRow = (user) => ({
   name: nameOf(user),
   email: user.email,
   avatarUrl: avatarOf(user),
-  role: user.role.code.toLowerCase(),
+  role: user.role.toLowerCase(),
   status: user.status.toLowerCase(),
   /** null: không phải NTD hoặc NTD chưa có hồ sơ */
   verification: user.employerProfile ? EMPLOYER_STATUS_TO_API[user.employerProfile.verificationStatus] : null,
@@ -107,7 +107,7 @@ export const exportCsv = async (query) => {
       u.id,
       nameOf(u),
       maskEmail(u.email),
-      ROLE_LABELS[u.role.code.toLowerCase()],
+      ROLE_LABELS[u.role.toLowerCase()],
       STATUS_LABELS.user[u.status],
       u.employerProfile ? STATUS_LABELS.verification[u.employerProfile.verificationStatus] : '',
       csvTime(u.createdAt),
@@ -198,7 +198,7 @@ const employerOverview = async (user) => {
 /** GET /admin/users/:id */
 export const detail = async (admin, idParam) => {
   const user = await loadUser(idParam);
-  const role = user.role.code.toLowerCase();
+  const role = user.role.toLowerCase();
   const overview = { student: studentOverview, employer: employerOverview }[role];
   const [extra, history, sessions] = await Promise.all([
     overview ? overview(user) : { profileSummary: null, counts: {} },

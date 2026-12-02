@@ -3,7 +3,7 @@ import vi from '../../i18n/vi';
 import { useCatalog } from './catalogCache';
 
 /**
- * form-select đơn giản cho một loại danh mục (dùng bởi JobTypeSelect, DocumentTypeSelect).
+ * form-select đơn giản cho một loại danh mục (dùng bởi JobTypeSelect).
  *
  * @param {object} props
  * @param {string} props.type          Loại danh mục, ví dụ 'job-types'

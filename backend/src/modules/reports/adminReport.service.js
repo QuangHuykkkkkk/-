@@ -256,7 +256,7 @@ export const detail = async (admin, idParam) => {
       id: report.reporter.id,
       name: displayNameOf(report.reporter),
       email: report.reporter.email,
-      role: report.reporter.role.code.toLowerCase(),
+      role: report.reporter.role.toLowerCase(),
       otherCount,
       otherReports: others.map((r) => ({
         id: r.id,
@@ -374,7 +374,7 @@ const closeReport = async (tx, report, { where, admin, resolution, note, now, ou
     type: 'report.resolved',
     title: 'Kết quả báo cáo vi phạm',
     body: `${report.targetLabel} — ${outcome}. Cảm ơn bạn đã giúp cộng đồng an toàn hơn.`,
-    linkUrl: REPORTER_LINK[report.reporter.role.code] ?? '/thong-bao',
+    linkUrl: REPORTER_LINK[report.reporter.role] ?? '/thong-bao',
     dedupeKey: `report.resolved:${report.id}`,
   });
   return true;
@@ -438,7 +438,7 @@ export const resolve = async (admin, idParam, body, idempotencyKey) => {
     const related = input.relatedIds.length
       ? await repo.db.report.findMany({
           where: { ...repo.sameTargetWhere(report), id: { in: input.relatedIds.filter((x) => x !== id) } },
-          include: { reporter: { select: { role: { select: { code: true } } } } },
+          include: { reporter: { select: { role: true } } },
         })
       : [];
     const now = new Date();

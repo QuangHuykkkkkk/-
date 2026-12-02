@@ -44,9 +44,8 @@ const call = async (method, url, { body, token, headers = {} } = {}) => {
 };
 
 const makeUser = async (role, name, extra = {}) => {
-  const roleRow = await prisma.role.findUnique({ where: { code: role } });
   const user = await prisma.user.create({
-    data: { email: `${name}-${STAMP}${DOMAIN}`, passwordHash: 'x', roleId: roleRow.id, status: 'ACTIVE', emailVerifiedAt: new Date(), ...extra },
+    data: { email: `${name}-${STAMP}${DOMAIN}`, passwordHash: 'x', role, status: 'ACTIVE', emailVerifiedAt: new Date(), ...extra },
   });
   return { user, token: signAccessToken({ sub: user.id, role: role.toLowerCase() }) };
 };
@@ -538,6 +537,13 @@ test('Thông báo: số chưa đọc, lọc nhóm, đánh dấu đã đọc; cà
   });
   assert.equal(saved.data.find((p) => p.type === 'interview.scheduled').emailEnabled, true, 'loại bắt buộc vẫn bật');
   assert.equal(saved.data.find((p) => p.type === 'application.reviewing').emailEnabled, true);
+  const off = await call('PUT', '/notification-preferences', {
+    token: ctx.sv.token,
+    body: [{ type: 'application.reviewing', emailEnabled: false }, { type: 'application.rejected', emailEnabled: false }],
+  });
+  assert.equal(off.data.find((p) => p.type === 'application.reviewing').emailEnabled, false, 'ghi đè giá trị đã lưu');
+  const stored = await prisma.user.findUnique({ where: { id: ctx.sv.user.id }, select: { notificationPrefs: true } });
+  assert.deepEqual(stored.notificationPrefs, { 'application.reviewing': false, 'application.rejected': false }, 'loại bắt buộc không được lưu');
   const badType = await call('PUT', '/notification-preferences', { token: ctx.sv.token, body: [{ type: 'offer.accepted', emailEnabled: false }] });
   assert.equal(badType.status, 422);
 

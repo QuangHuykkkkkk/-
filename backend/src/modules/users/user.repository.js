@@ -8,7 +8,6 @@ export { prisma as db };
 export const transaction = (fn, options) => prisma.$transaction(fn, options);
 
 const userInclude = {
-  role: { select: { code: true } },
   studentProfile: { include: { avatarFile: true } },
   employerProfile: { include: { logoFile: true } },
 };

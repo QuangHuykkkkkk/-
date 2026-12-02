@@ -6,7 +6,6 @@ export const CATALOG_TYPES = Object.freeze({
   industries: { model: 'industry', hasCode: false, hasSlug: true },
   skills: { model: 'skill', hasCode: false, hasSlug: true },
   'job-types': { model: 'jobType', hasCode: true },
-  'verification-document-types': { model: 'verificationDocumentType', hasCode: true },
   'report-reasons': { model: 'reportReasonType', hasCode: true },
   locations: { model: 'location', hasCode: true },
 });

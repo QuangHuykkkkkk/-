@@ -12,8 +12,7 @@
     "prisma:deploy": "prisma migrate deploy",
     "prisma:seed": "prisma db seed",
     "prisma:studio": "prisma studio",
-    "seed:demo": "node prisma/seed-demo.js",
-    "seed:dot2": "node prisma/seed-dot2.js",
+    "storage:to-cloudinary": "node prisma/migrate-files-to-cloudinary.js",
     "test:auth": "node --env-file=.env tests/auth.api.test.js",
     "test:dot1": "node --env-file=.env tests/dot1.api.test.js",
     "test:dot2": "node --env-file=.env tests/dot2.api.test.js",
@@ -27,6 +26,7 @@
   "dependencies": {
     "@prisma/client": "^6.19.3",
     "bcryptjs": "^3.0.3",
+    "cloudinary": "^2.11.0",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "dotenv": "^18.0.9",

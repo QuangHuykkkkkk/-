@@ -26,7 +26,7 @@ const clientUrl = () => (process.env.CLIENT_URL || 'http://localhost:5173').spli
 export const toPublicUser = (user) => ({
   id: user.id,
   email: user.email,
-  role: user.role.code.toLowerCase(),
+  role: user.role.toLowerCase(),
   status: user.status.toLowerCase(),
   emailVerifiedAt: user.emailVerifiedAt,
   lockReason: user.lockedReason ?? null,
@@ -41,7 +41,7 @@ const newOtpData = () => {
   return {
     otp,
     data: {
-      codeHash: hashToken(otp),
+      tokenHash: hashToken(otp),
       expiresAt: new Date(Date.now() + OTP_CONFIG.ttlMinutes * MINUTE),
       attempts: 0,
       lockedUntil: null,
@@ -75,7 +75,7 @@ const createSession = async (user, remember = false) => {
     remember,
     expiresAt: new Date(Date.now() + ttlDays * DAY),
   });
-  const accessToken = signAccessToken({ sub: user.id, role: user.role.code.toLowerCase(), sid: sessionId });
+  const accessToken = signAccessToken({ sub: user.id, role: user.role.toLowerCase(), sid: sessionId });
   return { accessToken, refreshToken, remember, refreshTtlDays: ttlDays };
 };
 
@@ -94,11 +94,6 @@ export const register = async ({ email, password, role }) => {
     throw new ApiError(409, 'EMAIL_TAKEN', 'Email này đã được đăng ký');
   }
 
-  const roleRow = await authRepository.findRoleByCode(role.toUpperCase());
-  if (!roleRow) {
-    throw new Error(`Chưa có vai trò ${role.toUpperCase()} trong CSDL. Hãy chạy: npm run prisma:seed`);
-  }
-
   const passwordHash = await bcrypt.hash(password, PASSWORD_SALT_ROUNDS);
   const { otp, data: otpData } = newOtpData();
 
@@ -107,8 +102,7 @@ export const register = async ({ email, password, role }) => {
     user = await authRepository.createUnverifiedUser({
       email: normalizedEmail,
       passwordHash,
-      roleId: roleRow.id,
-      isStudent: role === 'student',
+      role: role.toUpperCase(),
       otp: otpData,
     });
   } catch (error) {
@@ -141,7 +135,7 @@ export const verifyEmail = async ({ email, otp }) => {
     throw new ApiError(410, 'OTP_EXPIRED', 'Mã đã hết hạn. Vui lòng gửi lại mã mới.');
   }
 
-  if (!safeEqual(hashToken(otp), record.codeHash)) {
+  if (!safeEqual(hashToken(otp), record.tokenHash)) {
     const attempts = record.attempts + 1;
     const attemptsLeft = OTP_CONFIG.maxAttempts - attempts;
     if (attemptsLeft <= 0) {
@@ -241,7 +235,7 @@ export const refresh = async (rawToken) => {
   if (!rotated) throw invalid();
 
   return {
-    accessToken: signAccessToken({ sub: user.id, role: user.role.code.toLowerCase(), sid: sessionId }),
+    accessToken: signAccessToken({ sub: user.id, role: user.role.toLowerCase(), sid: sessionId }),
     refreshToken,
     remember: record.remember,
     refreshTtlDays: ttlDays,
@@ -280,10 +274,11 @@ export const forgotPassword = async ({ email }) => {
 
 /** POST /auth/reset-password → 204 | 410 TOKEN_EXPIRED */
 export const resetPassword = async ({ token, password }) => {
-  const record = await authRepository.findPasswordResetToken(hashToken(token));
-  if (!record || record.usedAt || record.expiresAt < new Date()) {
-    throw new ApiError(410, 'TOKEN_EXPIRED', 'Liên kết đặt lại mật khẩu đã hết hạn hoặc đã được sử dụng');
-  }
+  const expired = () => new ApiError(410, 'TOKEN_EXPIRED', 'Liên kết đặt lại mật khẩu đã hết hạn hoặc đã được sử dụng');
+  const tokenHash = hashToken(token);
+  const record = await authRepository.findPasswordResetToken(tokenHash);
+  if (!record || record.usedAt || record.expiresAt < new Date()) throw expired();
   const passwordHash = await bcrypt.hash(password, PASSWORD_SALT_ROUNDS);
-  await authRepository.resetPassword({ tokenId: record.id, userId: record.userId, passwordHash });
+  const done = await authRepository.resetPassword({ tokenId: record.id, tokenHash, userId: record.userId, passwordHash });
+  if (!done) throw expired();
 };

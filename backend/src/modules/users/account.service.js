@@ -6,6 +6,7 @@ import { listSessions, revokeSessions } from '../../services/sessions.js';
 import ApiError from '../../utils/ApiError.js';
 import { assertValid, isUniqueViolation, notFound, validationError, versionConflict } from '../../utils/http.js';
 import { trimOrNull, trimText } from '../../utils/text.js';
+import { invalidatePasswordResetToken } from '../auth/auth.repository.js';
 import { checkNewPassword } from '../auth/auth.validation.js';
 import { ensureProfile } from '../employers/employer.service.js';
 import { EMAIL_REGEX, PHONE_REGEX } from '../employers/employer.validation.js';
@@ -41,7 +42,7 @@ export const changePassword = async (user, body = {}) => {
   return prisma.$transaction(async (tx) => {
     await tx.user.update({ where: { id: me.id }, data: { passwordHash } });
     // Liên kết đặt lại mật khẩu đã gửi trước đó không còn dùng được
-    await tx.passwordResetToken.updateMany({ where: { userId: me.id, usedAt: null }, data: { usedAt: new Date() } });
+    await invalidatePasswordResetToken(tx, me.id);
     const revokedSessions =
       signOutOthers && user.sessionId ? await revokeSessions(tx, me.id, { exceptSessionId: user.sessionId }) : 0;
     await writeAudit(tx, {

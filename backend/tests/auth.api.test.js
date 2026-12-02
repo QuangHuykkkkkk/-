@@ -45,7 +45,10 @@ const api = async (method, path, { body, token, cookie } = {}) => {
 /** Đặt mã OTP đã biết cho người dùng (mã thật được gửi qua email) */
 const setOtp = async (userEmail, otp, extra = {}) => {
   const user = await prisma.user.findUnique({ where: { email: userEmail } });
-  await prisma.emailVerificationOtp.update({ where: { userId: user.id }, data: { codeHash: hashToken(otp), ...extra } });
+  await prisma.userToken.update({
+    where: { userId_purpose: { userId: user.id, purpose: 'EMAIL_VERIFICATION' } },
+    data: { tokenHash: hashToken(otp), ...extra },
+  });
 };
 
 const registerAndVerify = async (name) => {
@@ -206,12 +209,11 @@ test('forgot-password luôn 204; reset-password → 204, dùng lại → 410 TOK
   assert.equal((await api('POST', '/forgot-password', { body: { email: `nobody${DOMAIN}` } })).status, 204);
   assert.equal((await api('POST', '/forgot-password', { body: { email: userEmail } })).status, 204);
 
-  const user = await prisma.user.findUnique({ where: { email: userEmail }, include: { passwordResetTokens: true } });
-  assert.equal(user.passwordResetTokens.length, 1);
-  await prisma.passwordResetToken.update({
-    where: { id: user.passwordResetTokens[0].id },
-    data: { tokenHash: hashToken('known-token') },
-  });
+  // Gửi lại yêu cầu → token mới ghi đè token cũ (mỗi tài khoản 1 token đặt lại mật khẩu)
+  assert.equal((await api('POST', '/forgot-password', { body: { email: userEmail } })).status, 204);
+  const user = await prisma.user.findUnique({ where: { email: userEmail }, include: { tokens: { where: { purpose: 'PASSWORD_RESET' } } } });
+  assert.equal(user.tokens.length, 1);
+  await prisma.userToken.update({ where: { id: user.tokens[0].id }, data: { tokenHash: hashToken('known-token') } });
 
   const weak = await api('POST', '/reset-password', { body: { token: 'known-token', password: 'abcdefgh' } });
   assert.equal(weak.status, 400);

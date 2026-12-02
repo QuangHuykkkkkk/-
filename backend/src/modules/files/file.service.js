@@ -1,16 +1,9 @@
-import { mkdir, writeFile } from 'node:fs/promises';
-import path from 'node:path';
-import {
-  appUrl,
-  MIME_EXTENSIONS,
-  MIME_LABELS,
-  PUBLIC_DIR,
-  UPLOAD_ROOT,
-  UPLOAD_RULES,
-  VIEW_URL_TTL_SECONDS,
-} from '../../config/uploads.js';
+import { appUrl, MIME_LABELS, UPLOAD_RULES, VIEW_URL_TTL_SECONDS } from '../../config/uploads.js';
+import prisma from '../../config/prisma.js';
+import { writeAudit } from '../../services/audit.js';
+import { openFile, publicUrl, saveFile } from '../../services/storage.js';
 import ApiError from '../../utils/ApiError.js';
-import { hashToken, randomToken, safeEqual } from '../../utils/crypto.js';
+import { hashToken, safeEqual } from '../../utils/crypto.js';
 import { notFound, validationError } from '../../utils/http.js';
 import * as fileRepository from './file.repository.js';
 
@@ -31,7 +24,8 @@ export const presentFile = (file) =>
   file
     ? {
         id: file.id,
-        url: file.storageKey.startsWith(`${PUBLIC_DIR}/`) ? `${appUrl()}/uploads/${file.storageKey}` : null,
+        /** URL công khai (logo, ảnh đại diện — ổ đĩa hoặc CDN Cloudinary); tệp riêng tư: null, xem qua view-url */
+        url: publicUrl(file.storageKey),
         originalName: file.originalName,
         mimeType: file.mimeType,
         sizeBytes: file.sizeBytes,
@@ -72,11 +66,18 @@ export const upload = async ({ user, file, purpose }) => {
     throw error;
   }
 
-  const now = new Date();
-  const folder = `${rule.visibility}/${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, '0')}`;
-  const storageKey = `${folder}/${randomToken(16)}${MIME_EXTENSIONS[mimeType]}`;
-  await mkdir(path.join(UPLOAD_ROOT, folder), { recursive: true });
-  await writeFile(path.join(UPLOAD_ROOT, storageKey), file.buffer);
+  let storageKey;
+  try {
+    storageKey = await saveFile({ buffer: file.buffer, mimeType, visibility: rule.visibility });
+  } catch (error) {
+    // Cloudinary từ chối nội dung (vd. ảnh hỏng dù phần đầu tệp đúng định dạng) → lỗi của tệp, không phải lỗi máy chủ
+    if (error?.http_code === 400) {
+      const invalid = validationError({ file: 'Tệp bị hỏng hoặc không đọc được, vui lòng chọn tệp khác' }, 'Không đọc được tệp');
+      invalid.code = 'FILE_INVALID';
+      throw invalid;
+    }
+    throw error;
+  }
 
   const saved = await fileRepository.createFile({
     ownerId: user.id,
@@ -101,19 +102,34 @@ const cvApplicationOf = async (user, file, applicationId) => {
   return application.cv?.fileId === file.id || application.profileSnapshot?.cv?.fileId === file.id ? application : null;
 };
 
+const VIEW_SUMMARY = {
+  VERIFICATION_DOCUMENT: 'Xem giấy tờ xác minh',
+  REPORT_EVIDENCE: 'Xem bằng chứng báo cáo',
+  CV: 'Xem CV',
+};
+
 /**
  * GET /files/:id/view-url[?applicationId=] — chủ tệp, Admin, hoặc NTD xem CV của đơn ứng tuyển vào tin của mình.
- * Mỗi lượt cấp link được ghi nhật ký.
+ * Xem tệp của người khác được ghi lại: NTD xem CV → profile_views, Admin → nhật ký hoạt động (file.viewed).
  */
-export const createViewUrl = async ({ user, id, ip, applicationId = null }) => {
+export const createViewUrl = async ({ user, id, applicationId = null }) => {
   const file = await fileRepository.findFileById(id);
   if (!file) throw notFound('Không tìm thấy tệp');
-  if (user.role !== 'admin' && file.ownerId !== user.id) {
-    const application = await cvApplicationOf(user, file, applicationId);
-    if (!application) throw new ApiError(403, 'FORBIDDEN', 'Bạn không có quyền xem tệp này');
-    await fileRepository.logCvView(application);
+  if (file.ownerId !== user.id) {
+    if (user.role === 'admin') {
+      await writeAudit(prisma, {
+        action: 'file.viewed',
+        entity: { type: 'file', id: file.id, label: file.originalName },
+        summary: VIEW_SUMMARY[file.purpose] ?? 'Xem tài liệu riêng tư',
+        metadata: { ownerId: file.ownerId, purpose: PURPOSE_TO_API[file.purpose] },
+        actor: { id: user.id },
+      });
+    } else {
+      const application = await cvApplicationOf(user, file, applicationId);
+      if (!application) throw new ApiError(403, 'FORBIDDEN', 'Bạn không có quyền xem tệp này');
+      await fileRepository.logCvView(application);
+    }
   }
-  await fileRepository.logView({ fileId: file.id, userId: user.id, ip: ip?.slice(0, 64) ?? null });
 
   const expires = Math.floor(Date.now() / 1000) + VIEW_URL_TTL_SECONDS;
   return {
@@ -131,7 +147,9 @@ export const resolveSignedContent = async ({ id, expires, sig }) => {
   }
   const file = await fileRepository.findFileById(id);
   if (!file) throw notFound('Không tìm thấy tệp');
-  return { file, absolutePath: path.join(UPLOAD_ROOT, file.storageKey) };
+  const stream = await openFile(file.storageKey);
+  if (!stream) throw notFound('Không tìm thấy tệp');
+  return { file, stream };
 };
 
 /**
