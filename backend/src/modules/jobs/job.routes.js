@@ -88,7 +88,7 @@ import * as controller from './job.controller.js';
  *     tags: [Public]
  *     summary: Dữ liệu trang chủ
  *     responses:
- *       200: { description: "{ featured: [jobCard], latest: [jobCard], verifiedEmployers: [{ id, slug, name, logoUrl }], stats: { openJobs, verifiedEmployers } }" }
+ *       200: { description: "{ featured: [jobCard], latest: [jobCard], verifiedEmployers: [{ id, slug, name, logoUrl, verifiedAt, jobCount }], stats: { openJobs, verifiedEmployers } }" }
  */
 const router = Router();
 

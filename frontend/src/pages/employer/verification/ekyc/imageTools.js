@@ -79,6 +79,18 @@ export const cropCanvas = (canvas, { x, y, w, h }, scale = 1) => {
   return out;
 };
 
+/** Xoay canvas theo bội số 90° (chiều kim đồng hồ) */
+export const rotateCanvas = (canvas, degrees) => {
+  if (!degrees) return canvas;
+  const quarter = degrees % 180 !== 0;
+  const out = makeCanvas(quarter ? canvas.height : canvas.width, quarter ? canvas.width : canvas.height);
+  const ctx = out.getContext('2d', { willReadFrequently: true });
+  ctx.translate(out.width / 2, out.height / 2);
+  ctx.rotate((degrees * Math.PI) / 180);
+  ctx.drawImage(canvas, -canvas.width / 2, -canvas.height / 2);
+  return out;
+};
+
 /** Ảnh cho OCR: rộng ~1800px, thang xám, kéo giãn tương phản (bỏ 2% điểm tối/sáng nhất) */
 export const preprocessForOcr = (canvas) => {
   const scale = 1800 / canvas.width;

@@ -1,8 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getEmployerProfile, updateEmployerProfile } from '../../api/employerApi';
-import { useCatalog } from '../../components/catalog/catalogCache';
-import IndustrySelect from '../../components/catalog/IndustrySelect';
+import IndustryMultiSelect from '../../components/catalog/IndustryMultiSelect';
 import LocationPicker from '../../components/catalog/LocationPicker';
 import useLocationLabel from '../../components/catalog/useLocationLabel';
 import FileDropzone from '../../components/common/FileDropzone';
@@ -24,7 +23,7 @@ const t = vi.employerProfile;
 const DESCRIPTION_MAX = 2000;
 
 const EDITABLE = [
-  'logo', 'displayName', 'employerType', 'industryId', 'description', 'website', 'location',
+  'logo', 'displayName', 'employerType', 'industries', 'description', 'website', 'location',
   'addressLine', 'contactEmail', 'contactPhone', 'representativeName', 'representativeTitle',
 ];
 
@@ -43,8 +42,7 @@ const validate = (form) => ({
 
 /** Khung xem trước trang công khai — cập nhật ngay khi gõ */
 function PublicPreview({ form, verifiedAt }) {
-  const industries = useCatalog('industries');
-  const industry = industries.items.find((x) => x.id === Number(form.industryId))?.name;
+  const industries = form.industries.map((x) => x.name).join(', ');
   const address = useLocationLabel(form.location);
   const fullAddress = [form.addressLine, address].filter(Boolean).join(', ');
 
@@ -73,7 +71,7 @@ function PublicPreview({ form, verifiedAt }) {
             <li>
               <i className="bi bi-briefcase me-2 text-body-secondary" aria-hidden="true" />
               {vi.employerTypes[form.employerType]?.label}
-              {industry && ` · ${industry}`}
+              {industries && ` · ${industries}`}
             </li>
           )}
           {fullAddress && (
@@ -227,7 +225,7 @@ export default function EmployerProfilePage() {
       const payload = {
         ...form,
         displayName: form.displayName.trim(),
-        industryId: form.industryId ? Number(form.industryId) : null,
+        industryIds: form.industries.map((x) => x.id),
         version: profile.version,
       };
       const saved = await updateEmployerProfile(payload);
@@ -341,7 +339,15 @@ export default function EmployerProfilePage() {
                   value={form.employerType}
                   onChange={(value) => setField('employerType', value)}
                 />
-                <IndustrySelect value={form.industryId ? Number(form.industryId) : null} onChange={(id) => setField('industryId', id)} label={t.industry} />
+                <IndustryMultiSelect
+                  value={form.industries}
+                  onChange={(list) => {
+                    setField('industries', list);
+                    setServerErrors((prev) => ({ ...prev, industryIds: undefined }));
+                  }}
+                  label={t.industry}
+                  error={serverErrors.industryIds}
+                />
                 <div>
                   {label('description', t.description)}
                   <textarea {...bind('description')} rows={5} maxLength={DESCRIPTION_MAX} aria-describedby={`${formId}-description-hint`} />

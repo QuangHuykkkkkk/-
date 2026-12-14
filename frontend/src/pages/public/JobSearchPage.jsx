@@ -226,6 +226,13 @@ export default function JobSearchPage() {
   const items = !isDesktop && shown.key === listKey ? shown.items : results.data?.items ?? [];
   const totalPages = Math.ceil(total / PAGE_SIZE);
 
+  // ?trang= vượt quá trang cuối → về trang cuối (so data.page để không dùng nhầm kết quả của lần tải trước)
+  const outOfRange = !results.loading && results.data?.page === filters.page && total > 0 && filters.page > totalPages;
+  useEffect(() => {
+    if (outOfRange) setSearchParams(toSearchParams({ ...filters, page: totalPages }), { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [outOfRange]);
+
   let body;
   if (results.error && !results.data) {
     body = (
@@ -236,7 +243,7 @@ export default function JobSearchPage() {
         </button>
       </div>
     );
-  } else if (!results.data) {
+  } else if (!results.data || (total > 0 && !items.length)) {
     body = (
       <div className="row row-cols-1 row-cols-md-2 g-3">
         {[1, 2, 3, 4].map((n) => (

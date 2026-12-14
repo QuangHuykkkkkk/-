@@ -151,16 +151,16 @@ const RELATIVE_STEPS = [
   { unit: 'minute', seconds: 60 },
 ];
 
-/** timeAgo(date) → "2 giờ trước" */
+/** timeAgo(date) → "2 giờ trước", "hôm qua" (Intl trả "Hôm qua" viết hoa, không ghép được vào giữa câu) */
 export const timeAgo = (value, now = new Date()) => {
   const date = toDate(value);
   if (!date) return '';
   const diffSeconds = Math.round((date.getTime() - now.getTime()) / 1000);
   const abs = Math.abs(diffSeconds);
   for (const { unit, seconds } of RELATIVE_STEPS) {
-    if (abs >= seconds) return relativeFormatter.format(Math.round(diffSeconds / seconds), unit);
+    if (abs >= seconds) return relativeFormatter.format(Math.round(diffSeconds / seconds), unit).toLowerCase();
   }
-  return relativeFormatter.format(0, 'second');
+  return relativeFormatter.format(0, 'second').toLowerCase();
 };
 
 /** Số ngày còn lại tới hạn (làm tròn lên), âm nếu đã quá hạn. */

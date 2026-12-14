@@ -27,7 +27,7 @@
 /* Bảng cột: 5 cột + cột "Đã kết thúc" thu gọn; mỗi cột cuộn dọc riêng */
 .applicant-board {
   display: grid;
-  grid-template-columns: repeat(5, minmax(12.5rem, 1fr)) auto;
+  grid-template-columns: repeat(5, minmax(10.5rem, 1fr)) auto;
   gap: 0.75rem;
   align-items: start;
   overflow-x: auto; /* 992–1200px: cuộn ngang trong bảng, không làm trang cuộn ngang */
@@ -35,7 +35,7 @@
 }
 
 .applicant-board:has(.applicant-column:nth-child(6)) {
-  grid-template-columns: repeat(6, minmax(12.5rem, 1fr));
+  grid-template-columns: repeat(6, minmax(10.25rem, 1fr));
 }
 
 .applicant-column {

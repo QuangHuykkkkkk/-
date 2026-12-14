@@ -1,4 +1,8 @@
 /* ---------- Đề nghị nhận việc phía NTD (Đợt 3 — Bước 3) ---------- */
+.offer-form-page {
+  scroll-margin-top: calc(var(--app-topbar-h, 56px) + 1rem);
+}
+
 @media (min-width: 992px) {
   .offer-form-aside {
     position: sticky;

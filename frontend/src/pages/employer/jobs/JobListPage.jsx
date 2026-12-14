@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useId, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { getEmployerProfile } from '../../../api/employerApi';
 import {
@@ -18,7 +18,7 @@ import PageHeader from '../../../components/common/PageHeader';
 import Pagination from '../../../components/common/Pagination';
 import StatusBadge from '../../../components/common/StatusBadge';
 import JobPreviewModal from '../../../components/jobs/JobPreviewModal';
-import useDebounce from '../../../hooks/useDebounce';
+import useSearchInput from '../../../hooks/useSearchInput';
 import useDocumentTitle from '../../../hooks/useDocumentTitle';
 import useFetch from '../../../hooks/useFetch';
 import useMediaQuery from '../../../hooks/useMediaQuery';
@@ -30,7 +30,7 @@ import { JOB_GROUPS } from './jobForm';
 
 const t = vi.jobList;
 const PAGE_SIZE = 10;
-const TABS = ['all', 'draft', 'pending_review', 'changes_requested', 'open', 'paused', 'closed', 'rejected', 'hidden'];
+const TABS = ['all', 'draft', 'pending_review', 'changes_requested', 'open', 'expired', 'paused', 'closed', 'rejected', 'hidden'];
 
 /** Thao tác theo trạng thái (thứ tự hiển thị trong menu ⋯) */
 const ACTIONS_BY_STATUS = {
@@ -39,6 +39,7 @@ const ACTIONS_BY_STATUS = {
   changes_requested: ['viewReason', 'editResubmit'],
   rejected: ['viewReason', 'editResubmit', 'duplicate'],
   open: ['applicants', 'viewPublic', 'edit', 'pause', 'close', 'duplicate'],
+  expired: ['applicants', 'extend', 'close', 'duplicate'],
   paused: ['applicants', 'reopen', 'edit', 'close', 'duplicate'],
   closed: ['applicants', 'view', 'duplicate'],
   hidden: ['viewReason', 'duplicate'],
@@ -46,6 +47,7 @@ const ACTIONS_BY_STATUS = {
 
 const ACTION_ICONS = {
   edit: 'bi-pencil',
+  extend: 'bi-calendar-plus',
   editResubmit: 'bi-pencil-square',
   submit: 'bi-send',
   deleteDraft: 'bi-trash',
@@ -63,7 +65,7 @@ const ACTION_ICONS = {
 const editPath = (id) => `/ntd/tin/${id}/sua`;
 const publicPath = (job) => `/viec-lam/${job.slug}-${job.id}`;
 const applicantsPath = (id) => `/ntd/tin/${id}/ung-vien`;
-const HAS_APPLICANTS = ['open', 'paused', 'closed'];
+const HAS_APPLICANTS = ['open', 'expired', 'paused', 'closed'];
 
 /** Menu ⋯ của một tin */
 function ActionsMenu({ job, onAction }) {
@@ -83,7 +85,7 @@ function ActionsMenu({ job, onAction }) {
         {actions.map((action) => {
           const icon = <i className={`bi ${ACTION_ICONS[action]} me-2`} aria-hidden="true" />;
           const danger = action === 'deleteDraft' || action === 'close';
-          if (action === 'edit' || action === 'editResubmit') {
+          if (['edit', 'extend', 'editResubmit'].includes(action)) {
             return (
               <li key={action}>
                 <Link className="dropdown-item" to={editPath(job.id)}>
@@ -181,22 +183,18 @@ export default function JobListPage() {
   const sort = searchParams.get('sap_xep') === 'han_nop' ? 'deadline' : 'updated';
   const page = Math.max(Number(searchParams.get('trang')) || 1, 1);
 
-  const [searchInput, setSearchInput] = useState(q);
-  const debouncedSearch = useDebounce(searchInput.trim(), 300);
-  useEffect(() => setSearchInput(q), [q]);
-  useEffect(() => {
-    if (debouncedSearch === q) return;
+  const [searchInput, setSearchInput] = useSearchInput(q, (value) =>
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev);
-        if (debouncedSearch) next.set('q', debouncedSearch);
+        if (value) next.set('q', value);
         else next.delete('q');
         next.delete('trang');
         return next;
       },
       { replace: true },
-    );
-  }, [debouncedSearch, q, setSearchParams]);
+    ),
+  );
 
   const setParam = (key, value) =>
     setSearchParams((prev) => {

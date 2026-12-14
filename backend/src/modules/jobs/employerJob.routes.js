@@ -5,6 +5,7 @@ import * as controller from './employerJob.controller.js';
 /**
  * Prefix: /api/v1/employer/jobs — tin tuyển dụng của NTD đang đăng nhập (Đợt 1 — Bước 3).
  * Trạng thái: draft | pending_review | changes_requested | open | paused | closed | rejected | hidden
+ * Danh sách có thêm expired (tin đã đăng nhưng qua hạn nộp); chi tiết tin giữ open kèm isExpired: true
  *
  * @openapi
  * /employer/jobs:
@@ -13,13 +14,13 @@ import * as controller from './employerJob.controller.js';
  *     summary: Danh sách tin (kèm số đếm theo trạng thái)
  *     security: [{ bearerAuth: [] }]
  *     parameters:
- *       - { in: query, name: status, schema: { type: string, enum: [all, draft, pending_review, changes_requested, open, paused, closed, rejected, hidden] } }
+ *       - { in: query, name: status, schema: { type: string, enum: [all, draft, pending_review, changes_requested, open, expired, paused, closed, rejected, hidden] } }
  *       - { in: query, name: q, description: Tìm theo tiêu đề (không dấu), schema: { type: string } }
  *       - { in: query, name: sort, schema: { type: string, enum: [updated, deadline] } }
  *       - { in: query, name: page, schema: { type: integer } }
  *       - { in: query, name: pageSize, schema: { type: integer, maximum: 50 } }
  *     responses:
- *       200: { description: "{ items: [{ id, title, status, industryName, wardName, applicationDeadline, updatedAt, hasPendingRevision, reason, lastModeration, newApplications: null, totalApplications: null }], total, counts: { all, draft, open, … } }" }
+ *       200: { description: "{ items: [{ id, title, status, industryName, wardName, applicationDeadline, updatedAt, hasPendingRevision, reason, lastModeration, newApplications: 1, totalApplications: 4 }], total, counts: { all, draft, open, … } }" }
  *   post:
  *     tags: [Employer - Jobs]
  *     summary: Tạo tin nháp

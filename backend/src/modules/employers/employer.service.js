@@ -7,10 +7,10 @@ import {
 } from '../../services/catalogLookup.js';
 import ApiError from '../../utils/ApiError.js';
 import { EMPLOYER_STATUS_TO_API, EMPLOYER_TYPE_TO_API, EMPLOYER_TYPE_TO_DB, REQUEST_STATUS_TO_API } from '../../utils/enums.js';
-import { toId, validationError, versionConflict } from '../../utils/http.js';
+import { toId, toIdList, validationError, versionConflict } from '../../utils/http.js';
 import { trimOrNull, trimText } from '../../utils/text.js';
 import { assertOwnedFiles, presentFile } from '../files/file.service.js';
-import { employerSlug } from '../jobs/job.presenter.js';
+import { employerSlug, presentIndustries } from '../jobs/job.presenter.js';
 import { validateEkyc } from './ekyc.validation.js';
 import * as repo from './employer.repository.js';
 import { validateProfile, validateSubmission } from './employer.validation.js';
@@ -42,7 +42,7 @@ const verifiedInfoOf = (profile) =>
 
 /** Hồ sơ trả về client (khớp mock verificationMock.profileResponse) */
 export const presentProfile = async (profile) => {
-  const { locations } = await getCatalogLookup();
+  const { locations, industries } = await getCatalogLookup();
   return {
     id: profile.id,
     slug: employerSlug(profile),
@@ -50,7 +50,7 @@ export const presentProfile = async (profile) => {
     logo: presentFile(profile.logoFile),
     displayName: profile.companyName,
     employerType: EMPLOYER_TYPE_TO_API[profile.employerType],
-    industryId: profile.industryId,
+    industries: presentIndustries(profile, industries),
     description: profile.description ?? '',
     website: profile.website ?? '',
     location: chainFromId(locations, profile.locationId),
@@ -69,7 +69,7 @@ export const isProfileComplete = (profile) =>
   Boolean(
     profile.companyName &&
       profile.employerType &&
-      profile.industryId &&
+      profile.industries.length > 0 &&
       profile.locationId &&
       profile.address &&
       (profile.contactPhone || profile.contactEmail),
@@ -87,9 +87,15 @@ export const updateProfile = async (userId, body) => {
   const fields = validateProfile(body);
   const { locations, industries } = await getCatalogLookup();
 
-  const industryId = body.industryId === undefined ? profile.industryId : toId(body.industryId);
-  if (industryId && industryId !== profile.industryId && !industries.get(industryId)?.isActive) {
-    fields.industryId = 'Ngành không hợp lệ hoặc đã ngừng dùng';
+  const currentIndustryIds = profile.industries.map((x) => x.industryId);
+  let industryIds = currentIndustryIds;
+  if (body.industryIds !== undefined) {
+    const ids = toIdList(body.industryIds);
+    if (ids.some((id) => !currentIndustryIds.includes(id) && !industries.get(id)?.isActive)) {
+      fields.industryIds = 'Có ngành không hợp lệ hoặc đã ngừng dùng';
+    }
+    // Đã chọn ngành cha thì gồm mọi ngành con → không lưu lặp
+    industryIds = ids.filter((id) => !ids.includes(industries.get(id)?.parentId));
   }
 
   let logoFileId = profile.logoFileId;
@@ -107,7 +113,6 @@ export const updateProfile = async (userId, body) => {
   const data = {
     companyName: trimText(body.displayName),
     ...(body.employerType !== undefined && { employerType: EMPLOYER_TYPE_TO_DB[body.employerType] }),
-    industryId,
     logoFileId,
     ...(body.description !== undefined && { description: trimOrNull(body.description) }),
     ...(body.website !== undefined && { website: trimOrNull(body.website) }),
@@ -119,7 +124,7 @@ export const updateProfile = async (userId, body) => {
     ...(body.representativeTitle !== undefined && { representativeTitle: trimOrNull(body.representativeTitle) }),
   };
 
-  const count = await repo.updateProfileWithVersion(profile.id, profile.version, data);
+  const count = await repo.updateProfileWithVersion(profile.id, profile.version, data, industryIds);
   if (!count) throw versionConflict((await repo.findProfileById(profile.id))?.version);
 
   if (data.locationId !== profile.locationId || address !== profile.address) {

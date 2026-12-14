@@ -4,7 +4,7 @@ import vi from '../../../../i18n/vi';
 import { getFieldErrors } from '../../../../utils/apiErrors';
 import { FIELD_KEYS, mergeScans, normalizeName, parseCardText, parseMrz, parseQrPayload } from './cccd';
 import { buildChecks, emptyEkyc, similarity } from './ekycValidation';
-import { detectCardFace, readQr, recognizeText } from './engines';
+import { detectCardFace, rankOrientations, readQr, recognizeText } from './engines';
 import { compressCanvas, EKYC_ACCEPT, fileToCanvas } from './imageTools';
 import LivenessScanner from './LivenessScanner';
 import './Ekyc.css';
@@ -211,21 +211,37 @@ export default function EkycStep({ data, update, errorOf, flagged, fixBadge }) {
     try {
       if (!EKYC_ACCEPT.includes(file.type)) throw new EkycError(t.errors.type);
       step(t.processing.read);
-      const canvas = await fileToCanvas(file, 2000);
-      if (Math.min(canvas.width, canvas.height) < 400) throw new EkycError(t.errors.tooSmall);
+      const original = await fileToCanvas(file, 2000);
+      if (Math.min(original.width, original.height) < 400) throw new EkycError(t.errors.tooSmall);
+
+      const modelsFailed = () => {
+        throw new EkycError(t.errors.models);
+      };
+      step(t.processing.face);
+      const orientations = await rankOrientations(original).catch(modelsFailed);
+
+      // Ảnh chụp ngang / ngược: lấy chiều đầu tiên đọc được chữ của thẻ
+      step(t.processing.ocr);
+      let canvas;
+      let reading;
+      for (const candidate of orientations) {
+        const text = await recognizeText(candidate).catch(modelsFailed);
+        if (stale()) return;
+        const { looksLikeCard, ...ocr } = parseCardText(text);
+        const mrz = parseMrz(text);
+        const recognized = Boolean(looksLikeCard || ocr.idNumber || mrz || (side === 'back' && ocr.issueDate));
+        if (!reading || recognized) {
+          canvas = candidate;
+          reading = { looksLikeCard, ocr, mrz };
+        }
+        if (recognized) break;
+      }
+      const { looksLikeCard, ocr, mrz } = reading;
 
       step(t.processing.qr);
       const qr = parseQrPayload(await readQr(canvas));
       step(t.processing.face);
-      const face = await detectCardFace(canvas).catch(() => {
-        throw new EkycError(t.errors.models);
-      });
-      step(t.processing.ocr);
-      const text = await recognizeText(canvas).catch(() => {
-        throw new EkycError(t.errors.models);
-      });
-      const { looksLikeCard, ...ocr } = parseCardText(text);
-      const mrz = parseMrz(text);
+      const face = await detectCardFace(canvas).catch(modelsFailed);
       if (stale()) return;
 
       if (side === 'front') {

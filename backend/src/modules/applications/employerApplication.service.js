@@ -10,14 +10,13 @@ import {
   applicationStatusesFromApi,
   applicationStatusToApi,
   EMPLOYER_APPLICATION_GROUPS,
-  JOB_STATUS_TO_API,
   OPEN_INTERVIEW_STATUSES,
 } from '../../utils/enums.js';
 import { notFound, paginate, parsePaging, toBool, toId, toIdList, validationError, versionConflict } from '../../utils/http.js';
 import { normalizeText, trimText } from '../../utils/text.js';
 import { addDays, vnDateTime } from '../../utils/vnTime.js';
 import { ensureProfile } from '../employers/employer.service.js';
-import { employerContext, jobSlug, resolveContent, rowToContent } from '../jobs/job.presenter.js';
+import { employerContext, employerJobStatus, jobSlug, resolveContent, rowToContent } from '../jobs/job.presenter.js';
 import { recordProfileView } from '../students/privacy.service.js';
 import {
   changeApplicationStatus,
@@ -195,7 +194,7 @@ export const listForJob = async (user, jobIdParam, query = {}) => {
       id: job.id,
       title: job.title,
       slug: jobSlug(job.title),
-      status: JOB_STATUS_TO_API[job.status],
+      status: employerJobStatus(job),
       headcount: job.headcount,
       hiredCount: counts.hired,
     },
@@ -266,7 +265,7 @@ export const detail = async (user, idParam, query = {}) => {
       id: job.id,
       title: job.title,
       slug: jobSlug(job.title),
-      status: JOB_STATUS_TO_API[job.status],
+      status: employerJobStatus(job),
       headcount: job.headcount,
       hiredCount: counts.hired,
       skills: jobContent.skills,

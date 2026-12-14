@@ -16,13 +16,13 @@ import * as employerController from './employer.controller.js';
  *       200:
  *         content:
  *           application/json:
- *             example: { success: true, data: { id: 1, slug: ca-phe-sang-1, version: 3, logo: null, displayName: "Cà Phê Sáng", employerType: household, industryId: 2, description: "", website: "", location: { provinceId: 1, wardId: 3 }, addressLine: "12 Lê Lợi", contactEmail: "ntd@demo.vn", contactPhone: "0901234567", representativeName: "Trần Thu Hà", representativeTitle: "Chủ quán", verificationStatus: verified, verifiedAt: "2026-11-10T02:00:00.000Z", verifiedInfo: { legalName: "Hộ kinh doanh Cà Phê Sáng", taxCode: "8012345678", registeredAddress: "12 Lê Lợi, Phường Sài Gòn, TP. Hồ Chí Minh" } } }
+ *             example: { success: true, data: { id: 1, slug: ca-phe-sang-1, version: 3, logo: null, displayName: "Cà Phê Sáng", employerType: household, industries: [{ id: 1, name: "Dịch vụ ăn uống" }], description: "", website: "", location: { provinceId: 1, wardId: 3 }, addressLine: "12 Lê Lợi", contactEmail: "ntd@demo.vn", contactPhone: "0901234567", representativeName: "Trần Thu Hà", representativeTitle: "Chủ quán", verificationStatus: verified, verifiedAt: "2026-11-10T02:00:00.000Z", verifiedInfo: { legalName: "Hộ kinh doanh Cà Phê Sáng", taxCode: "8012345678", registeredAddress: "12 Lê Lợi, Phường Sài Gòn, TP. Hồ Chí Minh" } } }
  *   put:
  *     tags: [Employer]
  *     summary: Lưu hồ sơ đơn vị (kèm version)
- *     description: "employerType: company | household | individual. logo: { id } của tệp purpose=logo hoặc null. Đổi địa chỉ → các tin bật 'Dùng địa chỉ đơn vị' được cập nhật theo."
+ *     description: "employerType: company | household | individual. logo: { id } của tệp purpose=logo hoặc null. industryIds: nhiều ngành, gồm cả ngành cha (đã chọn ngành cha thì bỏ ngành con của nó). Đổi địa chỉ → các tin bật 'Dùng địa chỉ đơn vị' được cập nhật theo."
  *     security: [{ bearerAuth: [] }]
- *     requestBody: { content: { application/json: { example: { version: 3, displayName: "Cà Phê Sáng", employerType: household, industryId: 2, location: { provinceId: 1, wardId: 3 }, addressLine: "12 Lê Lợi", contactPhone: "0901234567" } } } }
+ *     requestBody: { content: { application/json: { example: { version: 3, displayName: "Cà Phê Sáng", employerType: household, industryIds: [1, 7], location: { provinceId: 1, wardId: 3 }, addressLine: "12 Lê Lợi", contactPhone: "0901234567" } } } }
  *     responses:
  *       200: { description: Hồ sơ sau khi lưu }
  *       409: { description: "VERSION_CONFLICT { currentVersion }" }

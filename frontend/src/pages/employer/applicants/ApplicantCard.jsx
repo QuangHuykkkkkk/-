@@ -105,8 +105,8 @@ export default function ApplicantCard({ item, to, state, handlers, busy }) {
         <div className="mt-2">
           <ScheduleMatch overlap={item.scheduleOverlap} />
         </div>
-        <div className="d-flex align-items-baseline gap-2 small mt-2">
-          <span className="text-body-secondary me-auto text-truncate" title={formatDateTime(item.appliedAt)}>
+        <div className="d-flex flex-wrap align-items-baseline column-gap-2 small mt-2">
+          <span className="text-body-secondary me-auto" title={formatDateTime(item.appliedAt)}>
             {t.appliedAgo(timeAgo(item.appliedAt))}
           </span>
           <span className="text-nowrap">

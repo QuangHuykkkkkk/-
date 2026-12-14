@@ -1,4 +1,4 @@
-import { cropCanvas, preprocessForOcr, toCanvas } from './imageTools';
+import { cropCanvas, preprocessForOcr, rotateCanvas, toCanvas } from './imageTools';
 
 /**
  * Các "động cơ" nặng của bước Xác thực CCCD — chỉ tải khi cần (dynamic import), dùng chung giữa các lần quét:
@@ -9,13 +9,20 @@ import { cropCanvas, preprocessForOcr, toCanvas } from './imageTools';
 
 // ---------------- QR ----------------
 
-/** Các vùng thử: cả ảnh, rồi 4 góc phóng to (QR của thẻ 2021 ở góc trên phải mặt trước, thẻ 2024 ở mặt sau) */
+/**
+ * Các vùng thử: cả ảnh, 4 góc phóng to (QR của thẻ 2021 ở góc trên phải mặt trước, thẻ 2024 ở mặt sau),
+ * rồi 4 góc hẹp — hoa văn nền quanh mã làm jsQR bỏ sót khi vùng quét quá rộng.
+ */
 const QR_REGIONS = [
   null,
   { x: 0.5, y: 0, w: 0.5, h: 0.6 },
   { x: 0, y: 0, w: 0.5, h: 0.6 },
   { x: 0.5, y: 0.4, w: 0.5, h: 0.6 },
   { x: 0, y: 0.4, w: 0.5, h: 0.6 },
+  { x: 0.66, y: 0, w: 0.34, h: 0.45 },
+  { x: 0, y: 0, w: 0.34, h: 0.45 },
+  { x: 0.66, y: 0.55, w: 0.34, h: 0.45 },
+  { x: 0, y: 0.55, w: 0.34, h: 0.45 },
 ];
 
 export const readQr = async (canvas) => {
@@ -95,6 +102,23 @@ export const detectCardFace = async (canvas) => {
   }
   const best = largest(found);
   return best ? { descriptor: best.descriptor, count: found.length } : null;
+};
+
+/**
+ * Các chiều xoay của ảnh thẻ, chiều có khả năng đúng nhất đứng trước: chấm theo độ tin cậy nhận ra chân dung
+ * (mặt đứng thẳng cho điểm cao nhất); không thấy mặt ở chiều nào (mặt sau) → ưu tiên chiều để thẻ nằm ngang.
+ * @returns {Promise<HTMLCanvasElement[]>}
+ */
+export const rankOrientations = async (canvas) => {
+  const faceapi = await loadFaceApi();
+  const options = new faceapi.SsdMobilenetv1Options({ minConfidence: 0.35 });
+  const ranked = [];
+  for (const degrees of canvas.height > canvas.width ? [90, 270, 0, 180] : [0, 180, 90, 270]) {
+    const rotated = rotateCanvas(canvas, degrees);
+    const faces = await faceapi.detectAllFaces(rotated, options);
+    ranked.push({ canvas: rotated, score: Math.max(0, ...faces.map((f) => f.score)) });
+  }
+  return ranked.sort((a, b) => b.score - a.score).map((r) => r.canvas);
 };
 
 /** Khung hình webcam: tất cả khuôn mặt + 68 điểm mốc (nhanh, dùng mỗi khung) */

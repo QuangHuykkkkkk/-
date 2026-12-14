@@ -5,7 +5,7 @@ import EmptyState from '../../../components/common/EmptyState';
 import PageHeader from '../../../components/common/PageHeader';
 import Pagination from '../../../components/common/Pagination';
 import StatusBadge from '../../../components/common/StatusBadge';
-import useDebounce from '../../../hooks/useDebounce';
+import useSearchInput from '../../../hooks/useSearchInput';
 import useDocumentTitle from '../../../hooks/useDocumentTitle';
 import useFetch from '../../../hooks/useFetch';
 import useMediaQuery from '../../../hooks/useMediaQuery';
@@ -85,13 +85,9 @@ export default function JobApplicantsPage() {
   const update = (next) => setSearchParams(toApplicantParams(next));
 
   // Ô tìm theo tên: debounce 300ms
-  const [searchInput, setSearchInput] = useState(filters.q);
-  const debounced = useDebounce(searchInput.trim(), 300);
-  useEffect(() => setSearchInput(filters.q), [filters.q]);
-  useEffect(() => {
-    if (debounced !== filters.q) setSearchParams(toApplicantParams({ ...filters, q: debounced, page: 1 }), { replace: true });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [debounced]);
+  const [searchInput, setSearchInput] = useSearchInput(filters.q, (value) =>
+    setSearchParams(toApplicantParams({ ...filters, q: value, page: 1 }), { replace: true }),
+  );
 
   const apiParams = toApplicantApi(filters);
   const apiKey = JSON.stringify(apiParams);
@@ -134,6 +130,11 @@ export default function JobApplicantsPage() {
   // Bảng cột trên điện thoại: chọn một nhóm
   const [mobileGroup, setMobileGroup] = useState(null); // null = nhóm đầu tiên có ứng viên
   const [showClosed, setShowClosed] = useState(false);
+  const boardRef = useRef(null);
+  // Màn hình hẹp: cột vừa mở nằm ngoài mép phải → cuộn bảng tới đó
+  useEffect(() => {
+    if (showClosed && boardRef.current) boardRef.current.scrollLeft = boardRef.current.scrollWidth;
+  }, [showClosed]);
 
   // Chọn nhiều (bảng dòng)
   const [selected, setSelected] = useState([]);
@@ -254,7 +255,7 @@ export default function JobApplicantsPage() {
     );
   } else if (!isTable && isDesktop) {
     body = (
-      <div className={`applicant-board ${list.loading ? 'opacity-75' : ''}`}>
+      <div ref={boardRef} className={`applicant-board ${list.loading ? 'opacity-75' : ''}`}>
         {BOARD_GROUPS.map((g) => (
           <section key={g} className="applicant-column" aria-labelledby={`col-${g}`}>
             <h2 id={`col-${g}`} className="applicant-column-title">

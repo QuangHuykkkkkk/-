@@ -156,7 +156,7 @@ export default function EmployerPublicPage() {
                   <RichText text={employer.description} emptyText={t.noDescription} />
                 </div>
                 <dl className="mb-0">
-                  <InfoRow label={t.industry}>{employer.industryName}</InfoRow>
+                  <InfoRow label={t.industry}>{employer.industries.map((x) => x.name).join(', ')}</InfoRow>
                   <InfoRow label={t.website}>
                     {employer.website && (
                       <a href={employer.website} target="_blank" rel="noopener noreferrer nofollow">

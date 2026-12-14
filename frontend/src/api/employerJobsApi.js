@@ -3,7 +3,7 @@ import unwrap from './unwrap';
 
 /**
  * API tin tuyển dụng của nhà tuyển dụng.
- * Trạng thái tin: draft | pending_review | changes_requested | open | paused | closed | rejected | hidden
+ * Trạng thái tin: draft | pending_review | changes_requested | open | expired | paused | closed | rejected | hidden
  */
 
 /** @returns {Promise<{ items: object[], total: number, counts: Record<string, number> }>} */
