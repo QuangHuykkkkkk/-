@@ -9,7 +9,9 @@ import { ensureProfile } from '../employers/employer.service.js';
 import {
   contentToColumns,
   employerContext,
+  employerJobStatus,
   isEmployerVerified,
+  isJobExpired,
   jobSlug,
   presentModeration,
   presentRevision,
@@ -50,6 +52,7 @@ export const employerView = (job, ctx) => {
     publicId: `T${job.id}`,
     slug: jobSlug(editing.title),
     status,
+    isExpired: isJobExpired(job),
     version: job.version,
     publishedAt: job.publishedAt,
     closedAt: job.closedAt,
@@ -103,13 +106,13 @@ export const list = async (userId, query) => {
 
   const counts = { all: jobs.length };
   jobs.forEach((j) => {
-    const s = JOB_STATUS_TO_API[j.status];
+    const s = employerJobStatus(j);
     counts[s] = (counts[s] ?? 0) + 1;
   });
 
   const rows = jobs.map((job) => ({ job, content: resolveContent(editingContent(job), ctx.employer, ctx.lookup) }));
   let filtered = rows;
-  if (query.status && query.status !== 'all') filtered = filtered.filter((r) => JOB_STATUS_TO_API[r.job.status] === query.status);
+  if (query.status && query.status !== 'all') filtered = filtered.filter((r) => employerJobStatus(r.job) === query.status);
   const q = normalizeText(query.q ?? '');
   if (q) filtered = filtered.filter((r) => normalizeText(r.content.title).includes(q));
 
@@ -122,11 +125,12 @@ export const list = async (userId, query) => {
   );
 
   const page = paginate(filtered, parsePaging(query, { defaultSize: 10, maxSize: 50 }));
+  const applications = await repo.applicationCounts(page.items.map(({ job }) => job.id));
   return {
     ...page,
     counts,
     items: page.items.map(({ job, content }) => {
-      const status = JOB_STATUS_TO_API[job.status];
+      const status = employerJobStatus(job);
       const lastModeration = presentModeration(job.moderationLogs?.[0]);
       const pending = pendingOf(job);
       return {
@@ -146,9 +150,8 @@ export const list = async (userId, query) => {
         reason: ['changes_requested', 'rejected', 'hidden'].includes(status) ? lastModeration?.reason ?? null : null,
         lastModeration,
         closedReason: job.closedReason,
-        // Đợt 1 chưa có đơn ứng tuyển
-        newApplications: null,
-        totalApplications: null,
+        newApplications: applications.get(job.id)?.fresh ?? 0,
+        totalApplications: applications.get(job.id)?.total ?? 0,
       };
     }),
   };

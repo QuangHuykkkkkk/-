@@ -8,14 +8,14 @@ Node.js + Express 5 (ES Modules) + Prisma ORM + MySQL 8.
 cd backend
 npm install
 copy .env.example .env          # sửa DATABASE_URL, JWT_SECRET
-npx prisma migrate deploy       # tạo toàn bộ 38 bảng (1 migration: 20261202100000_init)
+npx prisma migrate deploy       # tạo toàn bộ 39 bảng
 npm run prisma:seed             # danh mục + dữ liệu demo (chỉ danh mục: npm run prisma:seed -- --catalog-only)
 npm run dev                     # http://localhost:5000  —  kiểm tra: GET /api/v1/health
 ```
 
 ### Migration và dữ liệu khởi tạo
 
-- **Migration:** chỉ có một migration `20261202100000_init` (gộp từ các migration cũ ngày 02/12/2026). Sửa `schema.prisma` → `npm run prisma:migrate -- --name <ten_thay_doi>` để tạo migration mới.
+- **Migration:** `20261202100000_init` (gộp từ các migration cũ ngày 02/12/2026) và `20261214100000_employer_industries` (đơn vị chọn nhiều ngành). Sửa `schema.prisma` → `npm run prisma:migrate -- --name <ten_thay_doi>` để tạo migration mới.
 - **Seed:** một file `prisma/seed.js`, chạy lại nhiều lần không bị trùng (danh mục upsert, phần demo bỏ qua nếu đã có):
   1. Danh mục: ngành nghề, kỹ năng, loại hình, lý do báo cáo, 34 tỉnh/thành + 3.321 phường/xã
   2. Demo: Admin, 8 NTD, 51 tin (44 đang tuyển), 1 yêu cầu xác minh chờ duyệt

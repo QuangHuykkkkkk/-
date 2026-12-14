@@ -6,7 +6,7 @@ import { statusChange, writeAudit } from '../../services/audit.js';
  * Truy vấn hồ sơ đơn vị và yêu cầu xác minh của nhà tuyển dụng.
  */
 
-const profileInclude = { logoFile: true };
+const profileInclude = { logoFile: true, industries: { orderBy: { createdAt: 'asc' } } };
 
 export const requestInclude = {
   documents: { include: { file: true }, orderBy: { id: 'asc' } },
@@ -24,14 +24,21 @@ export const findProfileById = (id) => prisma.employerProfile.findUnique({ where
 
 export const createProfile = (data) => prisma.employerProfile.create({ data, include: profileInclude });
 
-/** Khoá lạc quan: chỉ cập nhật khi version khớp. Trả về số bản ghi đã cập nhật. */
-export const updateProfileWithVersion = async (id, version, data) => {
-  const result = await prisma.employerProfile.updateMany({
-    where: { id, version },
-    data: { ...data, version: { increment: 1 } },
+/** Khoá lạc quan: chỉ cập nhật (kèm thay danh sách ngành) khi version khớp. Trả về số bản ghi đã cập nhật. */
+export const updateProfileWithVersion = (id, version, data, industryIds) =>
+  prisma.$transaction(async (tx) => {
+    const { count } = await tx.employerProfile.updateMany({
+      where: { id, version },
+      data: { ...data, version: { increment: 1 } },
+    });
+    if (!count) return 0;
+    await tx.employerIndustry.deleteMany({ where: { employerProfileId: id } });
+    const base = Date.now();
+    await tx.employerIndustry.createMany({
+      data: industryIds.map((industryId, i) => ({ employerProfileId: id, industryId, createdAt: new Date(base + i) })),
+    });
+    return count;
   });
-  return result.count;
-};
 
 export const updateProfile = (id, data) => prisma.employerProfile.update({ where: { id }, data, include: profileInclude });
 

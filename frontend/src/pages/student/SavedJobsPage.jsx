@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useId, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { bulkUnsaveJobs, listSavedJobs, saveJob, unsaveJob } from '../../api/studentApi';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
@@ -6,7 +6,7 @@ import EmptyState from '../../components/common/EmptyState';
 import JobCard from '../../components/common/JobCard';
 import PageHeader from '../../components/common/PageHeader';
 import Pagination from '../../components/common/Pagination';
-import useDebounce from '../../hooks/useDebounce';
+import useSearchInput from '../../hooks/useSearchInput';
 import useDocumentTitle from '../../hooks/useDocumentTitle';
 import useFetch from '../../hooks/useFetch';
 import useStudent from '../../hooks/useStudent';
@@ -104,22 +104,18 @@ export default function SavedJobsPage() {
   const q = searchParams.get('q') ?? '';
   const page = Math.max(Number(searchParams.get('trang')) || 1, 1);
 
-  const [searchInput, setSearchInput] = useState(q);
-  const debounced = useDebounce(searchInput.trim(), 300);
-  useEffect(() => setSearchInput(q), [q]);
-  useEffect(() => {
-    if (debounced === q) return;
+  const [searchInput, setSearchInput] = useSearchInput(q, (value) =>
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev);
-        if (debounced) next.set('q', debounced);
+        if (value) next.set('q', value);
         else next.delete('q');
         next.delete('trang');
         return next;
       },
       { replace: true },
-    );
-  }, [debounced, q, setSearchParams]);
+    ),
+  );
 
   const setParam = (key, value) =>
     setSearchParams((prev) => {

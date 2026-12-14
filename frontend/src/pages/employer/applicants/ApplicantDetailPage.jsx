@@ -8,6 +8,7 @@ import useDebounce from '../../../hooks/useDebounce';
 import useDocumentTitle from '../../../hooks/useDocumentTitle';
 import useFetch from '../../../hooks/useFetch';
 import useMediaQuery from '../../../hooks/useMediaQuery';
+import useToast from '../../../hooks/useToast';
 import vi from '../../../i18n/vi';
 import { fromApiSlots } from '../../../utils/availability';
 import { disposeOverlay, Offcanvas } from '../../../utils/bootstrap';
@@ -137,28 +138,78 @@ function CvViewer({ cv, applicationId, note }) {
   );
 }
 
-/** Ghi chú nội bộ: tự lưu khi ngừng gõ */
-function InternalNote({ applicationId, initial, initialSavedAt }) {
+/** Ghi chú chưa lưu được, theo mã đơn: mở lại hồ sơ thì hiện lại và tự lưu tiếp */
+const unsavedNotes = new Map();
+/** Gửi lần lượt để bản cũ không ghi đè bản mới khi hai lần lưu sát nhau */
+let noteQueue = Promise.resolve();
+
+const queueNoteSave = (applicationId, text) => {
+  const run = noteQueue.then(() => saveApplicationNote(applicationId, text));
+  noteQueue = run.catch(() => {});
+  return run;
+};
+
+/** Ghi chú nội bộ: tự lưu khi ngừng gõ, khi rời ô nhập và khi rời trang */
+function InternalNote({ applicationId, initial, initialSavedAt, onSaved }) {
   const id = useId();
-  const [text, setText] = useState(initial ?? '');
+  const toast = useToast();
+  const [text, setText] = useState(unsavedNotes.get(applicationId) ?? initial ?? '');
   const [status, setStatus] = useState({ state: 'idle', at: initialSavedAt });
   const debounced = useDebounce(text, 800);
-  const lastSaved = useRef(initial ?? '');
+  const latest = useRef(text);
+  const requested = useRef(initial ?? ''); // nội dung đã lưu hoặc đang gửi
+  const mounted = useRef(true);
+
+  const change = (value) => {
+    latest.current = value;
+    unsavedNotes.set(applicationId, value);
+    setText(value);
+  };
+
+  const save = () => {
+    const value = latest.current;
+    if (value === requested.current) {
+      if (unsavedNotes.get(applicationId) === value && status.state !== 'saving') unsavedNotes.delete(applicationId);
+      return;
+    }
+    requested.current = value;
+    if (mounted.current) setStatus((s) => ({ ...s, state: 'saving' }));
+    queueNoteSave(applicationId, value)
+      .then((r) => {
+        const at = r.internalNoteUpdatedAt ?? new Date().toISOString();
+        if (unsavedNotes.get(applicationId) === value) unsavedNotes.delete(applicationId);
+        onSaved(applicationId, value, at);
+        if (mounted.current && requested.current === value) setStatus({ state: 'saved', at });
+      })
+      .catch(() => {
+        if (requested.current !== value) return;
+        requested.current = null;
+        if (mounted.current) setStatus((s) => ({ ...s, state: 'error' }));
+        else toast.error(t.noteLeaveFailed);
+      });
+  };
+  const saveRef = useRef(save);
+  saveRef.current = save;
 
   useEffect(() => {
-    if (debounced === lastSaved.current) return;
-    let active = true;
-    setStatus((s) => ({ ...s, state: 'saving' }));
-    saveApplicationNote(applicationId, debounced)
-      .then((r) => {
-        lastSaved.current = debounced;
-        if (active) setStatus({ state: 'saved', at: r.internalNoteUpdatedAt ?? new Date().toISOString() });
-      })
-      .catch(() => active && setStatus((s) => ({ ...s, state: 'error' })));
-    return () => {
-      active = false;
+    saveRef.current();
+  }, [debounced]);
+
+  useEffect(() => {
+    mounted.current = true;
+    const onBeforeUnload = (event) => {
+      if (!unsavedNotes.has(applicationId)) return;
+      saveRef.current();
+      event.preventDefault();
+      event.returnValue = '';
     };
-  }, [debounced, applicationId]);
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => {
+      window.removeEventListener('beforeunload', onBeforeUnload);
+      mounted.current = false;
+      saveRef.current();
+    };
+  }, [applicationId]);
 
   return (
     <div>
@@ -166,7 +217,7 @@ function InternalNote({ applicationId, initial, initialSavedAt }) {
         <i className="bi bi-lock me-1" aria-hidden="true" />
         {t.note}
       </label>
-      <textarea id={id} className="form-control form-control-sm" rows={3} maxLength={5000} value={text} onChange={(e) => setText(e.target.value)} aria-describedby={`${id}-hint`} />
+      <textarea id={id} className="form-control form-control-sm" rows={3} maxLength={5000} value={text} onChange={(e) => change(e.target.value)} onBlur={save} aria-describedby={`${id}-hint`} />
       <div id={`${id}-hint`} className="form-text" aria-live="polite">
         {status.state === 'saving' && t.noteSaving}
         {status.state === 'error' && <span className="text-danger">{t.noteFailed}</span>}
@@ -177,7 +228,7 @@ function InternalNote({ applicationId, initial, initialSavedAt }) {
 }
 
 /** Thanh xử lý: trạng thái, nút theo allowedActions, ghi chú nội bộ, lịch PV, lịch sử */
-function ActionPanel({ data, handlers, busy, interviews }) {
+function ActionPanel({ data, handlers, busy, interviews, onNoteSaved }) {
   const app = data.application;
   return (
     <div className="d-grid gap-3">
@@ -193,7 +244,7 @@ function ActionPanel({ data, handlers, busy, interviews }) {
           {data.endNote}
         </div>
       )}
-      <InternalNote key={app.id} applicationId={app.id} initial={data.internalNote} initialSavedAt={data.internalNoteUpdatedAt} />
+      <InternalNote key={app.id} applicationId={app.id} initial={data.internalNote} initialSavedAt={data.internalNoteUpdatedAt} onSaved={onNoteSaved} />
       <div>
         <h3 className="h6 fw-semibold small">{t.interviews}</h3>
         {data.interviews.length ? (
@@ -413,7 +464,9 @@ export default function ApplicantDetailPage() {
     respond: closeSheetThen(interviewManager.respond),
     recordResult: closeSheetThen(interviewManager.recordResult),
   };
-  const panel = <ActionPanel data={data} handlers={handlers} busy={transitions.busyId === data.application.id} interviews={panelInterviews} />;
+  const onNoteSaved = (id, internalNote, internalNoteUpdatedAt) =>
+    detail.setData((current) => (current?.application.id === id ? { ...current, internalNote, internalNoteUpdatedAt } : current));
+  const panel = <ActionPanel data={data} handlers={handlers} busy={transitions.busyId === data.application.id} interviews={panelInterviews} onNoteSaved={onNoteSaved} />;
 
   return (
     <div className="applicant-detail-page">

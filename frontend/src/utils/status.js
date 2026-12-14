@@ -21,6 +21,7 @@ export const STATUS_TABLE = {
     pending_review: { tone: 'info', icon: 'bi-hourglass-split' },
     changes_requested: { tone: 'warning', icon: 'bi-exclamation-triangle' },
     open: { tone: 'success', icon: 'bi-broadcast' },
+    expired: { tone: 'warning', icon: 'bi-calendar-x' },
     paused: { tone: 'neutral', icon: 'bi-pause-circle' },
     closed: { tone: 'neutral', icon: 'bi-lock' },
     rejected: { tone: 'danger', icon: 'bi-x-circle' },

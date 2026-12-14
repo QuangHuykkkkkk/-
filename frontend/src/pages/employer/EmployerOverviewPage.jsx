@@ -7,7 +7,7 @@ import useAuth from '../../hooks/useAuth';
 import useDocumentTitle from '../../hooks/useDocumentTitle';
 import useFetch from '../../hooks/useFetch';
 import vi from '../../i18n/vi';
-import { formatDate, formatTime } from '../../utils/format';
+import { formatDate, formatPercent, formatTime } from '../../utils/format';
 import { resultTarget } from './interviews/interviewShapes';
 import useInterviewManager from './interviews/useInterviewManager';
 import './EmployerOverview.css';
@@ -141,7 +141,7 @@ function Funnel({ funnel }) {
         {funnel.steps.map((s, i) => {
           const width = applied ? Math.max((s.count / applied) * 100, s.count ? 4 : 0) : 0;
           return (
-            <li key={s.key} className="funnel-step" aria-label={t.funnelLabel(t.steps[s.key], s.count, s.conversionToNext)}>
+            <li key={s.key} className="funnel-step" aria-label={t.funnelLabel(t.steps[s.key], s.count, s.conversionToNext === null ? null : formatPercent(s.conversionToNext))}>
               <div className="d-flex align-items-baseline gap-2 small mb-1" aria-hidden="true">
                 <span className="fw-semibold">{t.steps[s.key]}</span>
                 <span className="ms-auto fw-bold">{s.count}</span>
@@ -152,7 +152,7 @@ function Funnel({ funnel }) {
               {i < funnel.steps.length - 1 && (
                 <div className="funnel-conv small text-body-secondary" aria-hidden="true">
                   <i className="bi bi-arrow-down-short" />
-                  {s.conversionToNext === null ? t.conversionNone : t.conversion(s.conversionToNext)}
+                  {s.conversionToNext === null ? t.conversionNone : t.conversion(formatPercent(s.conversionToNext))}
                 </div>
               )}
             </li>

@@ -1,6 +1,6 @@
 import { DIFF_GROUPS } from '../../config/jobs.js';
 import { chainFromId, chainNames, describeChain, fullAddress, normalizeChain } from '../../services/catalogLookup.js';
-import { dateOnlyToDb, dbToDateOnly } from '../../utils/date.js';
+import { dateOnlyToDb, dbToDateOnly, todayIso } from '../../utils/date.js';
 import { dayToApi, dayToDb, JOB_STATUS_TO_API, salaryUnitToApi, salaryUnitToDb } from '../../utils/enums.js';
 import { normalizeText, toSlug } from '../../utils/text.js';
 import { presentFile } from '../files/file.service.js';
@@ -15,11 +15,21 @@ const num = (value) => (value === null || value === undefined ? null : Number(va
 
 export const jobSlug = (title) => toSlug(title) || 'tin-tuyen-dung';
 
+/** Tin đã đăng nhưng qua hạn nộp: CSDL vẫn là PUBLISHED, trang công khai không còn nhận hồ sơ */
+export const isJobExpired = (job) => job.status === 'PUBLISHED' && Boolean(job.applicationDeadline) && dbToDateOnly(job.applicationDeadline) < todayIso();
+
+/** Trạng thái tin hiển thị cho NTD (thêm 'expired' so với JOB_STATUS_TO_API) */
+export const employerJobStatus = (job) => (isJobExpired(job) ? 'expired' : JOB_STATUS_TO_API[job.status]);
+
 /** NTD được coi là "đã xác minh" (hiện huy hiệu): đã từng được duyệt và không bị từ chối ở lần gửi sau */
 export const isEmployerVerified = (profile) => Boolean(profile?.verifiedAt) && profile.verificationStatus !== 'REJECTED';
 export const VERIFIED_EMPLOYER_WHERE = Object.freeze({ verifiedAt: { not: null }, verificationStatus: { not: 'REJECTED' } });
 
 export const employerSlug = (profile) => `${toSlug(profile.companyName) || 'nha-tuyen-dung'}-${profile.id}`;
+
+/** Các ngành của đơn vị → [{ id, name }] */
+export const presentIndustries = (profile, industries) =>
+  profile.industries.map(({ industryId }) => ({ id: industryId, name: industries.get(industryId)?.name ?? null }));
 
 /** Ngữ cảnh NTD để điền "Dùng địa chỉ đơn vị" và hiển thị */
 export const employerContext = (profile, lookup) => ({

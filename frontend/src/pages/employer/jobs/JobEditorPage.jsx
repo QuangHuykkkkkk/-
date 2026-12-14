@@ -421,7 +421,7 @@ export default function JobEditorPage() {
   const header = (
     <PageHeader
       title={pageTitle}
-      subtitle={job ? <StatusBadge domain="job" status={job.status} audience="employer" size="md" /> : null}
+      subtitle={job ? <StatusBadge domain="job" status={job.isExpired ? 'expired' : job.status} audience="employer" size="md" /> : null}
       breadcrumbs={[{ label: vi.jobList.title, to: LIST_PATH }, { label: pageTitle }]}
     />
   );

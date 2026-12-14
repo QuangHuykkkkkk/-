@@ -5,6 +5,7 @@ import { notFound, toBool, toId } from '../../utils/http.js';
 import { countByPeriod, inPeriod, inPrevious, parsePeriod, presentPeriod, rate } from '../../utils/period.js';
 import { STATUS_LABELS } from '../../config/audit.js';
 import { ensureProfile } from '../employers/employer.service.js';
+import { employerJobStatus } from '../jobs/job.presenter.js';
 import {
   APPLICATION_DEFINITIONS,
   avgFirstResponseHours,
@@ -43,7 +44,7 @@ export const stats = async (user, query = {}) => {
   const compare = toBool(query.compare);
   const jobs = await prisma.jobPost.findMany({
     where: { employerProfileId: profile.id, OR: [{ publishedAt: { not: null } }, { applications: { some: {} } }] },
-    select: { id: true, title: true, status: true, headcount: true },
+    select: { id: true, title: true, status: true, headcount: true, applicationDeadline: true },
     orderBy: { id: 'desc' },
   });
   const jobId = toId(query.jobId);
@@ -73,7 +74,7 @@ export const stats = async (user, query = {}) => {
   return {
     period: presentPeriod(period, compare),
     jobId,
-    jobOptions: jobs.map((j) => ({ id: j.id, title: j.title, status: JOB_STATUS_TO_API[j.status] })),
+    jobOptions: jobs.map((j) => ({ id: j.id, title: j.title, status: employerJobStatus(j) })),
     cards: cardsOf(scoped, offers, period),
     ...(compare && { previous: cardsOf(scoped, offers, period.previous) }),
     funnel: toFunnel(countSteps(scoped, period)),
@@ -89,7 +90,7 @@ export const stats = async (user, query = {}) => {
       return {
         jobId: job.id,
         title: job.title || `Tin #${job.id}`,
-        status: JOB_STATUS_TO_API[job.status],
+        status: employerJobStatus(job),
         total: submitted.length,
         interviewing: rows.filter((a) => reachedAt(a, 'interviewing', period)).length,
         offered: rows.filter((a) => reachedAt(a, 'offered', period)).length,
@@ -119,4 +120,4 @@ export const exportByJob = async (user, query) => {
 };
 
 const API_TO_DB = Object.fromEntries(Object.entries(JOB_STATUS_TO_API).map(([db, api]) => [api, db]));
-export const jobStatusLabel = (apiStatus) => STATUS_LABELS.job[API_TO_DB[apiStatus]] ?? apiStatus;
+export const jobStatusLabel = (apiStatus) => (apiStatus === 'expired' ? 'Hết hạn' : STATUS_LABELS.job[API_TO_DB[apiStatus]] ?? apiStatus);

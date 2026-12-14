@@ -244,6 +244,30 @@ test('Hồ sơ đơn vị: lưu + 409 khi sai version + 422 theo từng ô', asy
   assert.equal(conflict.body.code, 'VERSION_CONFLICT');
 });
 
+test('Hồ sơ đơn vị: chọn nhiều ngành, ngành cha gồm ngành con', async () => {
+  const { items } = (await call('GET', '/catalog/industries')).data;
+  const parent = items.find((x) => x.name === 'Dịch vụ ăn uống');
+  const child = items.find((x) => x.parentId === parent.id);
+  const other = items.find((x) => x.parentId && x.parentId !== parent.id);
+  const save = async (industryIds) => {
+    const { version, displayName } = (await call('GET', '/employer/profile', { token: employerToken })).data;
+    return call('PUT', '/employer/profile', { token: employerToken, body: { version, displayName, ...(industryIds && { industryIds }) } });
+  };
+  const idsOf = (res) => res.data.industries.map((x) => x.id);
+
+  assert.deepEqual(idsOf(await save([child.id, other.id])), [child.id, other.id]);
+  assert.deepEqual(idsOf(await save([child.id, parent.id, other.id])), [parent.id, other.id]);
+  // Không gửi industryIds → giữ nguyên
+  assert.deepEqual(idsOf(await save()), [parent.id, other.id]);
+  const page = await call('GET', `/employers/${ctx.employerSlug}`);
+  assert.deepEqual(page.data.employer.industries.map((x) => x.name), [parent.name, other.name]);
+
+  const invalid = await save([parent.id, 99999999]);
+  assert.equal(invalid.status, 422);
+  assert.ok(invalid.body.fields.industryIds);
+  assert.deepEqual(idsOf(await save([])), []);
+});
+
 test('Tin: NTD chưa xác minh vẫn lưu nháp được nhưng không gửi duyệt được', async () => {
   const draft = await call('POST', '/employer/jobs', { token: employerToken, body: { title: `Phục vụ thử ${STAMP}` } });
   assert.equal(draft.status, 201);

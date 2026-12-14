@@ -5,7 +5,7 @@ import EmptyState from '../../components/common/EmptyState';
 import PageHeader from '../../components/common/PageHeader';
 import Pagination from '../../components/common/Pagination';
 import ApplicationCard from '../../components/student/ApplicationCard';
-import useDebounce from '../../hooks/useDebounce';
+import useSearchInput from '../../hooks/useSearchInput';
 import useDocumentTitle from '../../hooks/useDocumentTitle';
 import useFetch from '../../hooks/useFetch';
 import useMediaQuery from '../../hooks/useMediaQuery';
@@ -28,22 +28,18 @@ export default function ApplicationsPage() {
   const sort = searchParams.get('sap-xep') === 'ngay-nop' ? 'applied' : 'updated';
   const page = Math.max(Number(searchParams.get('trang')) || 1, 1);
 
-  const [searchInput, setSearchInput] = useState(q);
-  const debounced = useDebounce(searchInput.trim(), 300);
-  useEffect(() => setSearchInput(q), [q]);
-  useEffect(() => {
-    if (debounced === q) return;
+  const [searchInput, setSearchInput] = useSearchInput(q, (value) =>
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev);
-        if (debounced) next.set('q', debounced);
+        if (value) next.set('q', value);
         else next.delete('q');
         next.delete('trang');
         return next;
       },
       { replace: true },
-    );
-  }, [debounced, q, setSearchParams]);
+    ),
+  );
 
   const setParam = (key, value) =>
     setSearchParams((prev) => {

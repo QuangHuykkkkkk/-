@@ -10,6 +10,7 @@ import {
   employerSlug,
   isEmployerVerified,
   jobSlug,
+  presentIndustries,
   resolveContent,
   rowToContent,
   toJobCard,
@@ -270,8 +271,7 @@ export const employerPage = async (slug) => {
       ...presentEmployer(profile, lookup),
       description: profile.description ?? '',
       website: profile.website ?? '',
-      industryId: profile.industryId,
-      industryName: lookup.industries.get(profile.industryId)?.name ?? null,
+      industries: presentIndustries(profile, lookup.industries),
       addressText: fullAddress(lookup.locations, profile.address, chain),
       verified,
       joinedAt: profile.createdAt,
@@ -311,7 +311,7 @@ export const home = async () => {
   const [featured, latest, employers, openJobs, verifiedEmployers] = await Promise.all([
     repo.findJobCards({ AND: [visibleWhere(), { isFeatured: true }] }, { take: 10 }),
     repo.findJobCards(visibleWhere(), { take: 8 }),
-    repo.findVerifiedEmployers(verifiedEmployerWhere(), 12),
+    repo.findVerifiedEmployers(verifiedEmployerWhere(), { take: 12, jobWhere: visibleWhere() }),
     repo.countJobs(visibleWhere()),
     repo.countEmployers(verifiedEmployerWhere()),
   ]);
@@ -320,7 +320,14 @@ export const home = async () => {
     latest: latest.map((r) => toJobCard(r, lookup)),
     verifiedEmployers: employers.map((p) => {
       const ctx = employerContext(p, lookup);
-      return { id: p.id, slug: employerSlug(p), name: p.companyName, logoUrl: ctx.logoUrl, verifiedAt: ctx.verifiedAt };
+      return {
+        id: p.id,
+        slug: employerSlug(p),
+        name: p.companyName,
+        logoUrl: ctx.logoUrl,
+        verifiedAt: ctx.verifiedAt,
+        jobCount: p._count.jobPosts,
+      };
     }),
     stats: { openJobs, verifiedEmployers },
   };

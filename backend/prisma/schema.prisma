@@ -364,7 +364,7 @@ model Industry {
 
   parent             Industry?                  @relation("IndustryHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
   children           Industry[]                 @relation("IndustryHierarchy")
-  employerProfiles   EmployerProfile[]
+  employers          EmployerIndustry[]
   jobPosts           JobPost[]
   interestedStudents StudentPreferredIndustry[]
 
@@ -599,7 +599,6 @@ model EmployerProfile {
   /// Tên hiển thị của đơn vị (API: displayName)
   companyName         String       @map("company_name") @db.VarChar(200)
   employerType        EmployerType @default(COMPANY) @map("employer_type")
-  industryId          Int?         @map("industry_id")
   logoFileId          Int?         @map("logo_file_id")
   website             String?      @db.VarChar(255)
   description         String?      @db.Text
@@ -628,7 +627,7 @@ model EmployerProfile {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   user                 User                          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  industry             Industry?                     @relation(fields: [industryId], references: [id], onDelete: SetNull)
+  industries           EmployerIndustry[]
   location             Location?                     @relation(fields: [locationId], references: [id], onDelete: SetNull)
   registeredLocation   Location?                     @relation("EmployerRegisteredLocation", fields: [registeredLocationId], references: [id], onDelete: SetNull)
   logoFile             FileUpload?                   @relation(fields: [logoFileId], references: [id], onDelete: SetNull)
@@ -638,10 +637,23 @@ model EmployerProfile {
   profileViews         ProfileView[]
 
   @@index([verificationStatus])
-  @@index([industryId])
   @@index([locationId])
   @@index([companyName])
   @@map("employer_profiles")
+}
+
+/// Ngành của đơn vị (chọn nhiều). Chọn ngành cha = gồm mọi ngành con, không lưu kèm ngành con
+model EmployerIndustry {
+  employerProfileId Int      @map("employer_profile_id")
+  industryId        Int      @map("industry_id")
+  createdAt         DateTime @default(now()) @map("created_at")
+
+  employerProfile EmployerProfile @relation(fields: [employerProfileId], references: [id], onDelete: Cascade)
+  industry        Industry        @relation(fields: [industryId], references: [id], onDelete: Restrict)
+
+  @@id([employerProfileId, industryId])
+  @@index([industryId])
+  @@map("employer_industries")
 }
 
 /// Mỗi lần nhà tuyển dụng gửi xác minh — lưu bản chụp thông tin đã khai tại thời điểm gửi

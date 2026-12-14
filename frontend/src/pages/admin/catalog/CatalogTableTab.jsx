@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { listCatalog } from '../../../api/catalogApi';
 import EmptyState from '../../../components/common/EmptyState';
 import Pagination from '../../../components/common/Pagination';
-import useDebounce from '../../../hooks/useDebounce';
+import useSearchInput from '../../../hooks/useSearchInput';
 import useFetch from '../../../hooks/useFetch';
 import useMediaQuery from '../../../hooks/useMediaQuery';
 import useToast from '../../../hooks/useToast';
@@ -51,22 +51,18 @@ export default function CatalogTableTab({ type }) {
   const page = Math.max(Number(searchParams.get('trang')) || 1, 1);
 
   // Ô tìm kiếm: debounce 300ms rồi ghi lên URL
-  const [searchInput, setSearchInput] = useState(q);
-  const debouncedSearch = useDebounce(searchInput.trim(), 300);
-  useEffect(() => setSearchInput(q), [q]); // đồng bộ khi bấm Back/Forward
-  useEffect(() => {
-    if (debouncedSearch === q) return;
+  const [searchInput, setSearchInput] = useSearchInput(q, (value) =>
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev);
-        if (debouncedSearch) next.set('q', debouncedSearch);
+        if (value) next.set('q', value);
         else next.delete('q');
         next.delete('trang');
         return next;
       },
       { replace: true },
-    );
-  }, [debouncedSearch, q, setSearchParams]);
+    ),
+  );
 
   const setStatus = (value) =>
     setSearchParams((prev) => {

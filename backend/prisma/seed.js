@@ -295,7 +295,7 @@ async function seedDemo() {
       userId: ntdUser.id,
       companyName: 'Cà Phê Sáng',
       employerType: 'STORE',
-      industryId: industries['Dịch vụ ăn uống'].id,
+      industries: { create: { industryId: industries['Dịch vụ ăn uống'].id } },
       description: 'Quán cà phê nhỏ gần trường, không gian thân thiện cho sinh viên.',
       contactName: 'Trần Thu Hà',
       representativeTitle: 'Chủ quán',

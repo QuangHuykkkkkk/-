@@ -1,0 +1,15 @@
+.industry-menu {
+  max-height: 22rem;
+  overflow-y: auto;
+}
+
+/* Màn hình rộng: xếp các nhóm ngành thành 2 cột, không tách một nhóm ra hai cột */
+@media (min-width: 768px) {
+  .industry-tree {
+    columns: 2;
+  }
+
+  .industry-tree > li {
+    break-inside: avoid;
+  }
+}

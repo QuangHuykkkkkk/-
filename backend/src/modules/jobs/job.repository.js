@@ -41,6 +41,17 @@ export const listEmployerJobs = (employerProfileId) =>
     include: { revisions: jobInclude.revisions, moderationLogs: jobInclude.moderationLogs },
   });
 
+/** Số đơn theo tin: jobPostId → { total, fresh }; fresh = đơn mới nộp NTD chưa mở (cùng cách đếm với trang Tổng quan) */
+export const applicationCounts = async (jobIds) => {
+  const where = { jobPostId: { in: jobIds } };
+  const [totals, fresh] = await Promise.all([
+    prisma.application.groupBy({ by: ['jobPostId'], where, _count: { _all: true } }),
+    prisma.application.groupBy({ by: ['jobPostId'], where: { ...where, status: 'SUBMITTED', employerSeenAt: null }, _count: { _all: true } }),
+  ]);
+  const freshByJob = new Map(fresh.map((r) => [r.jobPostId, r._count._all]));
+  return new Map(totals.map((r) => [r.jobPostId, { total: r._count._all, fresh: freshByJob.get(r.jobPostId) ?? 0 }]));
+};
+
 export const findSkills = (ids) => prisma.skill.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } });
 
 export const findUserName = (id) => prisma.user.findUnique({ where: { id }, select: { fullName: true, email: true } });
@@ -218,14 +229,17 @@ export const findPublicJob = (id) =>
 export const incrementViews = (id) => prisma.jobPost.update({ where: { id }, data: { viewCount: { increment: 1 } } });
 
 export const findPublicEmployer = (id) =>
-  prisma.employerProfile.findUnique({ where: { id }, include: { logoFile: true, user: { select: { status: true } } } });
+  prisma.employerProfile.findUnique({
+    where: { id },
+    include: { logoFile: true, industries: { orderBy: { createdAt: 'asc' } }, user: { select: { status: true } } },
+  });
 
-export const findVerifiedEmployers = (where, take) =>
+export const findVerifiedEmployers = (where, { take, jobWhere }) =>
   prisma.employerProfile.findMany({
     where,
     orderBy: { verifiedAt: 'desc' },
     take,
-    include: { logoFile: true },
+    include: { logoFile: true, _count: { select: { jobPosts: { where: jobWhere } } } },
   });
 
 export const countEmployers = (where) => prisma.employerProfile.count({ where });
