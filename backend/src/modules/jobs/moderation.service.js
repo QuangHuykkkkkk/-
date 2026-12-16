@@ -168,7 +168,7 @@ const CONTENT_LABELS = {
   requirements: 'Yêu cầu',
   benefits: 'Quyền lợi',
   industryId: 'Ngành',
-  jobTypeId: 'Loại hình',
+  jobTypeIds: 'Loại hình',
   salaryMin: 'Lương từ',
   salaryMax: 'Lương đến',
   salaryUnit: 'Đơn vị lương',
@@ -262,9 +262,9 @@ export const decide = async (idParam, body = {}, admin) => {
     }
 
     if (action === 'approve') {
-      const { columns, skills, schedules } = contentToColumns(asContent(revision.data), employer, lookup);
+      const { columns, jobTypes, skills, schedules } = contentToColumns(asContent(revision.data), employer, lookup);
       data = { ...columns, workingCopy: repo.JSON_NULL, ...(isNew && { status: 'PUBLISHED', publishedAt: now }) };
-      await repo.replaceSkillsAndSchedules(tx, job.id, { skills, schedules });
+      await repo.replaceJobChildren(tx, job.id, { jobTypes, skills, schedules });
     } else if (action === 'request_changes' || action === 'reject') {
       data = isNew ? { status: action === 'reject' ? 'REJECTED' : 'CHANGES_REQUESTED' } : { workingCopy: revision.data };
     } else {

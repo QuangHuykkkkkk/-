@@ -8,14 +8,14 @@ import { getInitials } from '../utils/format';
 /**
  * Dropdown avatar: tên, vai trò, các mục menu, Đăng xuất.
  * @param {object} props
- * @param {{ to: string, label: string, icon: string }[]} [props.items]  Mặc định: "Khu vực của tôi"
+ * @param {{ to: string, label: string, icon: string }[]} [props.items]  Mặc định: lối vào khu vực của vai trò (NTD: "Trang quản lý")
  */
 export default function UserMenu({ items }) {
   const { user } = useAuth();
   const handleLogout = useLogout();
   if (!user) return null;
 
-  const menuItems = items ?? [{ to: ROLE_HOME[user.role] ?? '/', label: vi.common.myArea, icon: 'bi-grid' }];
+  const menuItems = items ?? [{ to: ROLE_HOME[user.role] ?? '/', label: vi.common.areaLink[user.role] ?? vi.common.myArea, icon: 'bi-grid' }];
   const name = user.displayName || user.email;
 
   return (

@@ -40,7 +40,7 @@ export const usageCounts = async (type) => {
       return { jobCount: toMap(jobs, 'skillId'), studentCount: toMap(students, 'skillId') };
     }
     case 'job-types': {
-      const rows = await prisma.jobPost.groupBy({ by: ['jobTypeId'], _count: { _all: true } });
+      const rows = await prisma.jobPostJobType.groupBy({ by: ['jobTypeId'], _count: { _all: true } });
       return { jobCount: toMap(rows, 'jobTypeId') };
     }
     case 'locations': {

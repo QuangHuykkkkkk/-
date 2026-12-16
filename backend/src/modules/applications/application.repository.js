@@ -11,6 +11,7 @@ export const findJobForApply = (id) =>
   prisma.jobPost.findUnique({
     where: { id },
     include: {
+      jobTypes: { select: { jobTypeId: true }, orderBy: { jobTypeId: 'asc' } },
       skills: { include: { skill: { select: { id: true, name: true } } }, orderBy: { skillId: 'asc' } },
       schedules: true,
       employerProfile: { include: { logoFile: true, user: { select: { id: true, status: true } } } },
@@ -83,6 +84,7 @@ export const findStudentApplication = (id, studentProfileId) =>
     include: {
       jobPost: {
         include: {
+          jobTypes: { select: { jobTypeId: true }, orderBy: { jobTypeId: 'asc' } },
           skills: { include: { skill: { select: { id: true, name: true } } }, orderBy: { skillId: 'asc' } },
           schedules: true,
           employerProfile: { include: { logoFile: true, user: { select: { id: true, status: true } } } },

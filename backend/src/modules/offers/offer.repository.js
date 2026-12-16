@@ -19,6 +19,7 @@ export const OFFER_INCLUDE = Object.freeze({
       studentProfile: { select: { userId: true } },
       jobPost: {
         include: {
+          jobTypes: { select: { jobTypeId: true }, orderBy: { jobTypeId: 'asc' } },
           skills: { include: { skill: { select: { id: true, name: true } } } },
           schedules: true,
           employerProfile: { include: { logoFile: true, user: { select: { id: true, status: true } } } },

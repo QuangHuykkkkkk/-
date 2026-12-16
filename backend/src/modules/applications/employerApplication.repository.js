@@ -12,6 +12,7 @@ export const findEmployerJob = (id, employerProfileId) =>
   prisma.jobPost.findFirst({
     where: { id, employerProfileId },
     include: {
+      jobTypes: { select: { jobTypeId: true }, orderBy: { jobTypeId: 'asc' } },
       skills: { include: { skill: { select: { id: true, name: true } } }, orderBy: { skillId: 'asc' } },
       schedules: true,
     },
@@ -41,6 +42,7 @@ export const listJobApplications = (jobPostId) =>
 export const DETAIL_INCLUDE = Object.freeze({
   jobPost: {
     include: {
+      jobTypes: { select: { jobTypeId: true }, orderBy: { jobTypeId: 'asc' } },
       skills: { include: { skill: { select: { id: true, name: true } } }, orderBy: { skillId: 'asc' } },
       schedules: true,
       employerProfile: { include: { logoFile: true, user: { select: { id: true, status: true } } } },

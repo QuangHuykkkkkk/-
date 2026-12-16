@@ -1,12 +1,12 @@
 import { JOB_CONFIG, SCANNED_FIELDS, SENSITIVE_KEYWORDS } from '../../config/jobs.js';
 import { isIsoDate, isoDatePlus } from '../../utils/date.js';
 import { SALARY_UNITS } from '../../utils/enums.js';
-import { toId } from '../../utils/http.js';
+import { toId, toIdList } from '../../utils/http.js';
 import { PHONE_REGEX, EMAIL_REGEX } from '../employers/employer.validation.js';
 
 /**
  * Nội dung tin tuyển dụng (định dạng API, khớp frontend):
- * { title, industryId, jobTypeId, headcount, description, requirements, benefits, skills: [{ id, name, isRequired }],
+ * { title, industryId, jobTypeIds: number[], headcount, description, requirements, benefits, skills: [{ id, name, isRequired }],
  *   salaryNegotiable, salaryMin, salaryMax, salaryUnit, salaryNote, useEmployerAddress,
  *   location: { provinceId, wardId }, workAddress, schedules: [{ dayOfWeek, start, end }], scheduleNote,
  *   applicationDeadline: 'YYYY-MM-DD', contactName, contactPhone, contactEmail }
@@ -15,7 +15,7 @@ import { PHONE_REGEX, EMAIL_REGEX } from '../employers/employer.validation.js';
 export const blankContent = () => ({
   title: '',
   industryId: null,
-  jobTypeId: null,
+  jobTypeIds: [],
   headcount: 1,
   description: '',
   requirements: '',
@@ -111,7 +111,8 @@ export const sanitizeContent = (input = {}, base = blankContent()) => {
   }
   if (has('contactPhone')) c.contactPhone = c.contactPhone.replace(/\s/g, '');
 
-  for (const key of ['industryId', 'jobTypeId']) if (has(key)) c[key] = toId(input[key]);
+  if (has('industryId')) c.industryId = toId(input.industryId);
+  if (has('jobTypeIds')) c.jobTypeIds = input.jobTypeIds === null ? [] : toIdList(input.jobTypeIds).slice(0, 20);
 
   if (has('headcount')) {
     const n = Number(input.headcount);

@@ -1,3 +1,4 @@
+import { ROLE_HOME } from '../config';
 import vi from '../i18n/vi';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -163,6 +164,17 @@ export const validateFile = (file, { maxBytes, accept }) => {
 
 export const isSafeNext = (next) =>
   typeof next === 'string' && next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/\\');
+
+/**
+ * Trang mở sau khi đăng nhập. Sinh viên quay lại trang đang xem (?next=);
+ * NTD và Admin vào thẳng trang quản lý, chỉ theo ?next= khi đó là một trang trong khu vực của mình.
+ */
+export const pathAfterLogin = (role, next) => {
+  const home = ROLE_HOME[role] ?? '/';
+  if (!isSafeNext(next)) return home;
+  if (role === 'student') return next;
+  return next === home || next.startsWith(`${home}/`) || next.startsWith(`${home}?`) ? next : home;
+};
 
 // ---------------- Tin tuyển dụng (Đợt 1 — Bước 3) ----------------
 

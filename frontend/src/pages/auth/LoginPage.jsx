@@ -1,10 +1,9 @@
 import { useId, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ROLE_HOME } from '../../config';
 import useAuth from '../../hooks/useAuth';
 import useDocumentTitle from '../../hooks/useDocumentTitle';
 import vi from '../../i18n/vi';
-import { isSafeNext, validateEmail } from '../../utils/validators';
+import { isSafeNext, pathAfterLogin, validateEmail } from '../../utils/validators';
 import ApiErrorAlert from './ApiErrorAlert';
 import PasswordField from './PasswordField';
 import SubmitButton from './SubmitButton';
@@ -71,7 +70,7 @@ export default function LoginPage() {
     const email = values.email.trim().toLowerCase();
     try {
       const user = await login({ email, password: values.password, remember: values.remember });
-      navigate(next ?? ROLE_HOME[user.role] ?? '/', { replace: true });
+      navigate(pathAfterLogin(user.role, next), { replace: true });
     } catch (error) {
       if (error.code === 'ACCOUNT_LOCKED') {
         navigate('/tai-khoan-bi-khoa', { state: { lockReason: error.data?.lockReason } });

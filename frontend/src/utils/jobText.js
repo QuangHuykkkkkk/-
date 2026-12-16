@@ -84,3 +84,14 @@ export const summarizeSchedule = (slots = [], dayShort = []) => {
   if (parts.length <= 2) return parts.join(' | ');
   return `${parts.slice(0, 2).join(' | ')} +${parts.length - 2}`;
 };
+
+/**
+ * Tên các loại hình của tin: tra theo danh mục đang dùng; có loại hình đã ngừng dùng thì lấy tên server gửi kèm (jobTypeNames).
+ * @returns {string[]}
+ */
+export const jobTypeNamesOf = (job, catalogItems = []) => {
+  const ids = (job?.jobTypeIds ?? []).map(Number);
+  const names = ids.map((id) => catalogItems.find((x) => x.id === id)?.name);
+  if (names.every(Boolean)) return names;
+  return Array.isArray(job?.jobTypeNames) && job.jobTypeNames.length ? job.jobTypeNames : names.filter(Boolean);
+};

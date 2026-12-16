@@ -14,6 +14,7 @@ export const JSON_NULL = Prisma.DbNull;
 export const ADMIN_ACTIONS = ['approve', 'request_changes', 'reject', 'hide', 'unhide', 'lock_hide', 'unlock_resubmit'];
 
 export const jobInclude = {
+  jobTypes: { select: { jobTypeId: true }, orderBy: { jobTypeId: 'asc' } },
   skills: { include: { skill: { select: { id: true, name: true } } }, orderBy: { skillId: 'asc' } },
   schedules: true,
   revisions: { where: { status: 'PENDING' }, orderBy: { submittedAt: 'desc' }, take: 1 },
@@ -78,9 +79,11 @@ export const bumpJob = async (tx, id, expectedVersion, data) => {
 };
 
 /** Thay toàn bộ kỹ năng và khung giờ của tin */
-export const replaceSkillsAndSchedules = async (tx, jobPostId, { skills, schedules }) => {
+export const replaceJobChildren = async (tx, jobPostId, { jobTypes, skills, schedules }) => {
+  await tx.jobPostJobType.deleteMany({ where: { jobPostId } });
   await tx.jobPostSkill.deleteMany({ where: { jobPostId } });
   await tx.jobPostSchedule.deleteMany({ where: { jobPostId } });
+  if (jobTypes.length) await tx.jobPostJobType.createMany({ data: jobTypes.map((t) => ({ ...t, jobPostId })) });
   if (skills.length) await tx.jobPostSkill.createMany({ data: skills.map((s) => ({ ...s, jobPostId })) });
   if (schedules.length) await tx.jobPostSchedule.createMany({ data: schedules.map((s) => ({ ...s, jobPostId })) });
 };
@@ -136,7 +139,7 @@ export const deleteJob = (tx, id) => tx.jobPost.delete({ where: { id } });
 
 // ---------------- Admin kiểm duyệt ----------------
 
-const queueJobInclude = { ...employerInclude, schedules: true, skills: jobInclude.skills };
+const queueJobInclude = { ...employerInclude, schedules: true, jobTypes: jobInclude.jobTypes, skills: jobInclude.skills };
 
 export const listPendingRevisions = (kind, { skip, take }) =>
   prisma.$transaction([
@@ -220,6 +223,7 @@ export const findPublicJob = (id) =>
   prisma.jobPost.findUnique({
     where: { id },
     include: {
+      jobTypes: jobInclude.jobTypes,
       skills: jobInclude.skills,
       schedules: true,
       employerProfile: { include: { logoFile: true, user: { select: { status: true } } } },

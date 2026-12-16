@@ -14,8 +14,6 @@ import UserMenu from './UserMenu';
 
 const NAV_LINKS = [
   { to: '/viec-lam', label: vi.nav.findJobs },
-  { to: '/nha-tuyen-dung', label: vi.nav.employers },
-  { to: '/danh-cho-nha-tuyen-dung', label: vi.nav.forEmployers },
 ];
 
 /**
@@ -50,7 +48,7 @@ export default function AppNavbar({ accountMenu }) {
   }, [location.pathname]);
 
   const mobileItems = user
-    ? (menu ?? [{ to: ROLE_HOME[user.role] ?? '/', label: vi.common.myArea, icon: 'bi-grid' }])
+    ? (menu ?? [{ to: ROLE_HOME[user.role] ?? '/', label: vi.common.areaLink[user.role] ?? vi.common.myArea, icon: 'bi-grid' }])
     : [];
   const name = user?.displayName || user?.email;
 

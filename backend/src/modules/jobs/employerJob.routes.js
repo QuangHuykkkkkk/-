@@ -28,7 +28,7 @@ import * as controller from './employerJob.controller.js';
  *     requestBody:
  *       content:
  *         application/json:
- *           example: { title: "Nhân viên phục vụ ca tối – quán cà phê", industryId: 2, jobTypeId: 2, headcount: 2, description: "Phục vụ khách tại quán.\n- Dọn bàn", skills: [{ id: 1, isRequired: true }], salaryNegotiable: false, salaryMin: 25000, salaryMax: 30000, salaryUnit: hour, useEmployerAddress: true, schedules: [{ dayOfWeek: 1, start: "18:00", end: "22:00" }], applicationDeadline: "2026-12-15", contactName: "Trần Thu Hà", contactPhone: "0901234567" }
+ *           example: { title: "Nhân viên phục vụ ca tối – quán cà phê", industryId: 2, jobTypeIds: [2, 3], headcount: 2, description: "Phục vụ khách tại quán.\n- Dọn bàn", skills: [{ id: 1, isRequired: true }], salaryNegotiable: false, salaryMin: 25000, salaryMax: 30000, salaryUnit: hour, useEmployerAddress: true, schedules: [{ dayOfWeek: 1, start: "18:00", end: "22:00" }], applicationDeadline: "2026-12-15", contactName: "Trần Thu Hà", contactPhone: "0901234567" }
  *     responses:
  *       201: { description: Tin nháp }
  *       422: { description: "VALIDATION_ERROR { fields } (sai kiểu / quá dài)" }

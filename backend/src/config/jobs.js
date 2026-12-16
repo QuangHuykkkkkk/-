@@ -34,7 +34,7 @@ export const SCANNED_FIELDS = Object.freeze(['title', 'description', 'requiremen
 
 /** Các trường nội dung của tin (phần cần duyệt) — định dạng API */
 export const CONTENT_KEYS = Object.freeze([
-  'title', 'industryId', 'jobTypeId', 'headcount', 'description', 'requirements', 'benefits', 'skills',
+  'title', 'industryId', 'jobTypeIds', 'headcount', 'description', 'requirements', 'benefits', 'skills',
   'salaryNegotiable', 'salaryMin', 'salaryMax', 'salaryUnit', 'salaryNote',
   'useEmployerAddress', 'location', 'workAddress', 'schedules', 'scheduleNote',
   'applicationDeadline', 'contactName', 'contactPhone', 'contactEmail',
@@ -44,7 +44,7 @@ export const CONTENT_KEYS = Object.freeze([
 export const DIFF_GROUPS = Object.freeze({
   title: ['title'],
   industryId: ['industryId'],
-  jobTypeId: ['jobTypeId'],
+  jobTypeIds: ['jobTypeIds'],
   headcount: ['headcount'],
   description: ['description'],
   requirements: ['requirements'],

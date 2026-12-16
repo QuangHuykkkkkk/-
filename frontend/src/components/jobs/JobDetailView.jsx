@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import vi from '../../i18n/vi';
 import { daysUntil, formatDate, formatSalary } from '../../utils/format';
-import { summarizeSchedule } from '../../utils/jobText';
+import { jobTypeNamesOf, summarizeSchedule } from '../../utils/jobText';
 import { useCatalog } from '../catalog/catalogCache';
 import useLocationLabel from '../catalog/useLocationLabel';
 import VerifiedBadge from '../common/VerifiedBadge';
@@ -70,7 +70,7 @@ export default function JobDetailView({ job, employer, mode = 'public', highligh
   const fullArea = useLocationLabel(location);
 
   const industry = industries.items.find((x) => x.id === Number(job.industryId))?.name;
-  const jobType = jobTypes.items.find((x) => x.id === Number(job.jobTypeId))?.name;
+  const jobTypeNames = jobTypeNamesOf(job, jobTypes.items);
   const address = [job.workAddress, fullArea].filter(Boolean).join(', ');
   const salary = job.salaryNegotiable ? vi.job.negotiable : formatSalary(job.salaryMin, job.salaryMax, job.salaryUnit);
   const days = daysUntil(job.applicationDeadline);
@@ -118,9 +118,9 @@ export default function JobDetailView({ job, employer, mode = 'public', highligh
               <VerifiedBadge verifiedAt={employer?.verifiedAt ?? null} />
               {job.publishedAt && <span className="small">{t.postedAt(formatDate(job.publishedAt))}</span>}
             </div>
-            {(industry || jobType) && (
+            {(industry || jobTypeNames.length > 0) && (
               <div className="d-flex flex-wrap gap-1 mt-2">
-                {[industry, jobType].filter(Boolean).map((label) => (
+                {[industry, ...jobTypeNames].filter(Boolean).map((label) => (
                   <span key={label} className="badge rounded-pill badge-soft badge-soft-neutral">
                     {label}
                   </span>
