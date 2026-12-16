@@ -4,7 +4,7 @@ import { validateJob } from '../../../utils/validators';
 
 /** Các nhóm form (mỗi nhóm một card, id dùng cho mục lục / scrollspy) */
 export const JOB_GROUPS = [
-  { id: 'basic', fields: ['title', 'industryId', 'jobTypeId', 'headcount'] },
+  { id: 'basic', fields: ['title', 'industryId', 'jobTypeIds', 'headcount'] },
   { id: 'description', fields: ['description', 'requirements', 'benefits'] },
   { id: 'skills', fields: ['skills'] },
   { id: 'salary', fields: ['salaryMin', 'salaryMax', 'salaryUnit', 'salaryNote'] },
@@ -19,7 +19,7 @@ export const groupOfField = (field) => JOB_GROUPS.find((g) => g.fields.includes(
 export const FIELD_LABELS = {
   title: vi.jobs.fields.title,
   industryId: vi.jobs.fields.industry,
-  jobTypeId: vi.jobs.fields.jobType,
+  jobTypeIds: vi.jobs.fields.jobType,
   headcount: vi.jobs.fields.headcount,
   description: vi.jobs.fields.description,
   requirements: vi.jobs.fields.requirements,
@@ -54,7 +54,7 @@ export const SALARY_UNITS = ['hour', 'shift', 'day', 'week', 'month', 'task'];
 export const emptyJob = (profile) => ({
   title: '',
   industryId: null,
-  jobTypeId: null,
+  jobTypeIds: [],
   headcount: 1,
   description: '',
   requirements: '',

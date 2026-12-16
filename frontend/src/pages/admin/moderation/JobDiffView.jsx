@@ -3,7 +3,7 @@ import useLocationLabel from '../../../components/catalog/useLocationLabel';
 import RichText, { Highlighted } from '../../../components/jobs/RichText';
 import vi from '../../../i18n/vi';
 import { formatDate, formatSalary } from '../../../utils/format';
-import { scheduleText } from '../../../utils/jobText';
+import { jobTypeNamesOf, scheduleText } from '../../../utils/jobText';
 import { DIFF_LABELS } from './moderationConfig';
 
 const t = vi.moderation;
@@ -19,8 +19,8 @@ function FieldValue({ field, job, catalogs, highlight }) {
   switch (field) {
     case 'industryId':
       return catalogs.industries.items.find((x) => x.id === Number(job.industryId))?.name ?? '—';
-    case 'jobTypeId':
-      return catalogs.jobTypes.items.find((x) => x.id === Number(job.jobTypeId))?.name ?? '—';
+    case 'jobTypeIds':
+      return jobTypeNamesOf(job, catalogs.jobTypes.items).join(', ') || '—';
     case 'skills':
       return (job.skills ?? []).length
         ? job.skills.map((s) => `${s.name} (${s.isRequired ? vi.jobs.detail.required : vi.jobs.detail.preferred})`).join(', ')

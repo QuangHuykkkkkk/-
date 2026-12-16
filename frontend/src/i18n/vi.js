@@ -19,6 +19,7 @@ const vi = {
     homePage: 'Trang chủ',
     goBack: 'Quay lại',
     myArea: 'Khu vực của tôi',
+    areaLink: { employer: 'Trang quản lý' },
     logout: 'Đăng xuất',
     login: 'Đăng nhập',
     register: 'Đăng ký',
@@ -40,8 +41,6 @@ const vi = {
 
   nav: {
     findJobs: 'Tìm việc',
-    employers: 'Nhà tuyển dụng',
-    forEmployers: 'Dành cho NTD',
   },
 
   footer: {
@@ -2365,6 +2364,8 @@ const vi = {
     industriesSelected: 'Ngành đã chọn',
     industryRemove: (name) => `Bỏ ngành ${name}`,
     jobType: 'Loại hình công việc',
+    jobTypeHint: 'Chọn được nhiều loại hình.',
+    jobTypeRetired: 'Loại hình đã ngừng dùng',
     skills: 'Kỹ năng',
     skillsPlaceholder: 'Gõ để tìm kỹ năng…',
     skillsSearching: 'Đang tìm…',

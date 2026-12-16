@@ -90,10 +90,10 @@ const sanitize = async (body, base) => {
 
 /** Ghi nội dung vào các cột (+ kỹ năng, khung giờ) */
 const writeColumns = async (tx, jobId, content, ctx, expectedVersion, extra = {}) => {
-  const { columns, skills, schedules } = contentToColumns(content, ctx.employer, ctx.lookup);
+  const { columns, jobTypes, skills, schedules } = contentToColumns(content, ctx.employer, ctx.lookup);
   const count = await repo.bumpJob(tx, jobId, expectedVersion, { ...columns, ...extra });
   if (!count) return 0;
-  await repo.replaceSkillsAndSchedules(tx, jobId, { skills, schedules });
+  await repo.replaceJobChildren(tx, jobId, { jobTypes, skills, schedules });
   return count;
 };
 
@@ -169,11 +169,12 @@ export const get = async (userId, idParam) => {
 export const create = async (userId, body) => {
   const ctx = await loadContext(userId);
   const content = await sanitize(body, blankContent());
-  const { columns, skills, schedules } = contentToColumns(content, ctx.employer, ctx.lookup);
+  const { columns, jobTypes, skills, schedules } = contentToColumns(content, ctx.employer, ctx.lookup);
   const job = await repo.createJob({
     ...columns,
     employerProfileId: ctx.profile.id,
     status: 'DRAFT',
+    jobTypes: { create: jobTypes },
     skills: { create: skills },
     schedules: { create: schedules },
   });
@@ -258,7 +259,7 @@ export const submit = async (userId, idParam) => {
   });
   const industry = ctx.lookup.industries.get(content.industryId);
   if (content.industryId && !fields.industryId && !industry?.isActive) fields.industryId = 'Ngành này đã ngừng dùng, vui lòng chọn ngành khác';
-  if (content.jobTypeId && !ctx.lookup.jobTypes.get(content.jobTypeId)?.isActive) fields.jobTypeId = 'Loại hình này đã ngừng dùng';
+  if ((content.jobTypeIds ?? []).some((id) => !ctx.lookup.jobTypes.get(id)?.isActive)) fields.jobTypeIds = 'Có loại hình đã ngừng dùng, vui lòng bỏ chọn';
   if (!content.useEmployerAddress && !fields.location && !normalizeChain(ctx.lookup.locations, content.location).wardId) {
     fields.location = 'Khu vực không hợp lệ, vui lòng chọn lại';
   }
@@ -333,11 +334,12 @@ export const duplicate = async (userId, idParam) => {
   const job = await loadJob(idParam, ctx);
   const source = rowToContent(job);
   const content = { ...source, title: `${source.title} (bản sao)`.slice(0, 200), applicationDeadline: null };
-  const { columns, skills, schedules } = contentToColumns(content, ctx.employer, ctx.lookup);
+  const { columns, jobTypes, skills, schedules } = contentToColumns(content, ctx.employer, ctx.lookup);
   const copy = await repo.createJob({
     ...columns,
     employerProfileId: ctx.profile.id,
     status: 'DRAFT',
+    jobTypes: { create: jobTypes },
     skills: { create: skills },
     schedules: { create: schedules },
   });

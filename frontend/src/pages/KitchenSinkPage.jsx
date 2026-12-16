@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import * as authApi from '../api/authApi';
 import { sessionStats, setAccessToken } from '../api/client';
 import IndustrySelect from '../components/catalog/IndustrySelect';
-import JobTypeSelect from '../components/catalog/JobTypeSelect';
+import JobTypeChecklist from '../components/catalog/JobTypeChecklist';
 import LocationPicker from '../components/catalog/LocationPicker';
 import SkillPicker from '../components/catalog/SkillPicker';
 import ConfirmDialog from '../components/common/ConfirmDialog';
@@ -52,7 +52,7 @@ export default function KitchenSinkPage() {
   const [industryId, setIndustryId] = useState(null);
   const [skills, setSkills] = useState([]);
   const [skillsSimple, setSkillsSimple] = useState([]);
-  const [jobTypeId, setJobTypeId] = useState(null);
+  const [jobTypeIds, setJobTypeIds] = useState([]);
   const [sessionResult, setSessionResult] = useState('');
   const [sessionRunning, setSessionRunning] = useState(false);
 
@@ -201,7 +201,7 @@ export default function KitchenSinkPage() {
               <IndustrySelect value={industryId} onChange={setIndustryId} required />
             </div>
             <div className="col-12 col-md-6">
-              <JobTypeSelect value={jobTypeId} onChange={setJobTypeId} />
+              <JobTypeChecklist value={jobTypeIds} onChange={setJobTypeIds} />
             </div>
           </div>
           <div className="row g-4">
@@ -217,7 +217,7 @@ export default function KitchenSinkPage() {
           <details className="small">
             <summary>{k.selectedSlots}</summary>
             <pre className="bg-body-tertiary p-2 rounded mt-2 mb-0">
-              {JSON.stringify({ location, industryId, jobTypeId, skills, skillsSimple }, null, 2)}
+              {JSON.stringify({ location, industryId, jobTypeIds, skills, skillsSimple }, null, 2)}
             </pre>
           </details>
         </div>

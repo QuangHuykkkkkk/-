@@ -42,12 +42,12 @@ export const employerContext = (profile, lookup) => ({
   address: profile.address ?? '',
 });
 
-/** Bản ghi job_posts (kèm skills.skill, schedules) → nội dung tin */
+/** Bản ghi job_posts (kèm jobTypes, skills.skill, schedules) → nội dung tin */
 export const rowToContent = (row) => ({
   ...blankContent(),
   title: row.title ?? '',
   industryId: row.industryId,
-  jobTypeId: row.jobTypeId,
+  jobTypeIds: (row.jobTypes ?? []).map((t) => t.jobTypeId).sort((a, b) => a - b),
   headcount: row.headcount,
   description: row.description ?? '',
   requirements: row.requirements ?? '',
@@ -83,7 +83,6 @@ export const contentToColumns = (content, employer, lookup) => {
     columns: {
       title: content.title,
       industryId: industry ? industry.id : null,
-      jobTypeId: lookup.jobTypes.has(content.jobTypeId) ? content.jobTypeId : null,
       headcount: content.headcount,
       description: content.description || null,
       requirements: content.requirements || null,
@@ -104,6 +103,7 @@ export const contentToColumns = (content, employer, lookup) => {
       contactEmail: content.contactEmail || null,
       searchText: normalizeText([content.title, industry?.name, employer.name].filter(Boolean).join(' ')).slice(0, 600),
     },
+    jobTypes: (content.jobTypeIds ?? []).filter((id) => lookup.jobTypes.has(id)).map((jobTypeId) => ({ jobTypeId })),
     skills: content.skills.map((s) => ({ skillId: s.id, isRequired: s.isRequired })),
     schedules: content.schedules.map((s) => ({ dayOfWeek: dayToDb(s.dayOfWeek), startTime: s.start, endTime: s.end })),
   };
@@ -122,7 +122,7 @@ export const resolveContent = (content, employer, lookup) => {
     addressText,
     area: chainNames(lookup.locations, location),
     industryName: lookup.industries.get(content.industryId)?.name ?? null,
-    jobTypeName: lookup.jobTypes.get(content.jobTypeId)?.name ?? null,
+    jobTypeNames: (content.jobTypeIds ?? []).map((id) => lookup.jobTypes.get(id)?.name).filter(Boolean),
     mapUrl: addressText ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addressText)}` : null,
   };
 };
@@ -154,10 +154,12 @@ const stableStringify = (value) => {
 };
 
 /** So sánh không phụ thuộc thứ tự khoá và thứ tự kỹ năng */
-const canonical = (key, value) =>
-  key === 'skills' && Array.isArray(value)
-    ? [...value].sort((a, b) => a.id - b.id).map((s) => ({ id: s.id, isRequired: s.isRequired }))
-    : value;
+const canonical = (key, value) => {
+  if (!Array.isArray(value)) return value;
+  if (key === 'skills') return [...value].sort((a, b) => a.id - b.id).map((s) => ({ id: s.id, isRequired: s.isRequired }));
+  if (key === 'jobTypeIds') return [...value].sort((a, b) => a - b);
+  return value;
+};
 const sameJson = (key, a, b) => stableStringify(canonical(key, a)) === stableStringify(canonical(key, b));
 
 /** Nhóm trường thay đổi giữa bản đang công khai và bản sửa */

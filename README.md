@@ -83,7 +83,7 @@ Kiểm tra backend: mở http://localhost:5000/api/v1/health
 
 ## Database & Prisma
 
-Schema nằm tại `backend/prisma/schema.prisma`, gồm 39 bảng:
+Schema nằm tại `backend/prisma/schema.prisma`, gồm 40 bảng:
 
 | Nhóm | Bảng |
 | --- | --- |
@@ -92,7 +92,7 @@ Schema nằm tại `backend/prisma/schema.prisma`, gồm 39 bảng:
 | Tệp | `files` |
 | Sinh viên | `student_profiles`, `student_skills`, `student_preferred_areas`, `student_preferred_industries`, `student_availabilities`, `student_experiences`, `student_cvs`, `profile_views` |
 | Nhà tuyển dụng | `employer_profiles`, `employer_industries`, `employer_verification_requests`, `employer_verification_documents` |
-| Tin tuyển dụng | `job_posts`, `job_post_revisions`, `job_moderation_logs`, `job_post_skills`, `job_post_schedules`, `saved_jobs` |
+| Tin tuyển dụng | `job_posts`, `job_post_revisions`, `job_moderation_logs`, `job_post_job_types`, `job_post_skills`, `job_post_schedules`, `saved_jobs` |
 | Tuyển dụng | `applications`, `application_histories`, `interviews`, `interview_reschedule_requests`, `job_offers` |
 | Báo cáo vi phạm | `reports`, `report_evidences`, `report_actions` |
 | Hệ thống | `notifications` (cài đặt email nằm ở `users.notification_prefs`), `idempotency_records`, `audit_logs` |
@@ -120,7 +120,7 @@ DATABASE_URL="mysql://USER:PASSWORD@localhost:3306/student_part_time_platform"
 
 ```powershell
 cd backend
-npx prisma migrate deploy   # tạo 39 bảng từ các migration
+npx prisma migrate deploy   # tạo 40 bảng từ các migration
 npm run prisma:seed         # danh mục + tài khoản / tin / đơn demo (mật khẩu Demo1234)
 ```
 

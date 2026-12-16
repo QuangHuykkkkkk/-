@@ -372,6 +372,7 @@ test('Xác minh: gửi → yêu cầu bổ sung (NTD thấy nguyên văn lý do)
 const fullJob = () => ({
   title: `Phục vụ thử ${STAMP}`,
   industryId: ctx.industryForJob,
+  jobTypeIds: [ctx.jobTypeIds[1], ctx.jobTypeIds[0], ctx.jobTypeIds[0]],
   headcount: 2,
   description: 'Phục vụ khách.\n- Dọn bàn\n- Yêu cầu đặt cọc 200.000 đ',
   salaryNegotiable: false,
@@ -390,6 +391,8 @@ const fullJob = () => ({
 
 test('Tin: gửi thiếu → 422 liệt kê lỗi; đủ → chờ duyệt; Admin thấy cờ cảnh báo và duyệt → hiện ở Tìm việc + trang NTD', async () => {
   ctx.industryForJob = (await call('GET', '/catalog/industries')).data.items.find((x) => x.name === 'Phục vụ').id;
+  ctx.jobTypes = (await call('GET', '/catalog/job-types')).data.items.slice(0, 2);
+  ctx.jobTypeIds = ctx.jobTypes.map((x) => x.id).sort((a, b) => a - b);
 
   const incomplete = await call('POST', `/employer/jobs/${ctx.jobId}/submit`, { token: employerToken });
   assert.equal(incomplete.status, 422);
@@ -399,6 +402,7 @@ test('Tin: gửi thiếu → 422 liệt kê lỗi; đủ → chờ duyệt; Admi
   assert.equal(saved.status, 200);
   assert.deepEqual(saved.data.schedules, [{ dayOfWeek: 1, start: '18:00', end: '22:00' }], 'gộp khung giờ nối tiếp');
   assert.ok(saved.data.addressText.startsWith('1 Lê Lợi'));
+  assert.deepEqual(saved.data.jobTypeIds, ctx.jobTypeIds, 'nhiều loại hình, bỏ trùng');
 
   const stale = await call('PUT', `/employer/jobs/${ctx.jobId}`, { token: employerToken, body: { title: 'x', version: ctx.jobVersion } });
   assert.equal(stale.status, 409);
@@ -442,6 +446,7 @@ test('Tin: gửi thiếu → 422 liệt kê lỗi; đủ → chờ duyệt; Admi
   const pub = await call('GET', `/jobs/phuc-vu-${ctx.jobId}`);
   assert.equal(pub.status, 200);
   assert.equal(pub.data.job.industryName, 'Phục vụ');
+  assert.deepEqual([...pub.data.job.jobTypeNames].sort(), ctx.jobTypes.map((x) => x.name).sort());
 });
 
 test('Sửa tin đang tuyển: công khai vẫn bản cũ; Admin thấy phần thay đổi; duyệt xong đổi sang bản mới', async () => {
@@ -449,7 +454,7 @@ test('Sửa tin đang tuyển: công khai vẫn bản cũ; Admin thấy phần t
   const newTitle = `Phục vụ thử ${STAMP} (tăng lương)`;
   const edited = await call('PUT', `/employer/jobs/${ctx.jobId}`, {
     token: employerToken,
-    body: { title: newTitle, salaryMin: 28000, version: current.data.version },
+    body: { title: newTitle, salaryMin: 28000, jobTypeIds: [...ctx.jobTypeIds].reverse(), version: current.data.version },
   });
   assert.equal(edited.status, 200);
   assert.equal(edited.data.title, newTitle);
@@ -460,7 +465,7 @@ test('Sửa tin đang tuyển: công khai vẫn bản cũ; Admin thấy phần t
   assert.notEqual((await call('GET', `/jobs/${ctx.jobId}`)).data.job.title, newTitle);
 
   const detail = await call('GET', `/admin/moderation/jobs/${ctx.jobId}`, { token: adminToken });
-  assert.deepEqual(detail.data.revision.changedFields, ['title', 'salary']);
+  assert.deepEqual(detail.data.revision.changedFields, ['title', 'salary'], 'đổi thứ tự loại hình không tính là sửa');
   assert.ok(detail.data.previousApproved);
 
   // Số lượng / hạn nộp đổi ngay, không cần duyệt lại
@@ -475,6 +480,15 @@ test('Sửa tin đang tuyển: công khai vẫn bản cũ; Admin thấy phần t
   const pub = await call('GET', `/jobs/${ctx.jobId}`);
   assert.equal(pub.data.job.title, newTitle);
   assert.equal(pub.data.job.headcount, 5);
+
+  // Bỏ bớt một loại hình → phải duyệt lại, duyệt xong công khai chỉ còn một
+  const cur2 = await call('GET', `/employer/jobs/${ctx.jobId}`, { token: employerToken });
+  await call('PUT', `/employer/jobs/${ctx.jobId}`, { token: employerToken, body: { jobTypeIds: [ctx.jobTypeIds[0]], version: cur2.data.version } });
+  await call('POST', `/employer/jobs/${ctx.jobId}/submit`, { token: employerToken });
+  const detail2 = await call('GET', `/admin/moderation/jobs/${ctx.jobId}`, { token: adminToken });
+  assert.deepEqual(detail2.data.revision.changedFields, ['jobTypeIds']);
+  await call('POST', `/admin/moderation/jobs/${ctx.jobId}/decision`, { token: adminToken, body: { action: 'approve', revisionId: detail2.data.revision.id } });
+  assert.deepEqual((await call('GET', `/jobs/${ctx.jobId}`)).data.job.jobTypeIds, [ctx.jobTypeIds[0]]);
 });
 
 test('Ẩn tin: biến mất khỏi công khai (410 hidden), NTD thấy lý do; đóng / nhân bản / xoá nháp', async () => {

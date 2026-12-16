@@ -1,5 +1,5 @@
 import IndustrySelect from '../../../components/catalog/IndustrySelect';
-import JobTypeSelect from '../../../components/catalog/JobTypeSelect';
+import JobTypeChecklist from '../../../components/catalog/JobTypeChecklist';
 import LocationPicker from '../../../components/catalog/LocationPicker';
 import SkillPicker from '../../../components/catalog/SkillPicker';
 import useLocationLabel from '../../../components/catalog/useLocationLabel';
@@ -139,7 +139,13 @@ export default function JobFormFields({ values, setField, errorOf, touch, profil
             />
           </div>
           <div className="col-md-6">
-            <JobTypeSelect id={fieldId('jobTypeId')} label={f.jobType} value={values.jobTypeId} onChange={(id) => setField('jobTypeId', id)} />
+            <JobTypeChecklist
+              id={fieldId('jobTypeIds')}
+              label={f.jobType}
+              value={values.jobTypeIds}
+              onChange={(ids) => setField('jobTypeIds', ids)}
+              error={errorOf('jobTypeIds')}
+            />
           </div>
         </div>
         <div style={{ maxWidth: 320 }}>

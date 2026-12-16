@@ -113,7 +113,7 @@ export default function DashboardLayout({ menu: baseMenu, areaTitle, homePath })
       >
         <div className="sidebar-inner">
           <div className="sidebar-brand justify-content-between">
-            <Brand to={homePath} iconOnly={isCollapsed} />
+            <Brand to={isAdmin ? homePath : '/'} iconOnly={isCollapsed} />
             <h2 id={`${sidebarId}-title`} className="visually-hidden">
               {areaTitle}
             </h2>

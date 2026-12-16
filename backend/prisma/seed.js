@@ -386,7 +386,11 @@ async function seedDemo() {
       data: {
         employerProfileId: owner.profile.id,
         industryId: industry.id,
-        jobTypeId: unit === 'HOUR' ? jobTypes.theo_gio : schedule === 'weekend' ? jobTypes.cuoi_tuan : jobTypes.theo_ca,
+        jobTypes: {
+          create: [unit === 'HOUR' ? jobTypes.theo_gio : jobTypes.theo_ca, ...(schedule === 'weekend' ? [jobTypes.cuoi_tuan] : [])]
+            .filter(Boolean)
+            .map((jobTypeId) => ({ jobTypeId })),
+        },
         title,
         description: `${title} tại ${owner.profile.companyName}.\n- Làm việc theo hướng dẫn của quản lý\n- Được đào tạo khi mới vào`,
         requirements: '- Sinh viên các trường\n- Trung thực, đúng giờ',
@@ -467,7 +471,7 @@ async function seedDemo() {
   await prisma.jobPostRevision.create({ data: { jobPostId: risky.id, kind: 'NEW', data: riskyContent, submittedAt: daysAgo(2) } });
   await log(risky.id, 'submit', 'Trà Sữa Mây', null, daysAgo(2));
 
-  const live = await prisma.jobPost.findFirst({ where: { employerProfileId: a.profile.id, status: 'PUBLISHED' }, include: { schedules: true } });
+  const live = await prisma.jobPost.findFirst({ where: { employerProfileId: a.profile.id, status: 'PUBLISHED' }, include: { schedules: true, jobTypes: true } });
   await prisma.jobPostRevision.create({
     data: {
       jobPostId: live.id,
@@ -476,7 +480,7 @@ async function seedDemo() {
       data: {
         title: `${live.title} (tăng lương)`,
         industryId: live.industryId,
-        jobTypeId: live.jobTypeId,
+        jobTypeIds: live.jobTypes.map((t) => t.jobTypeId),
         headcount: live.headcount,
         description: `${live.description}\n- Thưởng thêm cuối tháng`,
         requirements: live.requirements,

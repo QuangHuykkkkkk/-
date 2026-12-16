@@ -399,7 +399,7 @@ model JobType {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  jobPosts JobPost[]
+  jobPosts JobPostJobType[]
 
   @@map("job_types")
 }
@@ -733,7 +733,6 @@ model JobPost {
   employerProfileId   Int           @map("employer_profile_id")
   /// Cho phép trống khi còn là nháp
   industryId          Int?          @map("industry_id")
-  jobTypeId           Int?          @map("job_type_id")
   title               String        @default("") @db.VarChar(200)
   description         String?       @db.Text
   requirements        String?       @db.Text
@@ -776,8 +775,8 @@ model JobPost {
 
   employerProfile EmployerProfile    @relation(fields: [employerProfileId], references: [id], onDelete: Cascade)
   industry        Industry?          @relation(fields: [industryId], references: [id], onDelete: Restrict)
-  jobType         JobType?           @relation(fields: [jobTypeId], references: [id], onDelete: Restrict)
   location        Location?          @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  jobTypes        JobPostJobType[]
   skills          JobPostSkill[]
   schedules       JobPostSchedule[]
   revisions       JobPostRevision[]
@@ -791,7 +790,6 @@ model JobPost {
   @@index([status, isFeatured])
   @@index([employerProfileId, status])
   @@index([industryId])
-  @@index([jobTypeId])
   @@index([locationId])
   @@index([provinceId])
   @@index([salaryUnit, salaryMin])
@@ -842,6 +840,20 @@ model JobModerationLog {
 }
 
 /// Kỹ năng yêu cầu của tin
+/// Loại hình làm việc của tin (một tin có thể có nhiều loại hình)
+model JobPostJobType {
+  jobPostId Int      @map("job_post_id")
+  jobTypeId Int      @map("job_type_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  jobPost JobPost @relation(fields: [jobPostId], references: [id], onDelete: Cascade)
+  jobType JobType @relation(fields: [jobTypeId], references: [id], onDelete: Restrict)
+
+  @@id([jobPostId, jobTypeId])
+  @@index([jobTypeId])
+  @@map("job_post_job_types")
+}
+
 model JobPostSkill {
   jobPostId  Int      @map("job_post_id")
   skillId    Int      @map("skill_id")

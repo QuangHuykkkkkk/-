@@ -54,7 +54,7 @@ const contentKey = (values) => {
 };
 
 /** Trường không có sự kiện blur rõ ràng → đánh dấu đã chạm ngay khi đổi */
-const TOUCH_ON_CHANGE = ['industryId', 'jobTypeId', 'skills', 'location', 'schedules', 'salaryUnit', 'salaryNegotiable', 'useEmployerAddress'];
+const TOUCH_ON_CHANGE = ['industryId', 'jobTypeIds', 'skills', 'location', 'schedules', 'salaryUnit', 'salaryNegotiable', 'useEmployerAddress'];
 
 /** Cuộn tới một trường và đặt focus vào ô nhập đầu tiên của nó */
 const focusField = (field) => {
