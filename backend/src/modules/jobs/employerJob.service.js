@@ -201,10 +201,18 @@ export const update = async (userId, idParam, body) => {
   return reload(job.id, ctx);
 };
 
-/** PATCH /employer/jobs/:id/quick { headcount?, applicationDeadline? } — không cần duyệt lại */
+/**
+ * PATCH /employer/jobs/:id/quick { headcount?, applicationDeadline?, version? } — không cần duyệt lại
+ * Ghi có kiểm tra version: bản làm việc / bản chờ duyệt được ghép từ bản vừa đọc, nên nếu tin vừa bị sửa
+ * ở nơi khác (tab khác, Admin duyệt…) thì trả 409 thay vì ghi đè.
+ */
 export const quickUpdate = async (userId, idParam, body = {}) => {
   const ctx = await loadContext(userId);
   const job = await loadJob(idParam, ctx);
+  if (body.version !== undefined && body.version !== null) {
+    if (!Number.isInteger(Number(body.version))) throw validationError({ version: 'version không hợp lệ' });
+    if (Number(body.version) !== job.version) throw versionConflict(job.version);
+  }
   if (['CLOSED', 'HIDDEN'].includes(job.status)) throw new ApiError(409, 'INVALID_STATUS', 'Tin ở trạng thái này không sửa được');
 
   const patch = {};
@@ -223,13 +231,16 @@ export const quickUpdate = async (userId, idParam, body = {}) => {
   if (!Object.keys(patch).length) throw validationError({ headcount: 'Không có thay đổi' });
 
   const pending = pendingOf(job);
-  await repo.transaction(async (tx) => {
-    await repo.bumpJob(tx, job.id, null, {
+  const ok = await repo.transaction(async (tx) => {
+    const count = await repo.bumpJob(tx, job.id, job.version, {
       ...(patch.headcount !== undefined && { headcount: patch.headcount }),
       ...(patch.applicationDeadline !== undefined && { applicationDeadline: dateOnlyToDb(patch.applicationDeadline) }),
       ...(job.workingCopy && { workingCopy: { ...job.workingCopy, ...patch } }),
     });
-    if (pending) await repo.updateRevisionData(tx, pending.id, { ...pending.data, ...patch });
+    if (!count) return false;
+    if (pending && !(await repo.updatePendingRevisionData(tx, pending.id, { ...pending.data, ...patch }))) {
+      throw new ApiError(409, 'REVISION_CHANGED', 'Bản chờ duyệt vừa được Admin xử lý, vui lòng tải lại');
+    }
     await repo.auditJob(tx, job.id, 'job_post.quick_updated', {
       changes: [
         patch.headcount !== undefined && change('headcount', 'Số lượng cần tuyển', job.headcount, patch.headcount),
@@ -237,7 +248,9 @@ export const quickUpdate = async (userId, idParam, body = {}) => {
           change('applicationDeadline', 'Hạn nộp hồ sơ', dbToDateOnly(job.applicationDeadline), patch.applicationDeadline),
       ],
     });
+    return true;
   });
+  if (!ok) throw versionConflict();
   return reload(job.id, ctx);
 };
 
@@ -267,8 +280,9 @@ export const submit = async (userId, idParam) => {
 
   const live = LIVE.includes(job.status);
   const revision = await repo.transaction(async (tx) => {
+    // Nội dung gửi duyệt lấy từ bản vừa đọc → tin vừa bị sửa ở nơi khác thì báo xung đột thay vì gửi bản cũ
+    if (!(await repo.bumpJob(tx, job.id, job.version, live ? {} : { status: 'PENDING' }))) throw versionConflict();
     const created = await repo.createRevision(tx, { jobPostId: job.id, kind: live ? 'EDIT' : 'NEW', data: content });
-    await repo.bumpJob(tx, job.id, null, live ? {} : { status: 'PENDING' });
     await repo.addLog(tx, {
       jobPostId: job.id,
       action: live ? 'submit_revision' : 'submit',

@@ -131,10 +131,25 @@ export const presentOffer = (offer) =>
       }
     : null;
 
+/**
+ * Sinh viên được rút đơn:
+ *  - Đã ứng tuyển / Đang xem xét: luôn được.
+ *  - Đang phỏng vấn: được (NTD có thể bỏ ngang, sinh viên không bị giữ đơn mãi).
+ *  - Đã có đề nghị: chỉ khi KHÔNG còn đề nghị đang mở (hết hạn / bị thu hồi); còn đề nghị mở thì phải từ chối đề nghị.
+ */
+export const canWithdraw = (application, now = new Date()) => {
+  if (WITHDRAWABLE_STATUSES.includes(application.status)) return true;
+  if (application.status === 'INTERVIEWING') return true;
+  if (application.status === 'OFFERED') {
+    return !(application.offers ?? []).some((o) => o.status === 'PENDING' && (!o.expiresAt || o.expiresAt > now));
+  }
+  return false;
+};
+
 /** Hành động sinh viên được làm (frontend không tự suy ra) */
 export const allowedActionsOf = (application, { jobState, hasOtherActive }) => {
   const actions = [];
-  if (WITHDRAWABLE_STATUSES.includes(application.status)) actions.push('withdraw');
+  if (canWithdraw(application)) actions.push('withdraw');
   if (CLOSED_APPLICATION_STATUSES.includes(application.status) && canReapplyAfter(application.status) && jobState === 'open' && !hasOtherActive) {
     actions.push('reapply');
   }

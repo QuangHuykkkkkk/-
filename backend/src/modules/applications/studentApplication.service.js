@@ -1,13 +1,14 @@
 import { STUDENT_CONFIG, WITHDRAW_REASONS } from '../../config/students.js';
 import { getCatalogLookup } from '../../services/catalogLookup.js';
 import ApiError from '../../utils/ApiError.js';
-import { APPLICATION_TABS, applicationStatusToApi, CONTACT_POLICY_TO_API, WITHDRAWABLE_STATUSES } from '../../utils/enums.js';
+import { APPLICATION_TABS, applicationStatusToApi, CONTACT_POLICY_TO_API } from '../../utils/enums.js';
 import { notFound, paginate, parsePaging, toId, validationError, versionConflict } from '../../utils/http.js';
 import { normalizeText, trimText } from '../../utils/text.js';
 import { changedFieldsOf, employerContext, jobSlug, resolveContent, rowToContent } from '../jobs/job.presenter.js';
 import { ensureStudentProfile } from '../students/student.service.js';
 import {
   allowedActionsOf,
+  canWithdraw,
   hasUnseenUpdateOf,
   jobStateOf,
   latestInterview,
@@ -16,7 +17,7 @@ import {
   progressOf,
 } from './application.presenter.js';
 import * as repo from './application.repository.js';
-import { auditApplication, presentOffer, presentStudentInterview } from './hiring.js';
+import { auditApplication, closeOpenInterviews, presentOffer, presentStudentInterview } from './hiring.js';
 import { createOutbox } from '../../services/notifier.js';
 
 /** Thẻ tóm tắt đề nghị trong chi tiết đơn (thay khối giữ chỗ OfferSummary của Đợt 2) */
@@ -222,7 +223,8 @@ const transitionNotAllowed = (status) =>
 
 /**
  * POST /student/applications/:id/withdraw { reason?: found_other_job|schedule_changed|not_suitable|other, note?, version }
- * Chỉ khi đơn ở Đã ứng tuyển / Đang xem xét. → chi tiết đơn sau khi rút.
+ * Đã ứng tuyển / Đang xem xét / Đang phỏng vấn, hoặc Đã có đề nghị nhưng không còn đề nghị mở (xem canWithdraw).
+ * → chi tiết đơn sau khi rút.
  */
 export const withdraw = async (user, idParam, body) => {
   const profile = await ensureStudentProfile(user.id);
@@ -236,8 +238,8 @@ export const withdraw = async (user, idParam, body) => {
   if (Object.keys(fields).length) throw validationError(fields);
 
   const a = await loadApplication(profile, idParam);
-  if (!WITHDRAWABLE_STATUSES.includes(a.status)) throw transitionNotAllowed(a.status);
   if (version !== a.version) throw versionConflict(a.version);
+  if (!canWithdraw(a)) throw transitionNotAllowed(a.status);
 
   const reasonText = [reasonCode ? WITHDRAW_REASONS[reasonCode] : null, note].filter(Boolean).join(' — ') || null;
   const now = new Date();
@@ -258,11 +260,14 @@ export const withdraw = async (user, idParam, body) => {
       },
     });
     if (!count) {
-      // Có thay đổi đồng thời (NTD vừa mời phỏng vấn…)
+      // Có thay đổi đồng thời (NTD vừa gửi đề nghị, từ chối…) — mọi thay đổi đó đều tăng version
       const current = await tx.application.findUnique({ where: { id: a.id }, select: { status: true, version: true } });
-      if (!WITHDRAWABLE_STATUSES.includes(current.status)) throw transitionNotAllowed(current.status);
+      if (current.status !== a.status) throw transitionNotAllowed(current.status);
       throw versionConflict(current.version);
     }
+    // Đề nghị quá hạn nhưng tác vụ định kỳ chưa kịp chuyển trạng thái; lịch phỏng vấn còn hiệu lực → huỷ
+    await tx.jobOffer.updateMany({ where: { applicationId: a.id, status: 'PENDING', expiresAt: { lte: now } }, data: { status: 'EXPIRED' } });
+    await closeOpenInterviews(tx, a.id, 'Ứng viên đã rút hồ sơ', now);
     await tx.applicationHistory.create({
       data: { applicationId: a.id, fromStatus: a.status, toStatus: 'WITHDRAWN', note: reasonText, changedById: user.id, actorRole: 'student', actorName: fullName, createdAt: now },
     });
