@@ -1,4 +1,5 @@
 import ApiError from '../../utils/ApiError.js';
+import { cancelUpcomingInterviews, revokeOpenOffers } from '../applications/hiringShutdown.js';
 import * as repo from './job.repository.js';
 
 /**
@@ -7,6 +8,7 @@ import * as repo from './job.repository.js';
  */
 
 export const LIVE_STATUSES = ['PUBLISHED', 'PAUSED'];
+export const JOB_TAKEDOWN_REASON = 'Tin tuyển dụng đã bị quản trị viên gỡ khỏi hệ thống';
 
 const jobChanged = () => new ApiError(409, 'INVALID_STATUS', 'Trạng thái tin vừa thay đổi, vui lòng tải lại');
 
@@ -59,6 +61,13 @@ export const hideJob = async (tx, job, { admin, reason, outbox, now = new Date()
       body: `${job.title}${reason ? ` — ${reason}` : ''}`,
       linkUrl: `/ntd/tin/${job.id}/sua`,
     });
+  }
+  // Tin bị Admin ẩn (vi phạm): dừng tuyển qua tin này — huỷ lịch phỏng vấn sắp tới, thu hồi đề nghị đang mở.
+  // Khoá NTD (lock_hide) do accountLock xử lý cho mọi tin của NTD.
+  if (logAction === 'hide') {
+    const stop = { reason: JOB_TAKEDOWN_REASON, outbox, now };
+    await cancelUpcomingInterviews(tx, { jobPostId: job.id }, stop);
+    await revokeOpenOffers(tx, { jobPostId: job.id }, stop);
   }
   await notifySavedStudents(tx, job, outbox);
 };

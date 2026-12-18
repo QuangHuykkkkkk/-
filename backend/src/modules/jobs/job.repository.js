@@ -90,7 +90,9 @@ export const createRevision = (tx, data) => tx.jobPostRevision.create({ data });
 /** Chỉ cập nhật khi bản còn PENDING. @returns số bản ghi đã cập nhật */
 export const settleRevision = async (tx, id, data) => (await tx.jobPostRevision.updateMany({ where: { id, status: 'PENDING' }, data })).count;
 
-export const updateRevisionData = (tx, id, data) => tx.jobPostRevision.update({ where: { id }, data: { data } });
+/** Cập nhật nội dung bản chờ duyệt chỉ khi bản đó vẫn đang chờ → số dòng đã cập nhật */
+export const updatePendingRevisionData = async (tx, id, data) =>
+  (await tx.jobPostRevision.updateMany({ where: { id, status: 'PENDING' }, data: { data } })).count;
 
 const LOG_TO_AUDIT = {
   submit: 'job_post.submitted',

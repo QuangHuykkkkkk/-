@@ -17,6 +17,16 @@ export const OTP_CONFIG = Object.freeze({
   resendCooldownSeconds: num(process.env.OTP_RESEND_COOLDOWN_SECONDS, 60),
 });
 
+/** Giới hạn đăng nhập sai (chống dò mật khẩu) */
+export const LOGIN_LIMIT_CONFIG = Object.freeze({
+  /** Số lần sai liên tiếp cho một email trước khi tạm khoá đăng nhập email đó */
+  maxFailuresPerEmail: num(process.env.LOGIN_MAX_FAILURES_PER_EMAIL, 5),
+  /** Số lần sai từ một IP (mọi email) trước khi tạm chặn IP đó */
+  maxFailuresPerIp: num(process.env.LOGIN_MAX_FAILURES_PER_IP, 30),
+  /** Cửa sổ đếm và thời gian tạm khoá (phút) */
+  windowMinutes: num(process.env.LOGIN_LIMIT_WINDOW_MINUTES, 15),
+});
+
 export const TOKEN_CONFIG = Object.freeze({
   accessTokenExpiresIn: process.env.JWT_EXPIRES_IN || '15m',
   /** Refresh token khi KHÔNG chọn "Ghi nhớ đăng nhập": cookie phiên, hết hạn sau N ngày */

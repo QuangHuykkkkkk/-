@@ -2,6 +2,7 @@ import { getCatalogLookup } from '../../services/catalogLookup.js';
 import { change } from '../../services/audit.js';
 import { createOutbox } from '../../services/notifier.js';
 import ApiError from '../../utils/ApiError.js';
+import { todayIso } from '../../utils/date.js';
 import { JOB_STATUS_TO_API } from '../../utils/enums.js';
 import { notFound, parsePaging, toId, validationError } from '../../utils/http.js';
 import { toSlug, trimOrNull } from '../../utils/text.js';
@@ -230,6 +231,15 @@ export const decide = async (idParam, body = {}, admin) => {
     throw new ApiError(409, 'EMPLOYER_LOCKED', 'Tài khoản nhà tuyển dụng đang bị khoá, không thể hiển thị tin');
   }
   if (action === 'unhide' && job.status !== 'HIDDEN') throw new ApiError(409, 'INVALID_STATUS', 'Tin không ở trạng thái bị ẩn');
+  // Hạn nộp chỉ được kiểm tra lúc NTD gửi duyệt → Admin duyệt muộn có thể đăng một tin đã hết hạn
+  if (action === 'approve') {
+    const deadline = asContent(revision.data).applicationDeadline;
+    if (deadline && deadline < todayIso()) {
+      throw new ApiError(409, 'DEADLINE_PASSED', 'Hạn nộp hồ sơ của tin đã qua. Hãy yêu cầu nhà tuyển dụng cập nhật hạn nộp.', {
+        applicationDeadline: deadline,
+      });
+    }
+  }
 
   const lookup = await getCatalogLookup();
   const employer = employerContext(job.employerProfile, lookup);

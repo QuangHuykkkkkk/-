@@ -1,4 +1,5 @@
 import { HIRING_CONFIG, OFFER_DECLINE_REASONS } from '../../config/hiring.js';
+import prisma from '../../config/prisma.js';
 import { getCatalogLookup } from '../../services/catalogLookup.js';
 import { idempotent } from '../../services/idempotency.js';
 import { createOutbox } from '../../services/notifier.js';
@@ -23,6 +24,8 @@ import {
 } from '../applications/hiring.js';
 import { employerContext, jobSlug, resolveContent, rowToContent, scheduleSummary } from '../jobs/job.presenter.js';
 import { ensureStudentProfile } from '../students/student.service.js';
+import * as jobRepo from '../jobs/job.repository.js';
+import { notifySavedStudents } from '../jobs/takedown.js';
 import * as repo from './offer.repository.js';
 
 /**
@@ -144,6 +147,74 @@ const salaryWarnings = (input, job) => {
   return [];
 };
 
+// ---------------- Số lượng cần tuyển / trạng thái tin ----------------
+
+/** Tin bị Admin gỡ (ẩn) hoặc NTD bị khoá → không được gửi / nhận đề nghị */
+const jobBlockedError = (jobPost) => {
+  if (jobPost?.status === 'HIDDEN') return new ApiError(409, 'JOB_HIDDEN', 'Tin tuyển dụng đã bị ẩn, không thể tiếp tục tuyển qua tin này');
+  if (jobPost?.employerProfile?.user?.status === 'LOCKED') {
+    return new ApiError(409, 'EMPLOYER_LOCKED', 'Tài khoản nhà tuyển dụng đang bị khoá, không thể tiếp tục tuyển');
+  }
+  return null;
+};
+
+/** Số người đã tuyển và số đề nghị đang mở (trừ đơn đang xét) của một tin */
+const hiringCountsOf = async (db, jobPostId, { excludeApplicationId = null, now = new Date() } = {}) => {
+  const others = excludeApplicationId ? { NOT: { id: excludeApplicationId } } : {};
+  const [hired, openOffers] = await Promise.all([
+    db.application.count({ where: { jobPostId, status: 'HIRED' } }),
+    db.jobOffer.count({ where: { status: 'PENDING', expiresAt: { gt: now }, application: { jobPostId, status: 'OFFERED', ...others } } }),
+  ]);
+  return { hired, openOffers };
+};
+
+/** Cảnh báo mềm: đã tuyển đủ / số đề nghị đang mở đã bằng số lượng cần tuyển */
+const headcountWarnings = async (db, application) => {
+  const headcount = application.jobPost.headcount ?? 1;
+  const { hired, openOffers } = await hiringCountsOf(db, application.jobPostId ?? application.jobPost.id, { excludeApplicationId: application.id });
+  if (hired >= headcount) {
+    return [{ code: 'HEADCOUNT_FILLED', message: `Tin đã tuyển đủ ${headcount} người. Nhận thêm sẽ vượt số lượng cần tuyển.` }];
+  }
+  if (hired + openOffers >= headcount) {
+    return [{ code: 'HEADCOUNT_OFFERS_REACHED', message: `Đã tuyển ${hired}/${headcount} người và còn ${openOffers} đề nghị đang chờ phản hồi — có thể vượt số lượng cần tuyển.` }];
+  }
+  return [];
+};
+
+/** Sau khi tuyển: đủ số lượng cần tuyển → tự đóng tin (huỷ bản sửa đang chờ duyệt) và báo NTD */
+const closeJobIfFilled = async (tx, jobPostId, outbox, now) => {
+  const job = await tx.jobPost.findUnique({
+    where: { id: jobPostId },
+    select: { id: true, title: true, status: true, headcount: true, version: true, employerProfile: { select: { userId: true } } },
+  });
+  if (!job || !['PUBLISHED', 'PAUSED'].includes(job.status)) return false;
+  const hired = await tx.application.count({ where: { jobPostId, status: 'HIRED' } });
+  if (hired < (job.headcount ?? 1)) return false;
+  const reason = 'Đã tuyển đủ';
+  const count = await jobRepo.bumpJob(tx, job.id, job.version, {
+    status: 'CLOSED',
+    closedReason: reason,
+    closedAt: now,
+    workingCopy: jobRepo.JSON_NULL,
+  });
+  if (!count) return false;
+  await tx.jobPostRevision.updateMany({ where: { jobPostId: job.id, status: 'PENDING' }, data: { status: 'WITHDRAWN', decidedAt: now } });
+  await jobRepo.auditJob(tx, job.id, 'job_post.status_changed', {
+    from: job.status,
+    metadata: { reason, hired, headcount: job.headcount, auto: true },
+    actor: 'system',
+  });
+  await outbox.notify(tx, {
+    userId: job.employerProfile.userId,
+    type: 'job.closed',
+    title: `Tin đã tự đóng vì tuyển đủ: ${job.title}`,
+    body: `Đã tuyển ${hired}/${job.headcount} người. Tin ngừng nhận hồ sơ. Muốn tuyển thêm, hãy nhân bản tin và gửi duyệt.`,
+    linkUrl: `/ntd/tin/${job.id}/sua`,
+  });
+  await notifySavedStudents(tx, job, outbox);
+  return true;
+};
+
 /** Dữ liệu cho component OfferLetter (dùng chung: xem trước phía NTD và trang SV) */
 const buildLetter = (offer, application, lookup) => {
   const employer = employerContext(application.jobPost.employerProfile, lookup);
@@ -254,7 +325,10 @@ export const preview = async (user, applicationIdParam, body = {}) => {
     sentAt: now,
     expiresAt: expiresAtFor(input.expiresInDays, now),
   };
-  return { letter: buildLetter(offer, a, lookup), warnings: salaryWarnings(input, jobContentOf(a.jobPost, lookup)) };
+  return {
+    letter: buildLetter(offer, a, lookup),
+    warnings: [...salaryWarnings(input, jobContentOf(a.jobPost, lookup)), ...(await headcountWarnings(prisma, a))],
+  };
 };
 
 const offerChanged = (open) =>
@@ -276,13 +350,15 @@ export const create = async (user, applicationIdParam, body = {}, idempotencyKey
 
   return idempotent(user, idempotencyKey, `offer.create:${a.id}`, async () => {
     if (!OFFERABLE_FROM.includes(a.status)) throw transitionNotAllowed(a.status, 'Không thể gửi đề nghị ở trạng thái hiện tại');
+    const blocked = jobBlockedError(a.jobPost);
+    if (blocked) throw blocked;
     const now = new Date();
     const open = openOfferOf(a.offers, now);
     const replaces = toId(body.replacesOfferId);
     if (replaces && open?.id !== replaces) throw offerChanged(open);
     const versionNo = Math.max(0, ...a.offers.map((o) => o.versionNo)) + 1;
     const lookup = await getCatalogLookup();
-    const warnings = salaryWarnings(input, jobContentOf(a.jobPost, lookup));
+    const warnings = [...salaryWarnings(input, jobContentOf(a.jobPost, lookup)), ...(await headcountWarnings(prisma, a))];
     const outbox = createOutbox();
 
     let created;
@@ -303,7 +379,12 @@ export const create = async (user, applicationIdParam, body = {}, idempotencyKey
           const ok = await changeApplicationStatus(tx, a, 'OFFERED', { actor: ctx.actor, note: `Gửi đề nghị phiên bản ${versionNo}`, now });
           if (!ok) throw await concurrentChangeError(tx, a.id, OFFERABLE_FROM);
         } else {
-          await tx.application.update({ where: { id: a.id }, data: { version: { increment: 1 } } });
+          // Sinh viên có thể vừa rút đơn (đề nghị cũ đã hết hạn / bị thu hồi) → kiểm tra trạng thái + version
+          const { count } = await tx.application.updateMany({
+            where: { id: a.id, status: 'OFFERED', version: a.version },
+            data: { version: { increment: 1 } },
+          });
+          if (!count) throw await concurrentChangeError(tx, a.id, OFFERABLE_FROM);
         }
         const revised = Boolean(open);
         await auditOffer(tx, offer, a, revised ? 'offer.revised' : 'offer.sent', { to: 'PENDING' });
@@ -490,7 +571,12 @@ export const studentDetail = async (user, idParam) => {
     applicationStatus: applicationStatusToApi(offer.application.status),
     latestOfferId,
     isLatest: latestOfferId === offer.id,
-    allowedActions: isOpen(offer, now) && offer.application.status === 'OFFERED' ? ['accept', 'decline'] : [],
+    allowedActions:
+      isOpen(offer, now) && offer.application.status === 'OFFERED'
+        ? jobBlockedError(offer.application.jobPost)
+          ? ['decline']
+          : ['accept', 'decline']
+        : [],
     notice: noticeOf(offer),
     countdown: {
       expiresAt: offer.expiresAt,
@@ -517,6 +603,8 @@ export const accept = async (user, idParam, body = {}, idempotencyKey) => {
   return idempotent(user, idempotencyKey, `offer.accept:${offer.id}`, async () => {
     const now = new Date();
     if (!isOpen(offer, now) || offer.versionNo !== versionNo || offer.application.status !== 'OFFERED') throw offerNotOpen(offer);
+    const blocked = jobBlockedError(offer.application.jobPost);
+    if (blocked) throw blocked;
     const name = offer.application.profileSnapshot?.fullName || 'Ứng viên';
     const actor = { id: user.id, role: 'student', name };
     const outbox = createOutbox();
@@ -526,6 +614,13 @@ export const accept = async (user, idParam, body = {}, idempotencyKey) => {
         data: { status: 'ACCEPTED', respondedAt: now },
       });
       if (!count) throw offerNotOpen(await repo.findOffer(offer.id, tx));
+      // Kiểm tra lại trong transaction: tin có thể vừa bị Admin ẩn / NTD vừa bị khoá
+      const fresh = await tx.jobPost.findUnique({
+        where: { id: offer.application.jobPost.id },
+        select: { status: true, employerProfile: { select: { user: { select: { status: true } } } } },
+      });
+      const blockedNow = jobBlockedError(fresh);
+      if (blockedNow) throw blockedNow;
       const ok = await changeApplicationStatus(tx, offer.application, 'HIRED', {
         actor,
         note: `Chấp nhận đề nghị phiên bản ${offer.versionNo}`,
@@ -535,6 +630,7 @@ export const accept = async (user, idParam, body = {}, idempotencyKey) => {
       if (!ok) throw offerNotOpen(await repo.findOffer(offer.id, tx));
       await auditOffer(tx, offer, offer.application, 'offer.accepted', { from: 'PENDING', to: 'ACCEPTED' });
       await closeOpenInterviews(tx, offer.applicationId, 'Ứng viên đã nhận việc', now);
+      await closeJobIfFilled(tx, offer.application.jobPost.id, outbox, now);
       const employer = offer.application.jobPost.employerProfile;
       await outbox.notify(tx, {
         userId: employer.userId,
@@ -575,7 +671,7 @@ export const decline = async (user, idParam, body = {}, idempotencyKey) => {
     const outbox = createOutbox();
     await repo.transaction(async (tx) => {
       const { count } = await tx.jobOffer.updateMany({
-        where: { id: offer.id, status: 'PENDING' },
+        where: { id: offer.id, status: 'PENDING', expiresAt: { gt: now } },
         data: { status: 'DECLINED', respondedAt: now, responseNote: reason },
       });
       if (!count) throw offerNotOpen(await repo.findOffer(offer.id, tx));

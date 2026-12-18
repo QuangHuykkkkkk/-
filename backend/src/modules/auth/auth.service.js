@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import bcrypt from 'bcryptjs';
-import { OTP_CONFIG, PASSWORD_SALT_ROUNDS, TOKEN_CONFIG } from '../../config/auth.js';
+import { LOGIN_LIMIT_CONFIG, OTP_CONFIG, PASSWORD_SALT_ROUNDS, TOKEN_CONFIG } from '../../config/auth.js';
+import { createAttemptLimiter } from '../../services/attemptLimiter.js';
 import { sendOtpEmail, sendPasswordResetEmail } from '../../services/emailService.js';
 import { currentContext } from '../../services/requestContext.js';
 import ApiError from '../../utils/ApiError.js';
@@ -180,15 +181,33 @@ export const resendOtp = async ({ email }) => {
   await deliverOtp(user.email, otp);
 };
 
+const loginWindowMs = LOGIN_LIMIT_CONFIG.windowMinutes * 60_000;
+const emailLimiter = createAttemptLimiter({ max: LOGIN_LIMIT_CONFIG.maxFailuresPerEmail, windowMs: loginWindowMs });
+const ipLimiter = createAttemptLimiter({ max: LOGIN_LIMIT_CONFIG.maxFailuresPerIp, windowMs: loginWindowMs });
+
+const tooManyAttempts = (seconds) =>
+  new ApiError(429, 'TOO_MANY_ATTEMPTS', `Bạn đã nhập sai quá nhiều lần. Vui lòng thử lại sau ${Math.ceil(seconds / 60)} phút.`, {
+    retryAfterSeconds: seconds,
+  });
+
 /** POST /auth/login → { accessToken, user } (+ refresh token cho cookie) */
 export const login = async ({ email, password, remember = false }) => {
-  const user = await authRepository.findUserByEmail(normalizeEmail(email));
+  const normalized = normalizeEmail(email);
+  const emailKey = `email:${normalized}`;
+  const ipKey = `ip:${currentContext().ip ?? 'unknown'}`;
+  const waitSeconds = Math.max(emailLimiter.retryAfter(emailKey), ipLimiter.retryAfter(ipKey));
+  if (waitSeconds) throw tooManyAttempts(waitSeconds);
+
+  const user = await authRepository.findUserByEmail(normalized);
   const isMatch = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
 
   // Dùng chung một thông báo để không lộ email nào đã tồn tại
   if (!user || !isMatch) {
+    const blocked = Math.max(emailLimiter.fail(emailKey), ipLimiter.fail(ipKey));
+    if (blocked) throw tooManyAttempts(blocked);
     throw new ApiError(401, 'INVALID_CREDENTIALS', 'Email hoặc mật khẩu không đúng');
   }
+  emailLimiter.reset(emailKey);
   if (user.status === 'LOCKED') {
     throw new ApiError(403, 'ACCOUNT_LOCKED', 'Tài khoản đã bị khoá', { lockReason: user.lockedReason ?? null });
   }

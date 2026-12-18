@@ -3,9 +3,7 @@ import { statusChange, writeAudit } from '../../services/audit.js';
 import ApiError from '../../utils/ApiError.js';
 import { OPEN_INTERVIEW_STATUSES } from '../../utils/enums.js';
 import { trimText } from '../../utils/text.js';
-import { auditInterview, auditOffer } from '../applications/hiring.js';
-import { INTERVIEW_INCLUDE } from '../interviews/interview.repository.js';
-import { emailVars } from '../interviews/interview.service.js';
+import { cancelUpcomingInterviews, revokeOpenOffers } from '../applications/hiringShutdown.js';
 import * as jobRepo from '../jobs/job.repository.js';
 import { hideJob, LIVE_STATUSES } from '../jobs/takedown.js';
 
@@ -71,74 +69,6 @@ export const emailMismatchError = () =>
     fields: { confirmEmail: 'Email nhập lại không khớp với tài khoản' },
   });
 
-const cancelEmployerInterviews = async (tx, user, outbox, now) => {
-  const interviews = await tx.interview.findMany({
-    where: { status: { in: OPEN_INTERVIEW_STATUSES }, scheduledAt: { gt: now }, application: applicationScope(user) },
-    include: INTERVIEW_INCLUDE,
-  });
-  for (const interview of interviews) {
-    const { application } = interview;
-    await tx.interviewRescheduleRequest.updateMany({
-      where: { interviewId: interview.id, status: 'PENDING' },
-      data: { status: 'CANCELLED', respondedAt: now, responseNote: EMPLOYER_INACTIVE_REASON },
-    });
-    await tx.interview.update({
-      where: { id: interview.id },
-      data: { status: 'CANCELLED', cancelReason: EMPLOYER_INACTIVE_REASON, cancelledAt: now, version: { increment: 1 } },
-    });
-    await auditInterview(tx, interview, application, 'interview.cancelled', {
-      from: interview.status,
-      to: 'CANCELLED',
-      metadata: { reason: EMPLOYER_INACTIVE_REASON },
-    });
-    await outbox.notify(tx, {
-      userId: application.studentProfile.userId,
-      type: 'interview.cancelled',
-      title: `Lịch phỏng vấn đã huỷ: ${application.jobPost.title}`,
-      body: `Lịch phỏng vấn với ${application.jobPost.employerProfile.companyName} đã được huỷ. Lý do: ${EMPLOYER_INACTIVE_REASON}.`,
-      linkUrl: `/sinh-vien/don-ung-tuyen/${application.id}`,
-      email: { vars: { ...emailVars(interview, application), lyDo: EMPLOYER_INACTIVE_REASON } },
-    });
-  }
-  return interviews.length;
-};
-
-const revokeEmployerOffers = async (tx, user, outbox, now) => {
-  const offers = await tx.jobOffer.findMany({
-    where: { status: 'PENDING', expiresAt: { gt: now }, application: applicationScope(user) },
-    include: {
-      application: {
-        include: {
-          jobPost: { select: { title: true, employerProfile: { select: { companyName: true } } } },
-          studentProfile: { select: { userId: true } },
-        },
-      },
-    },
-  });
-  for (const offer of offers) {
-    const { application } = offer;
-    const { count } = await tx.jobOffer.updateMany({
-      where: { id: offer.id, status: 'PENDING' },
-      data: { status: 'WITHDRAWN', revokedAt: now, revokedReason: EMPLOYER_INACTIVE_REASON },
-    });
-    if (!count) continue; // Sinh viên vừa phản hồi
-    await tx.application.update({ where: { id: application.id }, data: { version: { increment: 1 } } });
-    await auditOffer(tx, offer, application, 'offer.revoked', {
-      from: 'PENDING',
-      to: 'WITHDRAWN',
-      metadata: { reason: EMPLOYER_INACTIVE_REASON },
-    });
-    await outbox.notify(tx, {
-      userId: application.studentProfile.userId,
-      type: 'offer.revoked',
-      title: `Đề nghị đã được thu hồi: ${offer.positionTitle || application.jobPost.title}`,
-      body: `Đề nghị của ${application.jobPost.employerProfile.companyName} không còn hiệu lực. Lý do: ${EMPLOYER_INACTIVE_REASON}.`,
-      linkUrl: `/sinh-vien/de-nghi/${offer.id}`,
-    });
-  }
-  return offers.length;
-};
-
 /**
  * Khoá tài khoản trong transaction của nơi gọi.
  * @param {{ target, admin: {id, name}, reason, publicMessage, reportId?, outbox, now? }} input  target: user kèm role
@@ -181,8 +111,9 @@ export const lockAccount = async (tx, { target, admin, reason, publicMessage, re
       });
     }
     effects.hiddenJobs = jobs.length;
-    effects.cancelledInterviews = await cancelEmployerInterviews(tx, target, outbox, now);
-    effects.revokedOffers = await revokeEmployerOffers(tx, target, outbox, now);
+    const stop = { reason: EMPLOYER_INACTIVE_REASON, outbox, now };
+    effects.cancelledInterviews = await cancelUpcomingInterviews(tx, applicationScope(target), stop);
+    effects.revokedOffers = await revokeOpenOffers(tx, applicationScope(target), stop);
   }
 
   await writeAudit(tx, {

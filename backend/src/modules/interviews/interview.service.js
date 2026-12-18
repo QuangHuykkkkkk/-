@@ -329,6 +329,9 @@ export const create = async (user, body = {}) => {
   if (!INTERVIEWABLE_FROM.includes(a.status)) {
     throw transitionNotAllowed(a.status, 'Chỉ hẹn phỏng vấn được khi đơn đang xem xét hoặc đang phỏng vấn');
   }
+  if (a.jobPost.status === 'HIDDEN') {
+    throw new ApiError(409, 'JOB_HIDDEN', 'Tin tuyển dụng đã bị ẩn, không thể hẹn phỏng vấn qua tin này');
+  }
   const now = new Date();
   const { data } = parseInterviewInput(body, { now });
   const end = addMinutes(data.scheduledAt, data.durationMinutes);
