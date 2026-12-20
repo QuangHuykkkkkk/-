@@ -16,7 +16,7 @@ import * as employerController from './employer.controller.js';
  *       200:
  *         content:
  *           application/json:
- *             example: { success: true, data: { id: 1, slug: ca-phe-sang-1, version: 3, logo: null, displayName: "Cà Phê Sáng", employerType: household, industries: [{ id: 1, name: "Dịch vụ ăn uống" }], description: "", website: "", location: { provinceId: 1, wardId: 3 }, addressLine: "12 Lê Lợi", contactEmail: "ntd@demo.vn", contactPhone: "0901234567", representativeName: "Trần Thu Hà", representativeTitle: "Chủ quán", verificationStatus: verified, verifiedAt: "2026-11-10T02:00:00.000Z", verifiedInfo: { legalName: "Hộ kinh doanh Cà Phê Sáng", taxCode: "8012345678", registeredAddress: "12 Lê Lợi, Phường Sài Gòn, TP. Hồ Chí Minh" } } }
+ *             example: { success: true, data: { id: 1, slug: ca-phe-sang-1, version: 3, logo: null, displayName: "Cà Phê Sáng", employerType: household, industries: [{ id: 1, name: "Dịch vụ ăn uống" }], description: "", website: "", location: { provinceId: 1, wardId: 3 }, addressLine: "12 Lê Lợi", contactEmail: "ntd@example.com", contactPhone: "0901234567", representativeName: "Trần Thu Hà", representativeTitle: "Chủ quán", verificationStatus: verified, verifiedAt: "2026-11-10T02:00:00.000Z", verifiedInfo: { legalName: "Hộ kinh doanh Cà Phê Sáng", taxCode: "8012345678", registeredAddress: "12 Lê Lợi, Phường Sài Gòn, TP. Hồ Chí Minh" } } }
  *   put:
  *     tags: [Employer]
  *     summary: Lưu hồ sơ đơn vị (kèm version)

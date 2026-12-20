@@ -399,7 +399,7 @@ model JobType {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  jobPosts JobPostJobType[]
+  jobPosts JobPostType[]
 
   @@map("job_types")
 }
@@ -776,7 +776,7 @@ model JobPost {
   employerProfile EmployerProfile    @relation(fields: [employerProfileId], references: [id], onDelete: Cascade)
   industry        Industry?          @relation(fields: [industryId], references: [id], onDelete: Restrict)
   location        Location?          @relation(fields: [locationId], references: [id], onDelete: Restrict)
-  jobTypes        JobPostJobType[]
+  jobTypes        JobPostType[]
   skills          JobPostSkill[]
   schedules       JobPostSchedule[]
   revisions       JobPostRevision[]
@@ -841,7 +841,7 @@ model JobModerationLog {
 
 /// Kỹ năng yêu cầu của tin
 /// Loại hình làm việc của tin (một tin có thể có nhiều loại hình)
-model JobPostJobType {
+model JobPostType {
   jobPostId Int      @map("job_post_id")
   jobTypeId Int      @map("job_type_id")
   createdAt DateTime @default(now()) @map("created_at")
@@ -851,7 +851,7 @@ model JobPostJobType {
 
   @@id([jobPostId, jobTypeId])
   @@index([jobTypeId])
-  @@map("job_post_job_types")
+  @@map("job_post_types")
 }
 
 model JobPostSkill {

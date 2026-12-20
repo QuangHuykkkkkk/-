@@ -80,10 +80,10 @@ export const bumpJob = async (tx, id, expectedVersion, data) => {
 
 /** Thay toàn bộ kỹ năng và khung giờ của tin */
 export const replaceJobChildren = async (tx, jobPostId, { jobTypes, skills, schedules }) => {
-  await tx.jobPostJobType.deleteMany({ where: { jobPostId } });
+  await tx.jobPostType.deleteMany({ where: { jobPostId } });
   await tx.jobPostSkill.deleteMany({ where: { jobPostId } });
   await tx.jobPostSchedule.deleteMany({ where: { jobPostId } });
-  if (jobTypes.length) await tx.jobPostJobType.createMany({ data: jobTypes.map((t) => ({ ...t, jobPostId })) });
+  if (jobTypes.length) await tx.jobPostType.createMany({ data: jobTypes.map((t) => ({ ...t, jobPostId })) });
   if (skills.length) await tx.jobPostSkill.createMany({ data: skills.map((s) => ({ ...s, jobPostId })) });
   if (schedules.length) await tx.jobPostSchedule.createMany({ data: schedules.map((s) => ({ ...s, jobPostId })) });
 };

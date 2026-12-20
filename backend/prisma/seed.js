@@ -2,19 +2,19 @@
  * Dữ liệu khởi tạo — MỘT lệnh duy nhất:  npm run prisma:seed   (hoặc npx prisma db seed)
  *
  *  1. Danh mục: ngành nghề (2 cấp), kỹ năng, loại hình công việc, lý do báo cáo, khu vực 2 cấp (34 tỉnh/thành → 3.321 phường/xã)
- *  2. Demo Đợt 1: tài khoản Admin / NTD / sinh viên, ≥ 40 tin đang tuyển + đủ các trạng thái kiểm duyệt, 1 yêu cầu xác minh chờ duyệt
- *  3. Demo Đợt 2: hồ sơ đầy đủ cho sv@demo.vn, 9 đơn ứng tuyển đủ 8 trạng thái, CV, việc đã lưu; sv-moi@demo.vn hồ sơ trống
+ *  2. Dữ liệu mẫu Đợt 1: tài khoản Admin / NTD / sinh viên, ≥ 40 tin đang tuyển + đủ các trạng thái kiểm duyệt, 1 yêu cầu xác minh chờ duyệt
+ *  3. Dữ liệu mẫu Đợt 2: hồ sơ đầy đủ cho sv@example.com, 9 đơn ứng tuyển đủ 8 trạng thái, CV, việc đã lưu; sv-moi@example.com hồ sơ trống
  *
- * Tài khoản demo (mật khẩu chung Demo1234, đã xác thực email):
- *   admin@demo.vn     Admin
- *   ntd@demo.vn       NTD "Cà Phê Sáng" — CHƯA xác minh (thử wizard xác minh, không gửi duyệt tin được)
- *   ntd2@demo.vn …    các NTD đã xác minh (có tin đang tuyển)
- *   ntd-cho@demo.vn   NTD đang chờ duyệt xác minh (có giấy tờ mẫu)
- *   sv@demo.vn        Sinh viên có hồ sơ và đơn ứng tuyển
- *   sv-moi@demo.vn    Sinh viên mới, hồ sơ trống
+ * Tài khoản mẫu (mật khẩu chung Matkhau123, đã xác thực email):
+ *   admin@example.com     Admin
+ *   ntd@example.com       NTD "Cà Phê Sáng" — CHƯA xác minh (thử wizard xác minh, không gửi duyệt tin được)
+ *   ntd2@example.com …    các NTD đã xác minh (có tin đang tuyển)
+ *   ntd-cho@example.com   NTD đang chờ duyệt xác minh (có giấy tờ mẫu)
+ *   sv@example.com        Sinh viên có hồ sơ và đơn ứng tuyển
+ *   sv-moi@example.com    Sinh viên mới, hồ sơ trống
  *
  * Chạy lại nhiều lần không bị trùng: danh mục upsert theo mã / tên (không ghi đè chỉnh sửa của Admin),
- * phần demo bỏ qua nếu đã có. Chỉ nạp danh mục (vd. môi trường thật):  npm run prisma:seed -- --catalog-only
+ * phần dữ liệu mẫu bỏ qua nếu đã có. Chỉ nạp danh mục (vd. môi trường thật):  npm run prisma:seed -- --catalog-only
  * Tệp mẫu (giấy tờ, CV) lưu vào kho tệp đang dùng: Cloudinary nếu có CLOUDINARY_URL, ngược lại thư mục uploads/.
  */
 import 'dotenv/config';
@@ -153,14 +153,14 @@ const tinyPdf = (text) => {
 };
 
 /** Lưu tệp mẫu vào kho tệp đang dùng và tạo bản ghi files */
-const createDemoFile = async (ownerId, purpose, name, buffer, mimeType) => {
-  const key = await storeFile({ buffer, mimeType, visibility: 'private', folder: 'demo' });
+const createSampleFile = async (ownerId, purpose, name, buffer, mimeType) => {
+  const key = await storeFile({ buffer, mimeType, visibility: 'private', folder: 'seed' });
   return prisma.fileUpload.create({
     data: { ownerId, purpose, originalName: name, mimeType, sizeBytes: buffer.length, storageKey: key },
   });
 };
-const saveVerificationFile = (ownerId, name, buffer, mimeType) => createDemoFile(ownerId, 'VERIFICATION_DOCUMENT', name, buffer, mimeType);
-const saveCvFile = (ownerId, name, text) => createDemoFile(ownerId, 'CV', name, tinyPdf(text), 'application/pdf');
+const saveVerificationFile = (ownerId, name, buffer, mimeType) => createSampleFile(ownerId, 'VERIFICATION_DOCUMENT', name, buffer, mimeType);
+const saveCvFile = (ownerId, name, text) => createSampleFile(ownerId, 'CV', name, tinyPdf(text), 'application/pdf');
 
 // ============================== 1. Danh mục ==============================
 
@@ -196,7 +196,7 @@ async function seedCatalog() {
   );
 }
 
-// ============================== 2. Demo Đợt 1: tài khoản, NTD, tin tuyển dụng ==============================
+// ============================== 2. Dữ liệu mẫu Đợt 1: tài khoản, NTD, tin tuyển dụng ==============================
 
 const norm = (text) =>
   text
@@ -243,34 +243,34 @@ const TEMPLATES = [
 
 /** NTD: [email, tên, loại, đã xác minh?, [mã tỉnh, mã phường/xã], địa chỉ] */
 const EMPLOYERS = [
-  ['ntd2@demo.vn', 'Chuỗi Cà Phê Mộc', 'COMPANY', true, ['79', '27139'], '88 Võ Văn Tần'],
-  ['ntd3@demo.vn', 'Trung tâm Giáo dục Ánh Dương', 'COMPANY', true, ['01', '00166'], '12 Trần Thái Tông'],
-  ['ntd4@demo.vn', 'Siêu thị Mini Xanh', 'COMPANY', true, ['79', '26824'], '5 Đường số 9'],
-  ['ntd5@demo.vn', 'Công ty CP Sự Kiện Vui', 'COMPANY', true, ['48', '20242'], '21 Lê Duẩn'],
-  ['ntd6@demo.vn', 'Nhà hàng Biển Xanh', 'STORE', true, ['48', '20197'], '3 Nguyễn Lương Bằng'],
-  ['ntd7@demo.vn', 'Trà Sữa Mây', 'STORE', false, ['01', '00199'], '45 Láng Thượng'],
+  ['ntd2@example.com', 'Chuỗi Cà Phê Mộc', 'COMPANY', true, ['79', '27139'], '88 Võ Văn Tần'],
+  ['ntd3@example.com', 'Trung tâm Giáo dục Ánh Dương', 'COMPANY', true, ['01', '00166'], '12 Trần Thái Tông'],
+  ['ntd4@example.com', 'Siêu thị Mini Xanh', 'COMPANY', true, ['79', '26824'], '5 Đường số 9'],
+  ['ntd5@example.com', 'Công ty CP Sự Kiện Vui', 'COMPANY', true, ['48', '20242'], '21 Lê Duẩn'],
+  ['ntd6@example.com', 'Nhà hàng Biển Xanh', 'STORE', true, ['48', '20197'], '3 Nguyễn Lương Bằng'],
+  ['ntd7@example.com', 'Trà Sữa Mây', 'STORE', false, ['01', '00199'], '45 Láng Thượng'],
 ];
 
-async function seedDemo() {
-  // Kiểm tra danh mục TRƯỚC khi tạo bất cứ thứ gì (tránh để lại dữ liệu demo dở dang)
+async function seedSampleData() {
+  // Kiểm tra danh mục TRƯỚC khi tạo bất cứ thứ gì (tránh để lại dữ liệu mẫu dở dang)
   if (!(await prisma.industry.count()) || !(await prisma.location.count()) || !(await prisma.skill.count())) {
     throw new Error('Chưa có danh mục (ngành, kỹ năng, khu vực) — phần danh mục chưa nạp xong');
   }
 
-  if (await prisma.user.findUnique({ where: { email: 'admin@demo.vn' } })) {
-    const demoJobs = await prisma.jobPost.count({ where: { employerProfile: { user: { email: { endsWith: '@demo.vn' } } } } });
-    if (demoJobs) {
-      console.log('ℹ Đã có dữ liệu demo (admin@demo.vn) — bỏ qua.');
+  if (await prisma.user.findUnique({ where: { email: 'admin@example.com' } })) {
+    const sampleJobs = await prisma.jobPost.count({ where: { employerProfile: { user: { email: { endsWith: '@example.com' } } } } });
+    if (sampleJobs) {
+      console.log('ℹ Đã có dữ liệu mẫu (admin@example.com) — bỏ qua.');
       return;
     }
-    // Lần chạy trước lỗi giữa chừng: có tài khoản demo nhưng chưa có tin → xoá tài khoản demo rồi tạo lại
-    const partial = await prisma.user.findMany({ where: { email: { endsWith: '@demo.vn' } }, select: { id: true } });
+    // Lần chạy trước lỗi giữa chừng: có tài khoản mẫu nhưng chưa có tin → xoá tài khoản mẫu rồi tạo lại
+    const partial = await prisma.user.findMany({ where: { email: { endsWith: '@example.com' } }, select: { id: true } });
     const ids = partial.map((u) => u.id);
     await prisma.employerVerificationRequest.deleteMany({ where: { employerProfile: { userId: { in: ids } } } });
     await prisma.employerProfile.deleteMany({ where: { userId: { in: ids } } });
     await prisma.fileUpload.deleteMany({ where: { ownerId: { in: ids } } });
     await prisma.user.deleteMany({ where: { id: { in: ids } } });
-    console.log(`ℹ Đã xoá ${ids.length} tài khoản demo dở dang từ lần chạy lỗi trước — tạo lại.`);
+    console.log(`ℹ Đã xoá ${ids.length} tài khoản mẫu dở dang từ lần chạy lỗi trước — tạo lại.`);
   }
   const industries = Object.fromEntries((await prisma.industry.findMany()).map((x) => [x.name, x]));
   const skills = Object.fromEntries((await prisma.skill.findMany()).map((x) => [x.name, x.id]));
@@ -278,17 +278,17 @@ async function seedDemo() {
   const locations = Object.fromEntries((await prisma.location.findMany()).map((x) => [x.code, x.id]));
   const loc = ([p, w]) => ({ provinceId: locations[p], locationId: locations[w] });
 
-  const passwordHash = await bcrypt.hash('Demo1234', 10);
+  const passwordHash = await bcrypt.hash('Matkhau123', 10);
   const createUser = (email, role, extra = {}) =>
     prisma.user.create({
       data: { email, passwordHash, role, status: 'ACTIVE', emailVerifiedAt: new Date(), ...extra },
     });
 
-  const admin = await createUser('admin@demo.vn', 'ADMIN', { fullName: 'Quản trị viên Demo' });
-  await createUser('sv@demo.vn', 'STUDENT', { fullName: 'Nguyễn Minh Anh', studentProfile: { create: {} } });
+  const admin = await createUser('admin@example.com', 'ADMIN', { fullName: 'Quản trị viên' });
+  await createUser('sv@example.com', 'STUDENT', { fullName: 'Nguyễn Minh Anh', studentProfile: { create: {} } });
 
   // NTD chính (chưa xác minh)
-  const ntdUser = await createUser('ntd@demo.vn', 'EMPLOYER');
+  const ntdUser = await createUser('ntd@example.com', 'EMPLOYER');
   const mainLoc = loc(['79', '26740']);
   const mainProfile = await prisma.employerProfile.create({
     data: {
@@ -300,7 +300,7 @@ async function seedDemo() {
       contactName: 'Trần Thu Hà',
       representativeTitle: 'Chủ quán',
       contactPhone: '0901234567',
-      contactEmail: 'ntd@demo.vn',
+      contactEmail: 'ntd@example.com',
       locationId: mainLoc.locationId,
       address: '12 Lê Lợi',
     },
@@ -339,7 +339,7 @@ async function seedDemo() {
   }
 
   // Một NTD đang chờ duyệt xác minh (có giấy tờ mẫu)
-  const pendingUser = await createUser('ntd-cho@demo.vn', 'EMPLOYER');
+  const pendingUser = await createUser('ntd-cho@example.com', 'EMPLOYER');
   const pendingLoc = loc(['01', '00004']);
   const pendingProfile = await prisma.employerProfile.create({
     data: {
@@ -423,7 +423,7 @@ async function seedDemo() {
   };
   const log = (jobPostId, action, actor, reason = null, at = new Date()) =>
     prisma.jobModerationLog.create({
-      data: { jobPostId, action, actorId: actor === 'admin' ? admin.id : null, actorName: actor === 'admin' ? 'Quản trị viên Demo' : actor, reason, createdAt: at },
+      data: { jobPostId, action, actorId: actor === 'admin' ? admin.id : null, actorName: actor === 'admin' ? 'Quản trị viên' : actor, reason, createdAt: at },
     });
 
   // 44 tin đang tuyển trên 3 tỉnh (HCM, Hà Nội, Đà Nẵng), đủ 8 nhóm ngành — chỉ NTD đã xác minh
@@ -513,11 +513,11 @@ async function seedDemo() {
   const rejected = await createJob({ owner: main, template: TEMPLATES[6], status: 'REJECTED', extra: { title: 'Nhân viên bán hàng online', description: 'Bán hàng qua mạng xã hội. Cần đặt cọc 300.000 đ tiền hàng mẫu.' } });
   await log(rejected.id, 'reject', 'admin', 'Yêu cầu đặt cọc/phí', daysAgo(5));
 
-  console.log(`✔ Demo: ${EMPLOYERS.length + 2} NTD, ${created} tin (44 đang tuyển), 1 yêu cầu xác minh chờ duyệt`);
-  console.log('  Tài khoản (mật khẩu Demo1234): admin@demo.vn · ntd@demo.vn · ntd2@demo.vn · ntd-cho@demo.vn · sv@demo.vn');
+  console.log(`✔ Dữ liệu mẫu: ${EMPLOYERS.length + 2} NTD, ${created} tin (44 đang tuyển), 1 yêu cầu xác minh chờ duyệt`);
+  console.log('  Tài khoản (mật khẩu Matkhau123): admin@example.com · ntd@example.com · ntd2@example.com · ntd-cho@example.com · sv@example.com');
 }
 
-// ============================== 3. Demo Đợt 2: hồ sơ sinh viên, đơn ứng tuyển ==============================
+// ============================== 3. Dữ liệu mẫu Đợt 2: hồ sơ sinh viên, đơn ứng tuyển ==============================
 
 const openJobsWhere = () => ({
   status: 'PUBLISHED',
@@ -525,12 +525,12 @@ const openJobsWhere = () => ({
   employerProfile: { user: { status: 'ACTIVE' } },
 });
 
-async function seedStudentDemo() {
-  const user = await prisma.user.findUnique({ where: { email: 'sv@demo.vn' }, include: { studentProfile: true } });
-  if (!user) throw new Error('Chưa có sv@demo.vn — phần demo Đợt 1 chưa tạo');
+async function seedStudentSample() {
+  const user = await prisma.user.findUnique({ where: { email: 'sv@example.com' }, include: { studentProfile: true } });
+  if (!user) throw new Error('Chưa có sv@example.com — phần dữ liệu mẫu Đợt 1 chưa tạo');
   const profile = user.studentProfile ?? (await prisma.studentProfile.create({ data: { userId: user.id } }));
   if (await prisma.application.count({ where: { studentProfileId: profile.id } })) {
-    console.log('ℹ sv@demo.vn đã có đơn ứng tuyển — bỏ qua.');
+    console.log('ℹ sv@example.com đã có đơn ứng tuyển — bỏ qua.');
     return;
   }
 
@@ -548,7 +548,7 @@ async function seedStudentDemo() {
       school: 'Trường Đại học Kinh tế TP. Hồ Chí Minh',
       major: 'Marketing',
       bio: 'Mình là sinh viên năm 2 ngành Marketing, có thể làm buổi tối các ngày trong tuần và cả ngày cuối tuần. Mình thích giao tiếp, đã từng phục vụ quán cà phê 6 tháng.',
-      onlineProfileUrl: 'https://www.linkedin.com/in/minh-anh-demo',
+      onlineProfileUrl: 'https://www.linkedin.com/in/minh-anh',
       contactSharePolicy: 'ON_INTERVIEW',
       availabilityUpdatedAt: msAgo(10 * DAY),
     },
@@ -595,7 +595,7 @@ async function seedStudentDemo() {
   const lookup = await getCatalogLookup();
   const openJobs = await prisma.jobPost.findMany({ where: openJobsWhere(), orderBy: [{ publishedAt: 'desc' }, { id: 'asc' }], take: 12, select: { id: true } });
   const closedJob = await prisma.jobPost.findFirst({ where: { status: 'CLOSED', publishedAt: { not: null } }, select: { id: true } });
-  if (openJobs.length < 8 || !closedJob) throw new Error('Không đủ tin demo đang tuyển — phần demo Đợt 1 chưa tạo đủ');
+  if (openJobs.length < 8 || !closedJob) throw new Error('Không đủ tin mẫu đang tuyển — phần dữ liệu mẫu Đợt 1 chưa tạo đủ');
 
   // Đơn cũ nộp kèm CV đã lưu trữ (giữ nguyên bản cũ), các đơn khác dùng CV chính
   let full = await findFullProfile(profile.id);
@@ -741,11 +741,11 @@ async function seedStudentDemo() {
   });
 
   // ---------------- Sinh viên mới (hồ sơ trống) ----------------
-  if (!(await prisma.user.findUnique({ where: { email: 'sv-moi@demo.vn' } }))) {
+  if (!(await prisma.user.findUnique({ where: { email: 'sv-moi@example.com' } }))) {
     await prisma.user.create({
       data: {
-        email: 'sv-moi@demo.vn',
-        passwordHash: await bcrypt.hash('Demo1234', 10),
+        email: 'sv-moi@example.com',
+        passwordHash: await bcrypt.hash('Matkhau123', 10),
         role: 'STUDENT',
         status: 'ACTIVE',
         emailVerifiedAt: new Date(),
@@ -755,8 +755,8 @@ async function seedStudentDemo() {
   }
 
   full = await findFullProfile(profile.id);
-  console.log(`✔ Demo Đợt 2: sv@demo.vn — ${created.length} đơn (đủ 8 trạng thái), ${full.cvs.length} CV, ${savedIds.length} việc đã lưu`);
-  console.log('  Thêm sv-moi@demo.vn (hồ sơ trống) — mật khẩu Demo1234');
+  console.log(`✔ Dữ liệu mẫu Đợt 2: sv@example.com — ${created.length} đơn (đủ 8 trạng thái), ${full.cvs.length} CV, ${savedIds.length} việc đã lưu`);
+  console.log('  Thêm sv-moi@example.com (hồ sơ trống) — mật khẩu Matkhau123');
 }
 
 // ==============================
@@ -764,8 +764,8 @@ async function seedStudentDemo() {
 async function main() {
   await seedCatalog();
   if (process.argv.includes('--catalog-only')) return;
-  await seedDemo();
-  await seedStudentDemo();
+  await seedSampleData();
+  await seedStudentSample();
 }
 
 main()

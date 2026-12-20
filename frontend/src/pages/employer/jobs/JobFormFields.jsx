@@ -166,7 +166,7 @@ export default function JobFormFields({ values, setField, errorOf, touch, profil
       </Section>
 
       <Section group={groups.skills} flagged={flagged('skills')}>
-        <SkillPicker value={values.skills} onChange={(skills) => setField('skills', skills)} max={JOB_CONFIG.maxSkills} withRequiredToggle label={f.skills} error={errorOf('skills')} />
+        <SkillPicker value={values.skills} onChange={(skills) => setField('skills', skills)} max={JOB_CONFIG.maxSkills} withRequiredToggle label={f.skills} hideLabel error={errorOf('skills')} />
       </Section>
 
       <Section group={groups.salary} flagged={flagged('salary')}>
