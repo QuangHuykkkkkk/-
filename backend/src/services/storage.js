@@ -66,7 +66,7 @@ const uploadToCloudinary = (buffer, options) =>
 /**
  * Lưu tệp mới.
  * @param {{ buffer: Buffer, mimeType: string, visibility: 'public'|'private', folder?: string }} input
- *        folder: thư mục con thay cho năm/tháng (vd. 'demo' cho dữ liệu mẫu)
+ *        folder: thư mục con thay cho năm/tháng (vd. 'seed' cho dữ liệu mẫu)
  * @returns {Promise<string>} storage_key
  */
 export const saveFile = async ({ buffer, mimeType, visibility, folder }) => {

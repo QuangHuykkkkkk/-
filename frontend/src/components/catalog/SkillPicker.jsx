@@ -16,6 +16,7 @@ const t = vi.pickers;
  * @param {number} [props.max=15]
  * @param {boolean} [props.withRequiredToggle=false]  Cho bấm vào badge để đổi Bắt buộc / Ưu tiên
  * @param {string} [props.label='Kỹ năng']
+ * @param {boolean} [props.hideLabel=false]  Ẩn nhãn (vẫn đọc được bằng trình đọc màn hình) khi tiêu đề mục đã ghi sẵn
  * @param {boolean} [props.disabled]
  * @param {string} [props.error]
  */
@@ -25,6 +26,7 @@ export default function SkillPicker({
   max = 15,
   withRequiredToggle = false,
   label = t.skills,
+  hideLabel = false,
   disabled,
   error,
 }) {
@@ -86,11 +88,11 @@ export default function SkillPicker({
     }
   };
 
-  const describedBy = [error ? `${id}-error` : null, `${id}-count`].filter(Boolean).join(' ');
+  const describedBy = error ? `${id}-error` : undefined;
 
   return (
     <div>
-      <label htmlFor={id} className="form-label fw-medium">
+      <label htmlFor={id} className={hideLabel ? 'visually-hidden' : 'form-label fw-medium'}>
         {label}
       </label>
 
@@ -156,10 +158,7 @@ export default function SkillPicker({
         </div>
       )}
 
-      <div className="d-flex justify-content-between small text-body-secondary mt-1">
-        <span>{withRequiredToggle && value.length > 0 ? t.skillToggleHint : ''}</span>
-        <span id={`${id}-count`}>{t.skillCount(value.length, max)}</span>
-      </div>
+      {withRequiredToggle && value.length > 0 && <div className="small text-body-secondary mt-1">{t.skillToggleHint}</div>}
 
       {value.length > 0 && (
         <ul className="list-unstyled d-flex flex-wrap gap-2 mt-2 mb-0" aria-label={t.skillsSelected}>

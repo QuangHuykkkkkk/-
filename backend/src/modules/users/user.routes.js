@@ -54,7 +54,7 @@ import * as controller from './user.controller.js';
  *     description: "Đăng xuất mọi thiết bị ngay. NTD: ẩn tin đang công khai, huỷ lịch phỏng vấn sắp tới và thu hồi đề nghị đang mở (có báo ứng viên); đơn ứng tuyển giữ nguyên. publicMessage (mặc định = reason) hiện cho người dùng khi đăng nhập."
  *     security: [{ bearerAuth: [] }]
  *     parameters: [{ in: path, name: id, required: true, schema: { type: integer } }]
- *     requestBody: { content: { application/json: { example: { reason: "Lừa đảo", publicMessage: "Tài khoản vi phạm quy định về an toàn tuyển dụng", reportId: 8, confirmEmail: ntd@demo.vn } } } }
+ *     requestBody: { content: { application/json: { example: { reason: "Lừa đảo", publicMessage: "Tài khoản vi phạm quy định về an toàn tuyển dụng", reportId: 8, confirmEmail: ntd@example.com } } } }
  *     responses: { 200: { description: "{ id, status, hiddenJobs, cancelledInterviews, revokedOffers }" }, 403: { description: Tài khoản quản trị viên / chính mình }, 409: { description: ALREADY_LOCKED }, 422: { description: "EMAIL_MISMATCH | VALIDATION_ERROR" } }
  *
  * /admin/users/{id}/unlock:
